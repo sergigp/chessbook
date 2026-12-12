@@ -1,9 +1,13 @@
+import type { ScoredMove } from '@chessbook/domain/train/scored-move';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import { opponentOf } from '../games/game';
 import type { TrainPosition } from './train-catalog';
 
 /** What the browser needs to present and grade a training position. */
-export function toTrainPuzzle({ candidate, game, plies, line, repertoireUcis }: TrainPosition): TrainPuzzle[] {
+export function toTrainPuzzle(
+  { candidate, game, plies, line, repertoireUcis }: TrainPosition,
+  knownMoves: readonly ScoredMove[],
+): TrainPuzzle[] {
   const played = plies[candidate.ply];
   const solution = line?.moves ?? repertoireUcis;
   if (!played || solution.length === 0) return [];
@@ -26,9 +30,9 @@ export function toTrainPuzzle({ candidate, game, plies, line, repertoireUcis }: 
       playedUci: played.uci,
       playedSan: played.san,
       solution: candidate.kind === 'opening' ? solution.slice(0, 1) : [...solution],
-      bestScores: [],
+      bestScores: candidate.kind === 'opening' ? [] : [...(line?.scores ?? [])],
       repertoireUcis: [...repertoireUcis],
-      knownMoves: [],
+      knownMoves: [...knownMoves],
     },
   ];
 }

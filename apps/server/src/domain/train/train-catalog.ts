@@ -41,8 +41,8 @@ export interface TrainCatalog {
 
 const KIND_PRIORITY: readonly TrainPuzzleKind[] = ['opening', 'missed-chance', 'blunder', 'ordinary'];
 
-export function buildTrainCatalog({ games, evaluations, lines }: TrainCatalogInput): TrainCatalog {
-  const analysed = games.map((game) => analyseGame(game, evaluations, lines));
+export function buildTrainCatalog({ games, evaluations, lines, repertoireMoves }: TrainCatalogInput): TrainCatalog {
+  const analysed = games.map((game) => analyseGame(game, evaluations, lines, repertoireMoves));
   return {
     totalGames: games.length,
     analysedGames: analysed.filter(({ done }) => done).length,
@@ -63,24 +63,34 @@ function analyseGame(
   game: Game,
   evaluations: ReadonlyMap<Epd, Evaluation>,
   lines: ReadonlyMap<Epd, TrainLine>,
+  repertoireMoves: readonly RepertoireMove[],
 ): GameAnalysis {
   const plies = pliesOf(game.pgn);
   const scores = positionScores(plies, pgnEvals(game.pgn), evaluations);
   const engine = engineCandidates(game, plies, scores);
   const done = scores.every((score) => score !== undefined) && engine.every(({ epd }) => lines.has(epd));
   const opening = openingCandidate(game, plies);
-  const trainable = [...(done ? engine : []), ...(opening ? [opening] : [])];
+  const position = (candidate: TrainCandidate): TrainPosition => ({
+    candidate,
+    game,
+    plies,
+    line: lines.get(candidate.epd),
+    repertoireUcis: candidate.kind === 'opening' ? savedMoves(game, candidate.epd, repertoireMoves) : [],
+  });
+  const openings = opening ? [position(opening)].filter(({ repertoireUcis }) => repertoireUcis.length > 0) : [];
   return {
     done,
     work: workOf(plies, scores, engine, lines),
-    positions: trainable.map((candidate) => ({
-      candidate,
-      game,
-      plies,
-      line: lines.get(candidate.epd),
-      repertoireUcis: candidate.kind === 'opening' && game.review?.expectedUci ? [game.review.expectedUci] : [],
-    })),
+    positions: [...(done ? engine.map(position) : []), ...openings],
   };
+}
+
+/** My saved moves at the deviation in the review's repertoire, the expected one first. */
+function savedMoves(game: Game, epd: Epd, moves: readonly RepertoireMove[]): Uci[] {
+  return moves
+    .filter((move) => move.repertoireId === game.review?.repertoireId && move.epd === epd)
+    .map((move) => move.uci)
+    .toSorted((a, b) => Number(b === game.review?.expectedUci) - Number(a === game.review?.expectedUci));
 }
 
 /** Keeps one position per EPD: by kind, then the most recent game (positions come newest game first). */

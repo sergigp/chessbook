@@ -262,7 +262,100 @@ describe('train routes', () => {
 
     expect(session.puzzles.map(({ kind, game }) => [kind, game.id])).toEqual([['opening', 'lichess:newer']]);
   });
+
+  it('should describe a blunder with its game, solution and known moves', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    const line = ['e2e4', 'e7e5'];
+    await createSqliteGameRepository(db).insert([
+      aGame({
+        pgn: '1. e4 e5 2. Ke2 *',
+        timeClass: 'blitz',
+        blackRating: 1490,
+      }),
+    ]);
+    await storeScores(db, [
+      [START_EPD, 20],
+      [epdAfter(['e2e4']), 20],
+      [epdAfter(line), 50],
+      [epdAfter([...line, 'e1e2']), -200],
+      [epdAfter([...line, 'g1f3']), 45],
+    ]);
+    await createSqliteTrainLineRepository(db, fixedClock(NOW)).save(
+      aTrainLine({ epd: epdAfter(line), moves: ['g1f3'], scores: [{ cp: 50 }] }),
+    );
+    const app = trainRouterWith(db);
+
+    const session = await startSession(app);
+
+    expect(session).toEqual({
+      streak: 0,
+      puzzles: [
+        {
+          id: epdAfter(line),
+          kind: 'blunder',
+          game: {
+            id: 'lichess:game0001',
+            source: 'lichess',
+            url: 'https://lichess.org/game0001',
+            playedAt: '2026-11-10T10:00:00.000Z',
+            timeClass: 'blitz',
+            opponentName: 'rival',
+            opponentRating: 1490,
+          },
+          mySide: 'white',
+          line,
+          playedUci: 'e1e2',
+          playedSan: 'Ke2',
+          solution: ['g1f3'],
+          bestScores: [{ cp: 50 }],
+          repertoireUcis: [],
+          knownMoves: expect.arrayContaining([
+            { uci: 'e1e2', score: { cp: -200 } },
+            { uci: 'g1f3', score: { cp: 45 } },
+          ]) as unknown,
+        },
+      ],
+    });
+    expect(session.puzzles[0]?.knownMoves).toHaveLength(2);
+  });
+
+  it('should describe an opening deviation with my repertoire moves', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await seedRepertoire(db, [['e2e4', 'e7e5', 'f1b5']]);
+    await createSqliteGameRepository(db).insert([reviewedDeviation()]);
+    const app = trainRouterWith(db);
+
+    const [puzzle] = (await startSession(app)).puzzles;
+
+    expect(puzzle && [puzzle.kind, puzzle.solution, puzzle.repertoireUcis, puzzle.bestScores]).toEqual([
+      'opening',
+      ['g1f3'],
+      ['g1f3', 'f1b5'],
+      [],
+    ]);
+  });
+
+  it('should skip an opening deviation whose repertoire move is gone', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await seedRepertoire(db);
+    await createSqliteRepertoireMoveRepository(db).delete(['move-0']);
+    await createSqliteGameRepository(db).insert([reviewedDeviation()]);
+    const app = trainRouterWith(db);
+
+    expect((await startSession(app)).puzzles).toEqual([]);
+  });
 });
+
+/** 2.Bc4 reviewed as a mistake against the repertoire's 2.Nf3 */
+function reviewedDeviation() {
+  return aGame({
+    pgn: '1. e4 e5 2. Bc4 *',
+    review: { repertoireId: 'white', kind: 'mistake', ply: 2, expectedUci: 'g1f3' },
+  });
+}
 
 async function startSession(app: ReturnType<typeof trainRouterWith>): Promise<TrainSession> {
   const response = await app.request('/sessions', { method: 'POST' });

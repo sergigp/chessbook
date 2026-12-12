@@ -37,7 +37,7 @@
   - `should start an empty session when nothing is due`
   - `should put a failed position ahead of new ones`
   - `should keep one position per board position`
-- [ ] Session content (`toTrainPuzzle`, known moves, opening repertoire moves).
+- [x] Session content (`toTrainPuzzle`, known moves, opening repertoire moves).
   - `should describe a blunder with its game, solution and known moves`
   - `should describe an opening deviation with my repertoire moves`
   - `should skip an opening deviation whose repertoire move is gone`

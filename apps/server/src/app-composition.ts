@@ -46,6 +46,10 @@ import { createSqliteRepertoireMoveRepository } from './infrastructure/repositor
 import { createSqliteRepertoireRepository } from './infrastructure/repositories/sqlite-repertoire-repository';
 import { createSqliteReviewLogRepository } from './infrastructure/repositories/sqlite-review-log-repository';
 import { createSqliteSettingsRepository } from './infrastructure/repositories/sqlite-settings-repository';
+import { createSqliteEvaluationRepository } from './infrastructure/repositories/sqlite-evaluation-repository';
+import { createSqliteTrainAnswerLogRepository } from './infrastructure/repositories/sqlite-train-answer-log-repository';
+import { createSqliteTrainCardRepository } from './infrastructure/repositories/sqlite-train-card-repository';
+import { createSqliteTrainLineRepository } from './infrastructure/repositories/sqlite-train-line-repository';
 import { createSqliteSrsCardRepository } from './infrastructure/repositories/sqlite-srs-card-repository';
 import type { OpeningBook } from './infrastructure/repositories/tsv-opening-book';
 import { createTimerBudget } from './infrastructure/shared/time-budget';
@@ -134,6 +138,16 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
     plans: createPlanFinder({ explorer, budget: networkBudget }),
     modelGames: createModelGameFinder({ explorer, budget: networkBudget }),
   };
+
+  const trainCatalog = createTrainCatalogLoader({
+    settings: settingsRepository,
+    games: gameRepository,
+    evaluations: createSqliteEvaluationRepository(db, clock),
+    lines: createSqliteTrainLineRepository(db, clock),
+    repertoireMoves: repertoireMoveRepository,
+  });
+  const trainCards = createSqliteTrainCardRepository(db);
+  const trainLogs = createSqliteTrainAnswerLogRepository(db);
 
   const services: AppDeps = {
     settings: createSettingsManager({ settings: settingsRepository, transactor: createSqliteTransactor(db) }),
@@ -240,7 +254,7 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
       }),
     },
     train: {
-      overview: createTrainOverviewReader(createTrainCatalogLoader()),
+      overview: createTrainOverviewReader({ catalog: trainCatalog, cards: trainCards, logs: trainLogs, clock }),
       starter: createTrainSessionStarter(),
       lines: createTrainLineRecorder(),
       answerer: createTrainAnswerer(),

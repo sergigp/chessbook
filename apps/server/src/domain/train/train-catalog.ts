@@ -6,7 +6,9 @@ import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-mov
 import type { TrainLine } from '@chessbook/domain/train/train-line';
 import type { TrainWork } from '@chessbook/domain/train/train-work';
 import type { Game } from '../games/game';
-import type { TrainCandidate } from './train-candidate';
+import { pliesOf } from '../games/game-plies';
+import { positionScores } from './position-scores';
+import { engineCandidates, openingCandidate, type TrainCandidate } from './train-candidate';
 
 export interface TrainPosition {
   readonly candidate: TrainCandidate;
@@ -33,6 +35,41 @@ export interface TrainCatalog {
   readonly positions: readonly TrainPosition[];
 }
 
-export function buildTrainCatalog(_input: TrainCatalogInput): TrainCatalog {
-  return { totalGames: 0, analysedGames: 0, work: [], positions: [] };
+export function buildTrainCatalog({ games, evaluations, lines }: TrainCatalogInput): TrainCatalog {
+  const analysed = games.map((game) => analyseGame(game, evaluations, lines));
+  return {
+    totalGames: games.length,
+    analysedGames: analysed.filter(({ done }) => done).length,
+    work: [],
+    positions: analysed.flatMap(({ positions }) => positions),
+  };
+}
+
+interface GameAnalysis {
+  /** every position scored and every engine candidate has a line */
+  readonly done: boolean;
+  readonly positions: readonly TrainPosition[];
+}
+
+function analyseGame(
+  game: Game,
+  evaluations: ReadonlyMap<Epd, Evaluation>,
+  lines: ReadonlyMap<Epd, TrainLine>,
+): GameAnalysis {
+  const plies = pliesOf(game.pgn);
+  const scores = positionScores(plies, new Map(), evaluations);
+  const engine = engineCandidates(game, plies, scores);
+  const done = scores.every((score) => score !== undefined) && engine.every(({ epd }) => lines.has(epd));
+  const opening = openingCandidate(game, plies);
+  const trainable = [...(done ? engine : []), ...(opening ? [opening] : [])];
+  return {
+    done,
+    positions: trainable.map((candidate) => ({
+      candidate,
+      game,
+      plies,
+      line: lines.get(candidate.epd),
+      repertoireUcis: [],
+    })),
+  };
 }

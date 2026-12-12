@@ -1,5 +1,6 @@
-import type { Epd } from '@chessbook/domain/chess/epd';
+import { Epd } from '@chessbook/domain/chess/epd';
 import { Evaluation } from '@chessbook/domain/explorer/evaluation';
+import { chunks } from '../shared/chunks';
 import type { Clock } from '../shared/clock';
 import type { Database } from '../shared/database';
 import type { DatabaseSchema } from '../shared/database-schema';
@@ -13,13 +14,23 @@ export interface EvaluationRepository {
   save(epd: Epd, evaluation: Evaluation): Promise<void>;
 }
 
+/** Keeps each query under SQLite's bound-parameter limit. */
+const CHUNK_SIZE = 500;
+
 export function createSqliteEvaluationRepository(db: Database, clock: Clock): EvaluationRepository {
   return {
     find: async (epd) => {
       const row = await db.selectFrom('eval_cache').selectAll().where('epd', '=', epd).executeTakeFirst();
       return row && toEvaluation(row);
     },
-    findMany: async () => new Map(),
+    findMany: async (epds) => {
+      const rows = await Promise.all(
+        chunks(epds, CHUNK_SIZE).map((chunk) =>
+          db.selectFrom('eval_cache').selectAll().where('epd', 'in', chunk).execute(),
+        ),
+      );
+      return new Map(rows.flat().map((row) => [Epd.parse(row.epd), toEvaluation(row)]));
+    },
     save: async (epd, evaluation) => {
       const row = toRow(epd, evaluation, clock.now());
       await db

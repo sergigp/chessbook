@@ -6,7 +6,7 @@
 
 ## Behaviour
 
-- [ ] Recent games and progress: overview counts the 100 most recent games of my usernames and which are analysed (`positionScores`, `pgnEvals`, `engineCandidates`, `buildTrainCatalog`, `TrainCatalogLoader`, `TrainOverviewReader`); Train screen shows progress, positions ready, streak and the Start button.
+- [x] Recent games and progress: overview counts the 100 most recent games of my usernames and which are analysed (`positionScores`, `pgnEvals`, `engineCandidates`, `buildTrainCatalog`, `TrainCatalogLoader`, `TrainOverviewReader`); Train screen shows progress, positions ready, streak and the Start button.
   - `should report nothing to train without a configured username`
   - `should count only the 100 most recent games of my usernames`
   - `should report a game as analysed once its positions are scored and its lines stored`

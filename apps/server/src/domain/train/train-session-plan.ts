@@ -13,6 +13,6 @@ export function planTrainSession(
   return [];
 }
 
-export function isTrainDue(_card: TrainCard | undefined, _now: Date): boolean {
-  return false;
+export function isTrainDue(card: TrainCard | undefined, now: Date): boolean {
+  return card === undefined || new Date(card.dueAt) <= now;
 }

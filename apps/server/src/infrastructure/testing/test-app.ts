@@ -1,4 +1,8 @@
 import { composeApp, type ComposedApp } from '../../app-composition';
+import {
+  createSqliteEvaluationRepository,
+  type EvaluationRepository,
+} from '../repositories/sqlite-evaluation-repository';
 import type { GameSource } from '../repositories/game-source';
 import { fixedClock } from '../shared/clock';
 import type { Database } from '../shared/database';
@@ -48,7 +52,8 @@ export interface TestApp {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const db = await testDatabase();
   const explorer = options.explorer ?? fakeExplorerClient();
-  const evaluator = options.evaluator ?? fakeEvaluator();
+  const evaluator =
+    options.evaluator ?? storingEvaluator(createSqliteEvaluationRepository(db, fixedClock(TEST_APP_NOW)));
   const openingBook = options.openingBook ?? fakeOpeningBook();
   const studies = options.studies ?? fakeStudyClient();
   const gameSources = options.gameSources ?? [fakeGameSource('lichess'), fakeGameSource('chesscom')];
@@ -58,4 +63,16 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 
   const { app } = composeApp({ db, explorer, evaluator, openingBook, studies, gameSources, clock, ids, random });
   return { app, db, explorer, evaluator, openingBook, studies, gameSources, clock };
+}
+
+/** A fake evaluator whose saved evaluations also reach `eval_cache`, as the real one's do. */
+function storingEvaluator(evaluations: EvaluationRepository): ReturnType<typeof fakeEvaluator> {
+  const fake = fakeEvaluator();
+  return {
+    ...fake,
+    save: async (epd, evaluation) => {
+      await fake.save(epd, evaluation);
+      await evaluations.save(epd, evaluation);
+    },
+  };
 }

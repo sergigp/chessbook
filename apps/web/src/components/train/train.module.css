@@ -1,0 +1,14 @@
+.overview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-12);
+}
+
+.ready {
+  font-size: var(--text-lg);
+}
+
+.streak {
+  color: var(--text-muted);
+}

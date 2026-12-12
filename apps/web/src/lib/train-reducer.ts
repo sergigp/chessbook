@@ -1,4 +1,5 @@
 import { isSolved, type TrainGrade } from '@chessbook/domain/train/train-grade';
+import type { Score } from '@chessbook/domain/chess/score';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 
 export type TrainPhase = 'context' | 'awaiting' | 'checking' | 'replying' | 'finished';
@@ -11,13 +12,20 @@ export interface TrainState {
   /** moves played from the puzzle position */
   readonly moves: readonly string[];
   readonly stepGrades: readonly TrainGrade[];
+  /** score (White's view) each graded move of mine was graded with, parallel to stepGrades */
+  readonly moveScores: readonly (Score | undefined)[];
   readonly solved: number;
 }
 
 export type TrainEvent =
   | { readonly type: 'contextShown' }
-  | { readonly type: 'moved'; readonly uci: string; readonly grade: TrainGrade | undefined }
-  | { readonly type: 'checked'; readonly grade: TrainGrade }
+  | {
+      readonly type: 'moved';
+      readonly uci: string;
+      readonly grade: TrainGrade | undefined;
+      readonly score?: Score | undefined;
+    }
+  | { readonly type: 'checked'; readonly grade: TrainGrade; readonly score?: Score | undefined }
   | { readonly type: 'uncheckable' }
   | { readonly type: 'replied' }
   | { readonly type: 'next' };
@@ -28,6 +36,7 @@ export const initialTrainState: TrainState = {
   step: 0,
   moves: [],
   stepGrades: [],
+  moveScores: [],
   solved: 0,
 };
 

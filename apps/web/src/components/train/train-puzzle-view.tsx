@@ -1,11 +1,16 @@
+import { useState } from 'react';
+import type { Uci } from '@chessbook/domain/chess/uci';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import type { Settings } from '@chessbook/domain/settings/settings';
+import { useAnalysisBoard } from '../../hooks/use-analysis-board';
+import { useMistakeExplanation } from '../../hooks/use-mistake-explanation';
 import { positionAfter, useTrainPuzzle } from '../../hooks/use-train-puzzle';
 import { uciSquares } from '../../lib/board-position';
 import type { TrainEvent, TrainState } from '../../lib/train-reducer';
 import { BoardLayout } from '../board/board-layout';
 import { Chessboard, type ChessboardProps } from '../board/chessboard';
 import { SidePanel } from '../board/side-panel';
+import { TrainAnalysisPanel } from './train-analysis-panel';
 import { TrainFeedback } from './train-feedback';
 import styles from './train.module.css';
 
@@ -23,6 +28,13 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
   const { start, uncheckable, move } = useTrainPuzzle(puzzle, state, dispatch);
   const finished = state.phase === 'finished';
   const board = boardOf(puzzle, state, start);
+  const explanation = useMistakeExplanation(puzzle, state);
+  const [analysis, setAnalysis] = useState<{ readonly initialMoves?: readonly Uci[] | undefined }>();
+  const analysisBoard = useAnalysisBoard(positionAfter(puzzle.id, state.moves.slice(0, -1)), {
+    open: analysis !== undefined,
+    engineEnabled: !explanation?.searching,
+    ...(analysis?.initialMoves && { initialMoves: analysis.initialMoves }),
+  });
 
   return (
     <BoardLayout
@@ -46,7 +58,22 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
             {uncheckable && state.phase === 'awaiting' && (
               <p role="alert">This move can't be checked here, try another one</p>
             )}
-            {finished && <TrainFeedback puzzle={puzzle} state={state} onNext={() => dispatch({ type: 'next' })} />}
+            {analysis && (
+              <TrainAnalysisPanel
+                board={analysisBoard}
+                startPly={puzzle.line.length + state.moves.length - 1}
+                onClose={() => setAnalysis(undefined)}
+              />
+            )}
+            {finished && (
+              <TrainFeedback
+                puzzle={puzzle}
+                state={state}
+                explanation={explanation}
+                onShowOnBoard={(initialMoves) => setAnalysis({ initialMoves })}
+                onNext={() => dispatch({ type: 'next' })}
+              />
+            )}
           </div>
         </SidePanel>
       }

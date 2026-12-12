@@ -1,3 +1,4 @@
+import type { Score } from '@chessbook/domain/chess/score';
 import { formatGameDate } from './game-review-rows';
 import { playUci } from '@chessbook/domain/chess/position';
 import type { TrainGrade } from '@chessbook/domain/train/train-grade';
@@ -33,4 +34,14 @@ export function playedInGame({ playedSan, game }: TrainPuzzle, now: Date): strin
   const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
   const when = formatGameDate(game.playedAt, now);
   return `In the game you played ${playedSan} vs ${game.opponentName}${rating} · ${when} · ${game.timeClass}`;
+}
+
+/** `Your move Ke2: -2.00 · Best Nf3: +0.50`; `–` for an unknown score. */
+export function mistakeScoresLabel(
+  moveSan: string,
+  moveScore: Score | undefined,
+  bestSan: string,
+  bestScore: Score | undefined,
+): string {
+  return '';
 }

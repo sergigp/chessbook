@@ -1,0 +1,38 @@
+import type { Epd } from '@chessbook/domain/chess/epd';
+import type { Uci } from '@chessbook/domain/chess/uci';
+import { analysisEpd, analysisLine, type AnalysisLine } from '../lib/analysis-line';
+import { useStockfish, type StockfishState } from './use-stockfish';
+
+export interface AnalysisBoard {
+  readonly line: AnalysisLine;
+  readonly epd: Epd;
+  readonly sans: readonly string[];
+  readonly engine: StockfishState;
+  play(moves: readonly Uci[]): void;
+  goTo(ply: number): void;
+  reset(): void;
+}
+
+export interface AnalysisBoardOptions {
+  readonly open: boolean;
+  readonly engineEnabled: boolean;
+  readonly initialMoves?: readonly Uci[];
+}
+
+/**
+ * Line, engine (depth 18, 3 lines, while `engineEnabled`) and ←/→/Home/End of the training analysis board, from `start`
+ * (and `initialMoves` shown at ply 1) while `open`.
+ */
+export function useAnalysisBoard(start: Epd, options: AnalysisBoardOptions): AnalysisBoard {
+  const line = analysisLine(start);
+  const engine = useStockfish(analysisEpd(line), { enabled: false, multiPv: 3 });
+  return {
+    line,
+    epd: analysisEpd(line),
+    sans: [],
+    engine,
+    play: () => undefined,
+    goTo: () => undefined,
+    reset: () => undefined,
+  };
+}

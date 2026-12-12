@@ -2,7 +2,7 @@
 
 ## Walking skeleton
 
-- [ ] Create every type and signature of design.md `## Types & Signatures` in the files it names, wired end to end:
+- [x] Create every type and signature of design.md `## Types & Signatures` in the files it names, wired end to end:
   `lib/material-balance.ts` (`materialCount` returns zero counts, `materialAfterLine` returns `undefined`,
   `materialBalance` returns 0), `lib/mistake-reason.ts` (`mistakeReason` returns `undefined`, `mistakeReasonText`
   returns `''`), `lib/engine-line.ts` (`formatEngineLine` returns `''`), `lib/analysis-line.ts` (fixed `AnalysisLine`

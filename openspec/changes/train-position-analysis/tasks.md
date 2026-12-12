@@ -53,7 +53,7 @@ three engine lines`, `should play an engine line when clicked`, `should wait for
 
 ## End to end
 
-- [ ] `smoke-tests/specs/train.spec.ts` › `should train a position from my synced games`: extend as design.md
+- [x] `smoke-tests/specs/train.spec.ts` › `should train a position from my synced games`: extend as design.md
       `## Test Plan` group 4 says (fail the first blunder or missed chance with its `playedUci` and assert the scores,
       refutation and "Show on board"; open, use and close the analysis board on the first solved puzzle); `pnpm smoke
 train` passes.

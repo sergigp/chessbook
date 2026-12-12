@@ -9,7 +9,7 @@ import { RepertoireName } from '@chessbook/domain/repertoire/repertoire-name';
 import { NoteText } from '@chessbook/domain/repertoire/note-text';
 import type { Epd } from '@chessbook/domain/chess/epd';
 import type { Line } from '@chessbook/domain/chess/line';
-import { playLine, playUci } from '@chessbook/domain/chess/position';
+import { legalUcis, playLine, playUci, sideToMove } from '@chessbook/domain/chess/position';
 import type { San } from '@chessbook/domain/chess/san';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
@@ -1324,6 +1324,37 @@ describe('repertoire routes', () => {
     });
   });
 
+  it('should list the shorter line first among equally frequent gaps', async () => {
+    const db = await testDatabase();
+    await createSqliteRepertoireRepository(db).insert(white);
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    const explorer = fakeExplorerClient({
+      lichess: {
+        [epdOf('e2e4')]: position('e2e4', [
+          ['e7e5', 500, 0.5],
+          ['c7c5', 500, 0.5],
+        ]),
+        [epdOf('e2e4,e7e5,g1f3')]: position('e2e4,e7e5,g1f3', [['b8c6', 1000, 0.5]]),
+      },
+    });
+    const app = repertoiresRouterWith(db, { coverage: coverageCalculator(db, { explorer }) });
+
+    const response = await app.request('/white-1/gaps?limit=100');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        { epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], sanLine: ['e4', 'c5'], incidence: 0.5 },
+        {
+          epd: epdOf('e2e4,e7e5,g1f3,b8c6'),
+          line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'],
+          sanLine: ['e4', 'e5', 'Nf3', 'Nc6'],
+          incidence: 0.5,
+        },
+      ],
+    });
+  });
+
   it('should not list a gap past the line depth', async () => {
     const db = await testDatabase();
     await createSqliteRepertoireRepository(db).insert({ ...white, lineDepth: LineDepth.parse(2) });
@@ -1428,12 +1459,10 @@ describe('repertoire routes', () => {
     await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
     const positions = depthPositions();
     const explorer = networkExplorer(positions, Object.keys(positions) as Epd[]);
-    const coverage = coverageCalculator(db, { explorer });
-    const manager = createRepertoireManager({ repertoires, ids: sequentialIds(), clock: fixedClock(NOW) });
-    const app = repertoiresRouterWith(db, { coverage, manager });
+    const app = repertoiresRouterWith(db, { coverage: coverageCalculator(db, { explorer }) });
 
     const before = await app.request('/white-1/gaps?limit=1');
-    await app.request('/white-1', json('PATCH', { lineDepth: 2 }));
+    await repertoires.save({ ...white, lineDepth: LineDepth.parse(2) });
     const after = await app.request('/white-1/gaps?limit=1');
 
     expect({ before: await before.json(), after: await after.json() }).toEqual({
@@ -2193,6 +2222,149 @@ describe('repertoire routes', () => {
     ]);
   });
 
+  it('should not look up the replies after the last move within the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({
+      ...white,
+      coverageThreshold: CoverageThreshold.parse(0.05),
+      lineDepth: LineDepth.parse(2),
+    });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = networkExplorer(autofillPositions(), [epdOf('e2e4'), epdOf('e2e4,e7e5')]);
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request(
+      '/white-1/autofill',
+      json('POST', { weights: MOST_EFFECTIVE, gapEpd: epdOf('e2e4,e7e5') }),
+    );
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 2, removed: 0, remaining: false },
+    });
+    expect({ moves: await moves.listByRepertoire(white.id), requests: explorer.networkRequests }).toEqual({
+      moves: [...lineMoves(white, 'e2e4'), autofilled('e2e4,e7e5', 'id-1'), autofilled('e2e4,e7e5,f1c4', 'id-2')],
+      requests: [],
+    });
+  });
+
+  it('should tell to autofill again if the budget runs out on the last position to fill', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.05) });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = networkExplorer(autofillPositions(), [epdOf('e2e4')]);
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request(
+      '/white-1/autofill',
+      json('POST', { weights: MOST_EFFECTIVE, gapEpd: epdOf('e2e4,e7e5'), maxLookups: 1 }),
+    );
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 2, removed: 0, remaining: true },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'e2e4'),
+      autofilled('e2e4,e7e5', 'id-1'),
+      autofilled('e2e4,e7e5,f1c4', 'id-2'),
+    ]);
+  });
+
+  it('should autofill a position reached by two lines only once', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.05) });
+    await moves.insert(lineMoves(white, 'd2d4'));
+    const explorer = fakeExplorerClient({ lichess: transpositionPositions() });
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 7, removed: 0, remaining: false },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'd2d4'),
+      autofilled('d2d4,g8f6', 'id-1'),
+      autofilled('d2d4,g8f6,c2c4', 'id-2'),
+      autofilled('d2d4,g8f6,c2c4,e7e6', 'id-3'),
+      autofilled('d2d4,e7e6', 'id-4'),
+      autofilled('d2d4,e7e6,c2c4', 'id-5'),
+      autofilled('d2d4,e7e6,c2c4,g8f6', 'id-6'),
+      autofilled('d2d4,g8f6,c2c4,e7e6,b1c3', 'id-7'),
+    ]);
+  });
+
+  it('should autofill at most 200 positions per call', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.0001) });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = everyPositionExplorer();
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE }));
+
+    const saved = await moves.listByRepertoire(white.id);
+    expect({
+      status: response.status,
+      body: await response.json(),
+      autofilledOwnMoves: saved.filter((move) => move.mine && move.source === 'autofill').length,
+    }).toEqual({
+      status: 200,
+      body: { added: 1394, removed: 0, remaining: true },
+      autofilledOwnMoves: 200,
+    });
+  });
+
   it('should resume autofilling below a gap that is already answered', async () => {
     const db = await testDatabase();
     const repertoires = createSqliteRepertoireRepository(db);
@@ -2561,6 +2733,39 @@ function depthPositions(): Record<string, ExplorerPosition> {
     ]),
     [epdOf('e2e4,e7e5,g1f3')]: position('e2e4,e7e5,g1f3', [['b8c6', 1000, 0.5]]),
   };
+}
+
+/** 1.d4 Nf6 2.c4 e6 and 1.d4 e6 2.c4 Nf6 reach the same position, where 3.Nc3 beats 3.Nf3. */
+function transpositionPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('d2d4')]: position('d2d4', [
+      ['g8f6', 500, 0.5],
+      ['e7e6', 500, 0.5],
+    ]),
+    [epdOf('d2d4,g8f6')]: position('d2d4,g8f6', [['c2c4', 1000, 0.55]]),
+    [epdOf('d2d4,e7e6')]: position('d2d4,e7e6', [['c2c4', 1000, 0.55]]),
+    [epdOf('d2d4,g8f6,c2c4')]: position('d2d4,g8f6,c2c4', [['e7e6', 1000, 0.5]]),
+    [epdOf('d2d4,e7e6,c2c4')]: position('d2d4,e7e6,c2c4', [['g8f6', 1000, 0.5]]),
+    [epdOf('d2d4,g8f6,c2c4,e7e6')]: position('d2d4,g8f6,c2c4,e7e6', [
+      ['b1c3', 1000, 0.6],
+      ['g1f3', 1000, 0.52],
+    ]),
+  };
+}
+
+/** Knows every position: White's first legal move, or Black's first six legal moves played equally often. */
+function everyPositionExplorer() {
+  const generated = (epd: Epd): ExplorerPosition => {
+    const ucis = legalUcis(epd);
+    const played = sideToMove(epd) === 'white' ? ucis.slice(0, 1) : ucis.slice(0, 6);
+    const moves = played.map((uci) => ({
+      uci,
+      san: playUci(epd, uci)!.san as San,
+      results: { white: 100, draws: 0, black: 100 },
+    }));
+    return { results: { white: 100 * moves.length, draws: 0, black: 100 * moves.length }, moves, topGames: [] };
+  };
+  return { ...fakeExplorerClient(), lichess: async (epd: Epd) => generated(epd) };
 }
 
 /** `whiteScore` of each move from White's view (the mover's at White turns). */

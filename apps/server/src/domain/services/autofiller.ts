@@ -220,10 +220,11 @@ async function fillReplies(
   played: PlayedMove,
 ): Promise<Omit<FilledPosition, 'filled'>> {
   const none = { progress, next: [] };
+  // a reply is only worth saving when the position it reaches is within the depth
+  if (!isWithinLineDepth(gap.line.length + 2, fill.lineDepth)) return none;
   if (await endsLine(deps.evaluator, fill, played.epdAfter)) return none;
   const position = await fill.budget.lookup(played.epdAfter, fill.band);
-  // a reply is only worth saving when the position it reaches is within the depth
-  if (!position || !isWithinLineDepth(gap.line.length + 2, fill.lineDepth)) return none;
+  if (!position) return none;
   const needed = replyProbabilities(played.epdAfter, position).filter(
     (reply) => gap.incidence * reply.probability >= fill.threshold,
   );

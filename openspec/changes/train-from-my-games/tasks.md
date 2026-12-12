@@ -76,7 +76,7 @@
 
 ## End to end
 
-- [ ] `smoke-tests/specs/train.spec.ts` `should train a position from my synced games`; give `dragMove` (`smoke-tests/helpers/board.ts`) an optional orientation so Black positions can be played; allow a timeout long enough for real Stockfish to analyse the 6 stub games; add the spec to the table in `smoke-tests/README.md`.
+- [x] `smoke-tests/specs/train.spec.ts` `should train a position from my synced games`; give `dragMove` (`smoke-tests/helpers/board.ts`) an optional orientation so Black positions can be played; allow a timeout long enough for real Stockfish to analyse the 6 stub games; add the spec to the table in `smoke-tests/README.md`.
 
 ## Documentation
 

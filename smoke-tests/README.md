@@ -10,6 +10,7 @@ Playwright drives the built web app, served by the real server, through the gold
 | `import.spec.ts`     | import pasted PGN, then a Lichess study URL, and browse the result                            |
 | `games.spec.ts`      | set Lichess/Chess.com usernames, sync games, review an opening mistake, performance tab       |
 | `settings.spec.ts`   | settings survive a reload; a repertoire exports as a PGN download                             |
+| `train.spec.ts`      | sync games, let the browser Stockfish analyse them, train one position                        |
 
 ## Running
 

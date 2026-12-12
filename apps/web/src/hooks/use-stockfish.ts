@@ -6,6 +6,8 @@ export interface StockfishOptions {
   readonly enabled?: boolean;
   /** search depth, default 18 */
   readonly depth?: number;
+  /** principal variations to search, default 1; `lines` holds them best first */
+  readonly multiPv?: number;
 }
 
 export interface StockfishState extends Partial<Omit<EngineEvaluation, 'depth' | 'done'>> {
@@ -29,22 +31,24 @@ const IDLE: StockfishState = { depth: 0, thinking: false, available: true };
 export function useStockfish(epd: string | undefined, options: StockfishOptions = {}): StockfishState {
   const enabled = options.enabled ?? true;
   const depth = options.depth ?? 18;
+  const multiPv = options.multiPv ?? 1;
   const [state, setState] = useState<{ key: string; value: StockfishState }>({ key: '', value: IDLE });
-  const key = enabled && epd ? `${epd}|${depth}` : '';
+  const key = enabled && epd ? `${epd}|${depth}|${multiPv}` : '';
 
   const available = engineSupported();
 
   useEffect(() => {
     const engine = enabled && epd ? stockfishEngine() : undefined;
     if (!engine || !epd) return;
-    const requestKey = `${epd}|${depth}`;
+    const requestKey = `${epd}|${depth}|${multiPv}`;
     return engine.analyse({
       epd,
       depth,
+      multiPv,
       onUpdate: ({ done, ...evaluation }) =>
         setState({ key: requestKey, value: { ...evaluation, thinking: !done, available: true } }),
     });
-  }, [enabled, epd, depth]);
+  }, [enabled, epd, depth, multiPv]);
 
   if (!available) return { ...IDLE, available: false };
   if (!key) return IDLE;

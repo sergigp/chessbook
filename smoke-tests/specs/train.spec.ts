@@ -1,19 +1,27 @@
+import type { Page } from '@playwright/test';
 import { dragMove } from '../helpers/board';
 import { expect, test } from '../helpers/fixtures';
 
 /** The real Stockfish analyses every position of the six stub games. */
 const ANALYSIS_TIMEOUT_MS = 240_000;
+/** The real Stockfish's searches of a finished position (refutation, best line, analysis board). */
+const SEARCH_TIMEOUT_MS = 60_000;
 
-/** What this spec reads of `POST /api/train/sessions`. */
-interface Session {
-  readonly puzzles: readonly { id: string; mySide: 'white' | 'black'; solution: readonly string[] }[];
+/** What this spec reads of a puzzle of `POST /api/train/sessions`. */
+interface Puzzle {
+  readonly id: string;
+  readonly kind: string;
+  readonly mySide: 'white' | 'black';
+  readonly playedUci: string;
+  readonly playedSan: string;
+  readonly solution: readonly string[];
 }
 
 // the sync must add the stub's games: they have the same ids for every player, so no other spec may have synced them
 test.use({ serverGroup: 'train' });
 
 test('should train a position from my synced games', async ({ page, api }) => {
-  test.setTimeout(ANALYSIS_TIMEOUT_MS + 30_000);
+  test.setTimeout(ANALYSIS_TIMEOUT_MS + 3 * SEARCH_TIMEOUT_MS);
   const username = `hero-${Math.random().toString(36).slice(2, 8)}`;
   await api.importPgn(await api.repertoireId('White openings'), '1. e4 e5 2. Nf3 Nc6 3. Bc4 *');
   await page.goto('/settings');
@@ -30,21 +38,59 @@ test('should train a position from my synced games', async ({ page, api }) => {
   await expect(page.getByText('All 6 recent games analysed')).toBeVisible({ timeout: ANALYSIS_TIMEOUT_MS });
   const started = page.waitForResponse((response) => response.url().endsWith('/api/train/sessions'));
   await page.getByRole('button', { name: 'Start training' }).click();
-  const [puzzle] = ((await (await started).json()) as Session).puzzles;
-  const solution = puzzle?.solution[0] ?? '';
-  await expect(page.getByText('Find a good move')).toBeVisible();
-  const answered = page.waitForRequest((request) => request.url().endsWith('/api/train/answers'));
-  await dragMove(page, solution.slice(0, 2), solution.slice(2, 4), puzzle?.mySide);
+  const { puzzles } = (await (await started).json()) as { readonly puzzles: readonly Puzzle[] };
 
-  // a forcing line asks its further moves after the engine's reply
-  for (let step = 2; step < (puzzle?.solution.length ?? 0); step += 2) {
+  const target = puzzles.findIndex((puzzle) => puzzle.kind === 'blunder' || puzzle.kind === 'missed-chance');
+  const solved = puzzles.findIndex((_, index) => index !== target);
+  expect([target, solved]).not.toContain(-1);
+  for (const [index, puzzle] of puzzles.slice(0, Math.max(target, solved) + 1).entries()) {
+    await expect(page.getByText(`Position ${index + 1} of ${puzzles.length}`)).toBeVisible();
+    await expect(page.getByText('Find a good move')).toBeVisible();
+    if (index === target) {
+      await failAndExplain(page, puzzle);
+    } else {
+      await solve(page, puzzle);
+      if (index === solved) await analyse(page);
+    }
+    if (index < Math.max(target, solved)) await page.getByRole('button', { name: 'Next position' }).click();
+  }
+});
+
+/** Plays the solution, its further moves after the engine's replies, and checks the feedback and the answer. */
+async function solve(page: Page, puzzle: Puzzle): Promise<void> {
+  const answered = page.waitForRequest((request) => request.url().endsWith('/api/train/answers'));
+  await play(page, puzzle, puzzle.solution[0] ?? '');
+  for (let step = 2; step < puzzle.solution.length; step += 2) {
     await expect(page.getByText('Find a good move')).toBeHidden();
     await expect(page.getByText('Find a good move')).toBeVisible();
-    const next = puzzle?.solution[step] ?? '';
-    await dragMove(page, next.slice(0, 2), next.slice(2, 4), puzzle?.mySide);
+    await play(page, puzzle, puzzle.solution[step] ?? '');
   }
   await expect(page.getByText('Best', { exact: true })).toBeVisible();
   await expect(page.getByText(/In the game you played .+ vs /)).toBeVisible();
   await expect(page.getByRole('link', { name: /Open the game on/ })).toBeVisible();
-  expect((await answered).postDataJSON()).toEqual({ puzzleId: puzzle?.id, grade: 'best' });
-});
+  expect((await answered).postDataJSON()).toEqual({ puzzleId: puzzle.id, grade: 'best' });
+}
+
+/** Repeats the game's mistake: the scores, the refutation, and the analysis board it opens on. */
+async function failAndExplain(page: Page, puzzle: Puzzle): Promise<void> {
+  await play(page, puzzle, puzzle.playedUci);
+  await expect(page.getByText(/^Your move .+: .+ · Best .+: .+/)).toBeVisible({ timeout: SEARCH_TIMEOUT_MS });
+  await expect(page.getByText(/^Refutation: /)).toBeVisible({ timeout: SEARCH_TIMEOUT_MS });
+  await page.getByRole('button', { name: 'Show on board' }).click();
+  await expect(page.getByRole('list', { name: 'Moves' }).getByRole('button').first()).toHaveText(puzzle.playedSan);
+}
+
+/** Opens the analysis board, plays an engine line on it and closes it. */
+async function analyse(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Analyse' }).click();
+  await expect(page.getByRole('meter', { name: 'Engine evaluation' })).toBeVisible();
+  const line = page.getByRole('list', { name: 'Engine lines' }).getByRole('button').first();
+  await line.click({ timeout: SEARCH_TIMEOUT_MS });
+  await expect(page.getByRole('list', { name: 'Moves' }).getByRole('button').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Close analysis' }).click();
+  await expect(page.getByRole('list', { name: 'Moves' })).toBeHidden();
+}
+
+async function play(page: Page, puzzle: Puzzle, uci: string): Promise<void> {
+  await dragMove(page, uci.slice(0, 2), uci.slice(2, 4), puzzle.mySide);
+}

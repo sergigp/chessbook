@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { START_EPD } from '@chessbook/domain/chess/epd';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
@@ -193,7 +193,7 @@ describe('TrainScreen', () => {
       });
 
       await screen.findByText('Inaccuracy');
-      expect(sent().filter((command) => command.startsWith('go'))).toEqual(['go depth 12']);
+      expect(sent().filter((command) => command.startsWith('go'))).toEqual(['go depth 12', 'go depth 16']);
     });
 
     it('should take back an unknown move without the engine', async () => {
@@ -366,6 +366,464 @@ describe('TrainScreen', () => {
     });
   });
 
+  describe('mistake explanation', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should show my move and the best move scores after a failed position', async () => {
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Your move Ke2: -2.00 · Best Nf3: +0.50')).toBeDefined();
+    });
+
+    it('should show the engine refutation of a failed move', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Refutation: 2…d5 3.exd5 Qxd5');
+      await waitFor(() => expect(screen.queryByText('Analysing your move…')).toBeNull());
+      expect({
+        show: screen.getByRole('button', { name: 'Show on board' }).textContent,
+        searches: sent().filter((command) => command.startsWith('go') || command.startsWith('position')),
+      }).toEqual({
+        show: 'Show on board',
+        searches: [
+          `position fen ${epdAfter('1.e4 e5 2.Ke2')} 0 1`,
+          'go depth 16',
+          `position fen ${epdAfter('1.e4 e5')} 0 1`,
+          'go depth 16',
+        ],
+      });
+    });
+
+    it('should say the move is being analysed until the refutation is found', async () => {
+      stubEngine();
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+      await screen.findByText('Analysing your move…');
+      const before = {
+        scores: screen.getByText(/^Your move Ke2/).textContent,
+        next: screen.getByRole('button', { name: 'Next position' }).textContent,
+        refutation: screen.queryByText(/^Refutation:/),
+      };
+      act(() => {
+        emit('info depth 16 score cp 200 pv d7d5 e4d5 d8d5');
+        emit('bestmove d7d5');
+      });
+
+      await screen.findByText('Refutation: 2…d5 3.exd5 Qxd5');
+      expect(before).toEqual({
+        scores: 'Your move Ke2: -2.00 · Best Nf3: +0.50',
+        next: 'Next position',
+        refutation: null,
+      });
+    });
+
+    it('should show the scores without a refutation if the engine cannot run', async () => {
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Your move Ke2: -2.00 · Best Nf3: +0.50');
+      expect({
+        analysing: screen.queryByText('Analysing your move…'),
+        refutation: screen.queryByText(/^Refutation:/),
+        show: screen.queryByRole('button', { name: 'Show on board' }),
+      }).toEqual({ analysing: null, refutation: null, show: null });
+    });
+
+    it('should not explain a solved position', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle()]);
+
+      await play('g1', 'f3');
+
+      await screen.findByText('Best');
+      expect(explanationShown()).toEqual({ scores: null, analysing: null, refutation: null, searches: [] });
+    });
+
+    it('should not explain a failed opening position', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle({ kind: 'opening', repertoireUcis: ['g1f3'], bestScores: [], knownMoves: [] })]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Mistake');
+      expect(explanationShown()).toEqual({ scores: null, analysing: null, refutation: null, searches: [] });
+    });
+  });
+
+  describe('mistake reason', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should say a failed move loses a piece', async () => {
+      stubEngine(explaining('cp 300 pv b8a6 g1f3'));
+      await startTraining([trainPuzzle({ knownMoves: [{ uci: 'f1a6', score: { cp: -300 } }] })]);
+
+      await play('f1', 'a6');
+
+      expect(await screen.findByText('Loses a bishop')).toBeDefined();
+    });
+
+    it('should give the reason only once the best line is found', async () => {
+      stubEngine();
+      await startTraining([trainPuzzle({ knownMoves: [{ uci: 'f1a6', score: { cp: -300 } }] })]);
+      await play('f1', 'a6');
+      const searches = () => sent().filter((command) => command.startsWith('go'));
+      await waitFor(() => expect(searches()).toHaveLength(1));
+      act(() => emit('info depth 16 score cp 300 pv b8a6 g1f3'));
+      act(() => emit('bestmove b8a6'));
+      await waitFor(() => expect(searches()).toHaveLength(2));
+      const early = screen.queryByText('Loses a bishop');
+
+      act(() => emit('info depth 16 score cp 50 pv g1f3'));
+      act(() => emit('bestmove g1f3'));
+
+      expect({ early, late: (await screen.findByText('Loses a bishop')).textContent }).toEqual({
+        early: null,
+        late: 'Loses a bishop',
+      });
+    });
+
+    it('should say a failed move allows mate', async () => {
+      stubEngine(explaining('mate 2 pv d8h4'));
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Allows mate in 2')).toBeDefined();
+    });
+
+    it('should say a failed move missed a mate', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle({ bestScores: [{ mate: 3 }] })]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Missed mate in 3')).toBeDefined();
+    });
+
+    it('should say a failed move missed winning material', async () => {
+      const epd = epdAfter('1.e4 d5');
+      stubEngine((searched) => ({
+        info: [`info depth 16 score ${searched === epd ? 'cp 100 pv e4d5' : 'cp 200 pv g8f6'}`],
+        bestMove: searched === epd ? 'e4d5' : 'g8f6',
+      }));
+      await startTraining([
+        trainPuzzle({ id: epd, line: parseMoves('1.e4 d5'), solution: ['e4d5'], bestScores: [{ cp: 100 }] }),
+      ]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Missed winning a pawn')).toBeDefined();
+    });
+
+    it('should give no reason if the lines prove none', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Refutation: 2…d5 3.exd5 Qxd5');
+      await waitFor(() => expect(screen.queryByText('Analysing your move…')).toBeNull());
+      expect(screen.queryByText(/^(Allows|Missed|Loses) /)).toBeNull();
+    });
+  });
+
+  describe('analysis board', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should open the analysis board after a solved position', async () => {
+      stubEngine();
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('g1', 'f3');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      expect({
+        knights: knightSquares(),
+        evaluation: screen.getByRole('meter', { name: 'Engine evaluation' }).getAttribute('aria-valuetext'),
+        moves: screen.getByText('Starting position').textContent,
+        close: screen.getByRole('button', { name: 'Close analysis' }).textContent,
+        next: screen.getByRole('button', { name: 'Next position' }).textContent,
+      }).toEqual({
+        knights: ['g1'],
+        evaluation: 'No evaluation',
+        moves: 'Starting position',
+        close: 'Close analysis',
+        next: 'Next position',
+      });
+    });
+
+    it('should open the analysis board after a failed position at the position before my move', async () => {
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      expect({ kings: kingSquares(), moves: screen.getByText('Starting position').textContent }).toEqual({
+        kings: ['e1'],
+        moves: 'Starting position',
+      });
+    });
+
+    it('should show the refutation on the analysis board', async () => {
+      stubEngine(explaining());
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Show on board' }));
+
+      await waitFor(() => expect(kingSquares()).toEqual(['e2']));
+      expect({ moves: listedMoves(), current: currentMove() }).toEqual({
+        moves: ['Ke2', 'd5', 'exd5', 'Qxd5'],
+        current: 'Ke2',
+      });
+    });
+
+    it('should show the refutation over the moves played on the analysis board', async () => {
+      stubEngine(explaining());
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Show on board' }));
+
+      await waitFor(() => expect(kingSquares()).toEqual(['e2']));
+      expect({ moves: listedMoves(), current: currentMove() }).toEqual({
+        moves: ['Ke2', 'd5', 'exd5', 'Qxd5'],
+        current: 'Ke2',
+      });
+    });
+
+    it('should go back to the feedback board when the analysis is closed', async () => {
+      stubEngine(explaining());
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+      await view.user.click(await screen.findByRole('button', { name: 'Show on board' }));
+      await waitFor(() => expect(kingSquares()).toEqual(['e2']));
+
+      await view.user.click(screen.getByRole('button', { name: 'Close analysis' }));
+
+      await waitFor(() => expect(kingSquares()).toEqual(['e1']));
+      expect({
+        evaluation: screen.queryByRole('meter'),
+        moves: screen.queryByRole('list', { name: 'Moves' }),
+        analyse: screen.getByRole('button', { name: 'Analyse' }).textContent,
+      }).toEqual({ evaluation: null, moves: null, analyse: 'Analyse' });
+    });
+
+    it('should go to the next position from the analysis board', async () => {
+      stubEngine();
+      const { view } = await startTraining([trainPuzzle(), trainPuzzle()]);
+      await play('g1', 'f3');
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      await view.user.click(screen.getByRole('button', { name: 'Next position' }));
+
+      await screen.findByText('Find a good move');
+      expect({
+        position: screen.getByText('Position 2 of 2').textContent,
+        evaluation: screen.queryByRole('meter'),
+        close: screen.queryByRole('button', { name: 'Close analysis' }),
+      }).toEqual({ position: 'Position 2 of 2', evaluation: null, close: null });
+    });
+  });
+
+  describe('analysis board moves', () => {
+    beforeEach(() => boardGestures());
+
+    it('should play moves for both sides on the analysis board', async () => {
+      const { view } = await analyseSolved();
+
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      const played = listedMoves();
+      await view.user.keyboard('{ArrowLeft}');
+
+      await waitFor(() => expect(squaresHeld('b1', 'c3', 'b8', 'c6')).toEqual(['b8', 'c3']));
+      expect({ played, current: currentMove() }).toEqual({ played: ['Nc3', 'Nc6'], current: 'Nc3' });
+    });
+
+    it('should step through the analysis moves with the arrow keys', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      const shown: (string | null | undefined)[] = [];
+
+      for (const key of ['{ArrowLeft}', '{ArrowLeft}', '{ArrowRight}', '{End}', '{Home}']) {
+        await view.user.keyboard(key);
+        shown.push(currentMove());
+      }
+
+      expect(shown).toEqual(['Nc3', undefined, 'Nc3', 'Nc6', undefined]);
+    });
+
+    it('should replace the rest of the line when another move is played', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      await view.user.keyboard('{Home}');
+
+      await analysisMove('b1', 'c3', 'Nc3');
+      const kept = { moves: listedMoves(), current: currentMove() };
+      await view.user.keyboard('{Home}');
+      await analysisMove('g1', 'f3', 'Nf3');
+
+      expect({ kept, replaced: listedMoves() }).toEqual({
+        kept: { moves: ['Nc3', 'Nc6'], current: 'Nc3' },
+        replaced: ['Nf3'],
+      });
+    });
+
+    it('should go to a move clicked in the move list', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+
+      await view.user.click(within(screen.getByRole('list', { name: 'Moves' })).getByRole('button', { name: 'Nc3' }));
+
+      await waitFor(() => expect(squaresHeld('b1', 'c3', 'b8', 'c6')).toEqual(['b8', 'c3']));
+      expect(currentMove()).toEqual('Nc3');
+    });
+
+    it('should highlight the last move shown on the analysis board', async () => {
+      const { view } = await analyseSolved();
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['e5', 'e7']));
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['b8', 'c6']));
+
+      await view.user.keyboard('{ArrowLeft}');
+
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['b1', 'c3']));
+    });
+
+    it('should start the analysis over when it is opened again', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await view.user.click(screen.getByRole('button', { name: 'Close analysis' }));
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      await waitFor(() => expect(squaresHeld('b1', 'c3')).toEqual(['b1']));
+      expect(screen.getByText('Starting position')).toBeDefined();
+    });
+
+    it('should go back to the training position', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      await view.user.click(screen.getByRole('button', { name: 'Back to the position' }));
+
+      await waitFor(() => expect(squaresHeld('b1', 'c3')).toEqual(['b1']));
+      expect(screen.getByText('Starting position')).toBeDefined();
+    });
+  });
+
+  describe('analysis board engine', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should show the evaluation and three engine lines', async () => {
+      stubEngine(threeLines);
+      await analyseSolved();
+
+      await screen.findByRole('button', { name: '+0.50 2.Nf3 Nc6 3.Bb5' });
+
+      expect({
+        lines: engineLines(),
+        evaluation: screen.getByRole('meter', { name: 'Engine evaluation' }).getAttribute('aria-valuetext'),
+        options: sent().filter((command) => command.startsWith('setoption') || command.startsWith('go')),
+      }).toEqual({
+        lines: ['+0.50 2.Nf3 Nc6 3.Bb5', '+0.20 2.Nc3 Nf6', '-0.10 2.d4 exd4'],
+        evaluation: '+0.50',
+        options: ['setoption name MultiPV value 3', 'go depth 18'],
+      });
+    });
+
+    it('should list the engine lines while the best move changes with depth', async () => {
+      const errors = vi.spyOn(console, 'error');
+      stubEngine(() => ({
+        info: [
+          'info depth 17 multipv 1 score cp 50 pv g1f3',
+          'info depth 17 multipv 2 score cp 20 pv b1c3',
+          'info depth 18 multipv 1 score cp 40 pv b1c3 g8f6',
+        ],
+        bestMove: 'b1c3',
+      }));
+      await analyseSolved();
+
+      await screen.findByRole('button', { name: '+0.40 2.Nc3 Nf6' });
+
+      expect({ lines: engineLines(), errors: errors.mock.calls }).toEqual({
+        lines: ['+0.40 2.Nc3 Nf6', '+0.20 2.Nc3'],
+        errors: [],
+      });
+    });
+
+    it('should number the engine lines from the move shown', async () => {
+      stubEngine(() => ({ info: ['info depth 18 multipv 1 score cp 20 pv g8f6 g1f3'], bestMove: 'g8f6' }));
+      await analyseSolved();
+
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      expect(await screen.findByRole('button', { name: '-0.20 2…Nf6 3.Nf3' })).toBeDefined();
+    });
+
+    it('should play an engine line when clicked', async () => {
+      stubEngine(threeLines);
+      const { view } = await analyseSolved();
+
+      await view.user.click(await screen.findByRole('button', { name: '+0.50 2.Nf3 Nc6 3.Bb5' }));
+
+      await waitFor(() => expect(currentMove()).toEqual('Nf3'));
+      expect({ moves: listedMoves(), pieces: squaresHeld('g1', 'f3', 'b8', 'c6') }).toEqual({
+        moves: ['Nf3', 'Nc6', 'Bb5'],
+        pieces: ['b8', 'f3'],
+      });
+    });
+
+    it('should wait for the explanation before analysing', async () => {
+      stubEngine();
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+      const searches = () => sent().filter((command) => command.startsWith('go') || command === 'stop');
+      const early = searches();
+      act(() => emit('bestmove d7d5'));
+      await waitFor(() => expect(searches()).toHaveLength(2));
+      act(() => emit('bestmove g1f3'));
+
+      await waitFor(() => expect(searches()).toHaveLength(3));
+      expect({ early, all: searches() }).toEqual({
+        early: ['go depth 16'],
+        all: ['go depth 16', 'go depth 16', 'go depth 18'],
+      });
+    });
+
+    it('should analyse without the engine', async () => {
+      await analyseSolved();
+
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      expect({
+        evaluation: screen.queryByRole('meter'),
+        note: screen.getByText("The engine can't run in this browser").textContent,
+        moves: listedMoves(),
+      }).toEqual({ evaluation: null, note: "The engine can't run in this browser", moves: ['Nc3'] });
+    });
+  });
+
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
     afterEach(() => FakeWorker.reset());
@@ -532,6 +990,47 @@ describe('TrainScreen', () => {
   });
 });
 
+/** Installs the fake engine, answering each search if `answer` is given. */
+function stubEngine(answer?: Parameters<typeof FakeWorker.answerSearches>[0]): void {
+  vi.stubGlobal('Worker', class extends FakeWorker {});
+  if (answer) FakeWorker.answerSearches(answer);
+}
+
+/** Answers the refutation of 2.Ke2 with `refutation` and the search before it with `best` (info after `score`). */
+function explaining(refutation = 'cp 200 pv d7d5 e4d5 d8d5', best = 'cp 50 pv g1f3') {
+  return (epd: string) => {
+    const line = epd === epdAfter('1.e4 e5') ? best : refutation;
+    const bestMove = line.split(' pv ')[1]?.split(' ')[0] ?? '(none)';
+    return { info: [`info depth 16 score ${line}`], bestMove };
+  };
+}
+
+/** Answers every search with three lines of the position after 1.e4 e5. */
+function threeLines() {
+  return {
+    info: ['cp 50 pv g1f3 b8c6 f1b5', 'cp 20 pv b1c3 g8f6', 'cp -10 pv d2d4 e5d4'].map(
+      (line, index) => `info depth 18 multipv ${index + 1} score ${line}`,
+    ),
+    bestMove: 'g1f3',
+  };
+}
+
+/** The engine lines listed, as read by their buttons. */
+function engineLines(): (string | null)[] {
+  return within(screen.getByRole('list', { name: 'Engine lines' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+}
+
+function explanationShown() {
+  return {
+    scores: screen.queryByText(/^Your move /),
+    analysing: screen.queryByText('Analysing your move…'),
+    refutation: screen.queryByText(/^Refutation:/),
+    searches: sent().filter((command) => command.startsWith('go')),
+  };
+}
+
 /** Opens the train screen over a session of `puzzles` and starts it; answers reach the real server. */
 async function startTraining(puzzles: readonly TrainPuzzle[], streak = 0) {
   const api = await inProcessApi();
@@ -550,6 +1049,28 @@ async function play(from: string, to: string): Promise<void> {
   // the board becomes movable in an effect of the render that shows the prompt: let React run it
   await act(async () => {});
   act(() => playOnBoard(from, to));
+}
+
+/** Solves the default position and opens the analysis board on it. */
+async function analyseSolved() {
+  const training = await startTraining([trainPuzzle()]);
+  await play('g1', 'f3');
+  await training.view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+  return training;
+}
+
+/** Plays a move on the analysis board and waits for the list to be at it (chessground reports it a tick later). */
+async function analysisMove(from: string, to: string, san: string): Promise<void> {
+  await act(async () => {});
+  act(() => playOnBoard(from, to));
+  await waitFor(() => expect(currentMove()).toEqual(san));
+}
+
+/** Of `squares`, those holding a piece, sorted. */
+function squaresHeld(...squares: string[]): string[] {
+  return pieceSquares()
+    .filter((square) => squares.includes(square))
+    .toSorted();
 }
 
 /** Waits for the engine's ...Nc6 of the forcing line and the prompt for my next move. */
@@ -572,6 +1093,23 @@ function ePawns(): string[] {
 /** Of g1 and f3, the squares holding a piece. */
 function knightSquares(): string[] {
   return pieceSquares().filter((square) => square === 'g1' || square === 'f3');
+}
+
+/** Of e1 and e2, the squares holding a piece: where White's king is. */
+function kingSquares(): string[] {
+  return pieceSquares().filter((square) => square === 'e1' || square === 'e2');
+}
+
+/** The moves of the move list. */
+function listedMoves(): (string | null)[] {
+  return within(screen.getByRole('list', { name: 'Moves' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+}
+
+/** The move of the move list the board is at. */
+function currentMove(): string | null | undefined {
+  return within(screen.getByRole('list', { name: 'Moves' })).queryByRole('button', { current: 'step' })?.textContent;
 }
 
 /** Squares highlighted as the last move, sorted. */

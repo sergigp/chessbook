@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Epd } from '@chessbook/domain/chess/epd';
-import { legalUcis, playLine, playUci } from '@chessbook/domain/chess/position';
+import { legalUcis, playUci } from '@chessbook/domain/chess/position';
 import type { Side } from '@chessbook/domain/chess/side';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Score } from '@chessbook/domain/chess/score';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import { CHECKMATE_CP } from '@chessbook/domain/train/win-chance';
+import { positionAfter } from '../lib/position-after';
 import { puzzleStart } from '../lib/puzzle-start';
 import { toScore } from '../lib/to-score';
 import { gradeTrainMove, type MoveToGrade } from '../lib/train-grade';
@@ -38,22 +39,17 @@ export function useTrainPuzzle(puzzle: TrainPuzzle, state: TrainState, dispatch:
     if (phase !== 'checking' || (available && thinking)) return;
     const moveScore = available ? toScore({ cp, mate }) : undefined;
     const grade = moveScore && gradeTrainMove({ ...moveToGrade(puzzle, step, moves.at(-1) ?? ''), moveScore });
-    dispatch(grade ? { type: 'checked', grade } : { type: 'uncheckable' });
+    dispatch(grade ? { type: 'checked', grade, score: moveScore } : { type: 'uncheckable' });
   }, [phase, available, thinking, cp, mate, puzzle, step, moves, dispatch]);
 
   const move = (uci: Uci) => {
     const moveScore = knownScore(puzzle, epd, uci, step);
     const grade = gradeTrainMove({ ...moveToGrade(puzzle, step, uci), moveScore });
     setUncheckable(!grade && !available);
-    dispatch({ type: 'moved', uci, grade });
+    dispatch({ type: 'moved', uci, grade, score: moveScore });
   };
 
   return { start: puzzleStart(puzzle), uncheckable, move };
-}
-
-/** The position after `moves` from the puzzle's. */
-export function positionAfter(epd: Epd, moves: readonly string[]): Epd {
-  return playLine([...moves] as Uci[], epd)?.at(-1)?.epdAfter ?? epd;
 }
 
 function moveToGrade(puzzle: TrainPuzzle, step: number, uci: string): MoveToGrade {

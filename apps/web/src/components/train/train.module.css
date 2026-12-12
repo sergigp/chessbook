@@ -14,7 +14,9 @@
 }
 
 .panel,
-.feedback {
+.feedback,
+.explanation,
+.analysis {
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
@@ -23,4 +25,32 @@
 .grade {
   font-size: var(--text-xl);
   font-weight: 600;
+}
+
+.reason {
+  font-weight: 600;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: var(--space-2) var(--space-6);
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.line:hover {
+  background: var(--panel-hover);
 }

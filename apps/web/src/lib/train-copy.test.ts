@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { trainOverview, trainPuzzle } from '../test-support/factories';
-import { analysisProgress, bestMoveLabel, playedInGame } from './train-copy';
+import { analysisProgress, bestMoveLabel, mistakeScoresLabel, playedInGame } from './train-copy';
 
 describe('train copy', () => {
   it('should describe analysis progress', () => {
@@ -31,5 +31,13 @@ describe('train copy', () => {
       'Your repertoire: Nf3',
       'Best move: Nf3',
     ]);
+  });
+
+  it('should label my move and the best move scores', () => {
+    expect(mistakeScoresLabel('Ke2', { cp: -200 }, 'Nf3', { mate: 3 })).toEqual('Your move Ke2: -2.00 · Best Nf3: M3');
+  });
+
+  it('should label an unknown score', () => {
+    expect(mistakeScoresLabel('Ke2', undefined, 'Nf3', { cp: 50 })).toEqual('Your move Ke2: – · Best Nf3: +0.50');
   });
 });

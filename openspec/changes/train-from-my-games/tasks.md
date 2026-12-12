@@ -69,10 +69,10 @@
 
 ## Adapters
 
-- [ ] SQLite evaluation repository `findMany`, chunked: `should find the evaluations of many positions at once`.
-- [ ] SQLite train repositories: `should read back a stored line with its scores`, `should read back a card without a last review`.
-- [ ] Lichess game source requests `evals=true`: update the request-shape test to `should request games with the pgn, without openings or clocks, with evals`.
-- [ ] Stockfish engine adapter: `should not interrupt a search with a background one`, `should interrupt a background search for a foreground one`, `should report every line of a multi-line search`.
+- [x] SQLite evaluation repository `findMany`, chunked: `should find the evaluations of many positions at once`.
+- [x] SQLite train repositories: `should read back a stored line with its scores`, `should read back a card without a last review`.
+- [x] Lichess game source requests `evals=true`: update the request-shape test to `should request games with the pgn, without openings or clocks, with evals`.
+- [x] Stockfish engine adapter: `should not interrupt a search with a background one`, `should interrupt a background search for a foreground one`, `should report every line of a multi-line search`.
 
 ## End to end
 

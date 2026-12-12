@@ -17,8 +17,12 @@ test('should build a line from explorer candidates and the board, then browse it
   // stats come from the stubbed explorer (recorded Lichess answers)
   await expect(candidates.getByRole('button', { name: /^e4 King's Pawn Game/ })).toBeVisible();
   await candidates.getByRole('button', { name: /^e4 / }).click();
+  await expect(page.getByRole('heading', { name: 'What will your opponent play after 1.e4?' })).toBeVisible();
+  const replies = page.getByRole('list', { name: 'Opponent replies' });
+  await replies.getByRole('button', { name: /^\d+% e5 / }).click();
   await expect(page.getByRole('heading', { name: 'Choose a response to 1…e5' })).toBeVisible();
   await candidates.getByRole('button', { name: /^Nf3 / }).click();
+  await replies.getByRole('button', { name: /^\d+% Nc6/ }).click();
   await expect(page.getByRole('heading', { name: 'Choose a response to 2…Nc6' })).toBeVisible();
   await dragMove(page, 'f1', 'c4');
   await expect(page).toHaveURL(/line=e2e4,e7e5,g1f3,b8c6,f1c4/);

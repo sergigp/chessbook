@@ -14,6 +14,9 @@ test('should onboard a first-time user and land on home with the moves they adde
   const candidates = page.getByRole('list', { name: 'Candidate moves' });
   await candidates.getByRole('button', { name: /^e4 / }).click();
   await expect(page.getByLabel('1 of 4 moves added')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What will your opponent play after 1.e4?' })).toBeVisible();
+  const replies = page.getByRole('list', { name: 'Opponent replies' });
+  await replies.getByRole('button', { name: /^\d+% e5 / }).click();
   await expect(page.getByRole('heading', { name: 'Choose a response to 1…e5' })).toBeVisible();
   await candidates.getByRole('button', { name: /^Nf3 / }).click();
   await expect(page.getByLabel('2 of 4 moves added')).toBeVisible();

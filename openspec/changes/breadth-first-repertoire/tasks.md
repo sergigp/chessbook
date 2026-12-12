@@ -61,13 +61,13 @@
 
 ## End to end
 
-- [ ] `smoke-tests/specs/builder.spec.ts` `should build a line from explorer candidates and the board, then browse it`: pick 1…e5 and 2…Nc6 in the replies instead of waiting for auto-play.
-- [ ] `smoke-tests/specs/onboarding.spec.ts` `should onboard a first-time user and land on home with the moves they added`: pick 1…e5 in the replies after 1.e4.
-- [ ] `smoke-tests/specs/settings.spec.ts` `should keep settings across a reload`: choose "7 moves" under "Line depth", poll `lineDepth: 7`, assert it checked after reload.
+- [x] `smoke-tests/specs/builder.spec.ts` `should build a line from explorer candidates and the board, then browse it`: pick 1…e5 and 2…Nc6 in the replies instead of waiting for auto-play.
+- [x] `smoke-tests/specs/onboarding.spec.ts` `should onboard a first-time user and land on home with the moves they added`: pick 1…e5 in the replies after 1.e4.
+- [x] `smoke-tests/specs/settings.spec.ts` `should keep settings across a reload`: choose "7 moves" under "Line depth", poll `lineDepth: 7`, assert it checked after reload.
 
 ## Documentation
 
-- [ ] `README.md` `## Features`: extend the coverage bullet with the line depth (default 10 moves, per repertoire) and breadth-first autofill.
+- [x] `README.md` `## Features`: extend the coverage bullet with the line depth (default 10 moves, per repertoire) and breadth-first autofill.
 
 ## Verification
 

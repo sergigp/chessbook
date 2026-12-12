@@ -8,6 +8,7 @@ test('should keep settings across a reload', async ({ page, request }) => {
   await page.getByRole('radiogroup', { name: 'Time control' }).getByRole('radio', { name: 'Rapid' }).click();
   await page.getByRole('radiogroup', { name: 'Piece animation' }).getByRole('radio', { name: 'Fast' }).click();
   await page.getByRole('radiogroup', { name: 'Winning threshold' }).getByRole('radio', { name: '+2.0' }).click();
+  await page.getByRole('radiogroup', { name: 'Line depth' }).getByRole('radio', { name: '7 moves' }).click();
   await page.getByRole('button', { name: 'Increase value' }).click();
   await page.getByRole('button', { name: 'Increase value' }).click();
   await page.getByRole('textbox', { name: 'Lichess username' }).fill('hero');
@@ -20,6 +21,7 @@ test('should keep settings across a reload', async ({ page, request }) => {
       timeControl: 'rapid',
       animation: 'fast',
       winningThreshold: 2,
+      lineDepth: 7,
       dailyGoal: 12,
       lichessUsername: 'hero',
     });
@@ -37,6 +39,9 @@ test('should keep settings across a reload', async ({ page, request }) => {
   ).toBeChecked();
   await expect(
     page.getByRole('radiogroup', { name: 'Winning threshold' }).getByRole('radio', { name: '+2.0' }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole('radiogroup', { name: 'Line depth' }).getByRole('radio', { name: '7 moves' }),
   ).toBeChecked();
   await expect(page.getByRole('status').filter({ hasText: /^12$/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Lichess username' })).toHaveValue('hero');

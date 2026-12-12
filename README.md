@@ -48,8 +48,9 @@ services:
 
 ## Features
 - Builder with Lichess stats for your rating band, master share, engine eval, `?!` / `?` / hidden-gem badges, plans,
-  model games, auto-played opponent replies.
-- Coverage ("% complete"), biggest gaps and autofill (effectiveness / soundness / learnability).
+  model games, opponent reply auto-played when only one still needs a move.
+- Coverage ("% complete"), biggest gaps and autofill (effectiveness / soundness / learnability), down to a line depth
+  (default 10 moves, overridable per repertoire); autofill fills breadth-first, most frequent positions first.
 - Spaced-repetition practice (FSRS): individual moves or complete lines, hints, re-asked mistakes, daily goal, streak.
 - Chess.com + Lichess game sync: opening mistakes, unprepared opponent moves, performance by opening, build a
   repertoire from the moves you actually play.

@@ -5,6 +5,7 @@ import BetterSqlite3 from 'better-sqlite3';
 import { Kysely, SqliteDialect, sql } from 'kysely';
 import { Migrator, type MigrationProvider } from 'kysely/migration';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createSqliteRepertoireRepository } from '../repositories/sqlite-repertoire-repository';
 import { openDatabase, type Database } from './database';
 import type { DatabaseSchema } from './database-schema';
 import { migrations } from './migrations';
@@ -151,6 +152,21 @@ describe('database', () => {
       await db.destroy();
     },
   );
+
+  it('should add the line depth column and drop cached analyses when upgrading', async () => {
+    const path = databasePath();
+    const old = await openAtVersion(path, '0002_train');
+    await seedExistingTables(old);
+    await old.destroy();
+
+    const db = await openDatabase(path);
+
+    expect(await createSqliteRepertoireRepository(db).list()).toEqual([
+      { id: 'white-1', name: 'White openings', side: 'white', coverageThreshold: 0.01, createdAt: NOW },
+    ]);
+    expect(await rowsOf(db, ['coverage_cache'])).toEqual({ coverage_cache: [] });
+    await db.destroy();
+  });
 
   it('should keep data and change nothing when migrations run again on reopen', async () => {
     const path = databasePath();

@@ -56,8 +56,8 @@
 
 ## Adapters
 
-- [ ] Migration `0003_line_depth`: `database.test.ts` `should add the line depth column and drop cached analyses when upgrading`.
-- [ ] SQLite repertoire repository: new `sqlite-repertoire-repository.test.ts` `should read back a repertoire with its own line depth`.
+- [x] Migration `0003_line_depth`: `database.test.ts` `should add the line depth column and drop cached analyses when upgrading`.
+- [x] SQLite repertoire repository: new `sqlite-repertoire-repository.test.ts` `should read back a repertoire with its own line depth`.
 
 ## End to end
 

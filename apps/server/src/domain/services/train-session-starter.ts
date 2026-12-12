@@ -8,6 +8,7 @@ import type { TrainAnswerLogRepository } from '../../infrastructure/repositories
 import type { TrainCardRepository } from '../../infrastructure/repositories/sqlite-train-card-repository';
 import type { Clock } from '../../infrastructure/shared/clock';
 import type { RandomSource } from '../practice/practice-engine';
+import { trainStreak } from '../train/train-answer-log';
 import { pgnEvals } from '../pgn/pgn-evals';
 import { terminalScore, toScore } from '../train/position-scores';
 import type { TrainPosition } from '../train/train-catalog';
@@ -35,7 +36,10 @@ export function createTrainSessionStarter(deps: TrainSessionStarterDeps): TrainS
       const cards = new Map((await deps.cards.list()).map((card) => [card.epd, card]));
       const planned = planTrainSession(positions, cards, deps.clock.now(), deps.random);
       const known = await knownMoves(deps.evaluations, planned);
-      return { streak: 0, puzzles: planned.flatMap((position) => toTrainPuzzle(position, known.get(position) ?? [])) };
+      return {
+        streak: trainStreak(await deps.logs.list()),
+        puzzles: planned.flatMap((position) => toTrainPuzzle(position, known.get(position) ?? [])),
+      };
     },
   };
 }

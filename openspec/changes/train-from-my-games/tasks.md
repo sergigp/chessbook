@@ -41,7 +41,7 @@
   - `should describe a blunder with its game, solution and known moves`
   - `should describe an opening deviation with my repertoire moves`
   - `should skip an opening deviation whose repertoire move is gone`
-- [ ] Answering (`TrainAnswerer`, `answerTrainCard`, `trainStreak`, `POST /api/train/answers`).
+- [x] Answering (`TrainAnswerer`, `answerTrainCard`, `trainStreak`, `POST /api/train/answers`).
   - `should schedule a solved position three days later`
   - `should schedule a failed position for the next day`
   - `should report the streak of consecutive solved answers`

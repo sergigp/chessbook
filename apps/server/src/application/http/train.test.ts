@@ -347,7 +347,59 @@ describe('train routes', () => {
 
     expect((await startSession(app)).puzzles).toEqual([]);
   });
+
+  it('should schedule a solved position three days later', async () => {
+    const db = await testDatabase();
+    const app = trainRouterWith(db);
+
+    const response = await postAnswer(app, { puzzleId: START_EPD, grade: 'good' });
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { streak: 1, dueAt: '2026-12-04T12:00:00.000Z' },
+    });
+    expect((await createSqliteTrainCardRepository(db).find(START_EPD))?.dueAt).toEqual('2026-12-04T12:00:00.000Z');
+  });
+
+  it('should schedule a failed position for the next day', async () => {
+    const db = await testDatabase();
+    const app = trainRouterWith(db);
+
+    const response = await postAnswer(app, { puzzleId: START_EPD, grade: 'mistake' });
+
+    expect(await response.json()).toEqual({ streak: 0, dueAt: '2026-12-02T12:00:00.000Z' });
+  });
+
+  it('should report the streak of consecutive solved answers', async () => {
+    const db = await testDatabase();
+    const app = trainRouterWith(db);
+    for (const grade of ['good', 'mistake', 'best']) await postAnswer(app, { puzzleId: START_EPD, grade });
+
+    const response = await postAnswer(app, { puzzleId: START_EPD, grade: 'good' });
+
+    const overview = (await (await app.request('/overview')).json()) as { streak: number };
+    const session = await startSession(app);
+    expect([((await response.json()) as { streak: number }).streak, overview.streak, session.streak]).toEqual([
+      2, 2, 2,
+    ]);
+  });
+
+  it('should fail to answer with an unknown grade', async () => {
+    const app = trainRouterWith(await openDatabaseUnmigrated());
+
+    const response = await postAnswer(app, { puzzleId: START_EPD, grade: 'brilliant' });
+
+    expect(response.status).toEqual(400);
+  });
 });
+
+function postAnswer(app: ReturnType<typeof trainRouterWith>, body: unknown) {
+  return app.request('/answers', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
 
 /** 2.Bc4 reviewed as a mistake against the repertoire's 2.Nf3 */
 function reviewedDeviation() {
@@ -478,7 +530,7 @@ function trainRouterWith(db: Database) {
       random: () => 0.99,
     }),
     lines: createTrainLineRecorder({ lines: createSqliteTrainLineRepository(db, clock) }),
-    answerer: createTrainAnswerer(),
+    answerer: createTrainAnswerer({ cards, logs, clock }),
   });
 }
 

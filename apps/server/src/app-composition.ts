@@ -264,7 +264,7 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
         random,
       }),
       lines: createTrainLineRecorder({ lines: createSqliteTrainLineRepository(db, clock) }),
-      answerer: createTrainAnswerer(),
+      answerer: createTrainAnswerer({ cards: trainCards, logs: trainLogs, clock }),
     },
   };
   return { app: createApp(services), services };

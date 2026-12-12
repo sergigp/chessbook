@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PracticeSessionId } from '@chessbook/domain/practice/practice-session-id';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
 import { LineDepth } from '@chessbook/domain/settings/line-depth';
+import { TreeNode } from '@chessbook/domain/repertoire/tree-node';
 import { CoverageThreshold } from '@chessbook/domain/settings/coverage-threshold';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
 import { RepertoireName } from '@chessbook/domain/repertoire/repertoire-name';
@@ -1323,6 +1324,146 @@ describe('repertoire routes', () => {
     });
   });
 
+  it('should not list a gap past the line depth', async () => {
+    const db = await testDatabase();
+    await createSqliteRepertoireRepository(db).insert({ ...white, lineDepth: LineDepth.parse(2) });
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    const coverage = coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: depthPositions() }) });
+    const app = repertoiresRouterWith(db, { coverage });
+
+    const response = await app.request('/white-1/gaps?limit=100');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [{ epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], sanLine: ['e4', 'c5'], incidence: 0.4 }],
+    });
+  });
+
+  it('should list a gap at my last move within the line depth', async () => {
+    const db = await testDatabase();
+    await createSqliteRepertoireRepository(db).insert({ ...black, lineDepth: LineDepth.parse(2) });
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(black, 'e2e4,e7e5'));
+    const coverage = coverageCalculator(db, {
+      explorer: fakeExplorerClient({
+        lichess: {
+          [epdOf('')]: position('', [['e2e4', 1000, 0.5]]),
+          [epdOf('e2e4,e7e5')]: position('e2e4,e7e5', [['g1f3', 1000, 0.5]]),
+        },
+      }),
+    });
+    const app = repertoiresRouterWith(db, { coverage });
+
+    const response = await app.request('/black-1/gaps?limit=100');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        { epd: epdOf('e2e4,e7e5,g1f3'), line: ['e2e4', 'e7e5', 'g1f3'], sanLine: ['e4', 'e5', 'Nf3'], incidence: 1 },
+      ],
+    });
+  });
+
+  it('should count positions past the line depth as covered', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    await repertoires.insert({ ...white, id: black.id, lineDepth: LineDepth.parse(10) });
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await moves.insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    await moves.insert(lineMoves({ ...white, id: black.id }, 'e2e4,e7e5,g1f3'));
+    const explorer = fakeExplorerClient({ lichess: depthPositions() });
+    const overviewer = createRepertoireOverviewer({
+      repertoires,
+      cards: createSqliteSrsCardRepository(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      openings: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { overviewer });
+
+    const shallow = await app.request('/white-1/overview');
+    const deep = await app.request('/black-1/overview');
+
+    const body = {
+      name: white.name,
+      side: 'white',
+      threshold: 1 / 150,
+      mastery: 0,
+      savedCount: 2,
+      autofilledCount: 0,
+      dueCount: 2,
+      updating: true,
+    };
+    expect([await shallow.json(), await deep.json()]).toEqual([
+      {
+        ...body,
+        id: 'white-1',
+        lineDepth: 2,
+        ownLineDepth: 2,
+        coverage: expect.closeTo(0.6) as number,
+        biggestGap: { epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], sanLine: ['e4', 'c5'], incidence: 0.4 },
+      },
+      {
+        ...body,
+        id: 'black-1',
+        lineDepth: 10,
+        ownLineDepth: 10,
+        coverage: expect.closeTo(0) as number,
+        biggestGap: {
+          epd: epdOf('e2e4,e7e5,g1f3,b8c6'),
+          line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'],
+          sanLine: ['e4', 'e5', 'Nf3', 'Nc6'],
+          incidence: 0.6,
+        },
+      },
+    ]);
+  });
+
+  it('should recompute the analysis when the line depth changes', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert(white);
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    const positions = depthPositions();
+    const explorer = networkExplorer(positions, Object.keys(positions) as Epd[]);
+    const coverage = coverageCalculator(db, { explorer });
+    const manager = createRepertoireManager({ repertoires, ids: sequentialIds(), clock: fixedClock(NOW) });
+    const app = repertoiresRouterWith(db, { coverage, manager });
+
+    const before = await app.request('/white-1/gaps?limit=1');
+    await app.request('/white-1', json('PATCH', { lineDepth: 2 }));
+    const after = await app.request('/white-1/gaps?limit=1');
+
+    expect({ before: await before.json(), after: await after.json() }).toEqual({
+      before: [expect.objectContaining({ line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'] })],
+      after: [expect.objectContaining({ line: ['e2e4', 'c7c5'] })],
+    });
+    expect(explorer.networkRequests).toEqual([]);
+  });
+
+  it('should not tag a gap past the line depth in the tree', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3,b8c6'));
+    const treeBuilder = createTreeBuilder({
+      repertoires,
+      cards: createSqliteSrsCardRepository(db),
+      coverage: coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: depthPositions() }) }),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { treeBuilder });
+
+    const response = await app.request('/white-1/tree');
+
+    const tree = TreeNode.array().parse(await response.json());
+    expect(tree[0]?.children[0]?.children[0]?.children[0]).toEqual(
+      expect.objectContaining({ uci: 'b8c6', gap: false }),
+    );
+  });
+
   it('should not list a gap whose position is winning', async () => {
     const db = await testDatabase();
     await createSqliteRepertoireRepository(db).insert(white);
@@ -2246,6 +2387,17 @@ function autofillPositions(): Record<string, ExplorerPosition> {
       ['b8c6', 300, 0.5],
       ['a7a6', 50, 0.5],
     ]),
+  };
+}
+
+/** After 1.e4: e5 60%, c5 40%; after 2.Nf3: Nc6 always. */
+function depthPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('e2e4')]: position('e2e4', [
+      ['e7e5', 600, 0.5],
+      ['c7c5', 400, 0.5],
+    ]),
+    [epdOf('e2e4,e7e5,g1f3')]: position('e2e4,e7e5,g1f3', [['b8c6', 1000, 0.5]]),
   };
 }
 

@@ -1,4 +1,4 @@
-import { NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
+import { LineDepth, NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
 import { describe, expect, it } from 'vitest';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
 import fc from 'fast-check';
@@ -86,6 +86,53 @@ describe('analyseRepertoire', () => {
       },
       gaps: [{ epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], incidence: 0.3 }],
     });
+  });
+
+  it('should record no gap past the line depth', () => {
+    const graph = buildRepertoireGraph('white', movesOf('white', ['e2e4,e7e5,g1f3']));
+    const snapshot = new Map<Epd, ExplorerPosition | undefined>([
+      [
+        epdOf('e2e4'),
+        explorerPosition([
+          ['e7e5', 600],
+          ['c7c5', 400],
+        ]),
+      ],
+      [epdOf('e2e4,e7e5,g1f3'), explorerPosition([['b8c6', 1000]])],
+    ]);
+
+    const { analysis } = analyseRepertoire(graph, { threshold: 0.3, lineDepth: LineDepth.parse(2) }, snapshot);
+
+    expect(analysis.gaps).toEqual([{ epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], incidence: 0.4 }]);
+  });
+
+  it('should walk stored moves past the line depth without looking up their evaluations', () => {
+    const graph = buildRepertoireGraph('white', movesOf('white', ['e2e4,e7e5,g1f3,b8c6,f1c4']));
+    const evaluations = new Map<Epd, Evaluation | undefined>([
+      [START_EPD, undefined],
+      [epdOf('e2e4'), undefined],
+    ]);
+
+    const { analysis, missingEvaluations } = analyseRepertoire(
+      graph,
+      { threshold: 0.3, lineDepth: LineDepth.parse(1) },
+      neededRepliesSnapshot(),
+      { evaluations, winningThreshold: 1.5 },
+    );
+
+    expect({ missingEvaluations, walked: Object.keys(analysis.moveIncidence).length }).toEqual({
+      missingEvaluations: [],
+      walked: 6,
+    });
+  });
+
+  it('should record the fewest plies of any path to a position', () => {
+    // 1.e3 e6 2.e4 e5 transposes into 1.e4 e5
+    const graph = buildRepertoireGraph('white', movesOf('white', ['e2e3,e7e6,e3e4,e6e5,g1f3', 'e2e4,e7e5,g1f3']));
+
+    const { analysis } = analyseFully(graph, 0.3, 1);
+
+    expect(analysis.positions[epdOf('e2e4,e7e5')]?.ply).toEqual(2);
   });
 
   it('should count a winning position as covered and record no gap after it', () => {

@@ -18,7 +18,7 @@
   - `should give the effective and own line depth in the overview`
   - web: `should save a line depth override and go back to the global setting`, `should show coverage, mastery, stats and the biggest gaps of a repertoire` (note text)
   - group 3: `line-depth-note.test.ts` (all)
-- [ ] Gaps and coverage within the line depth: depth cap in the analysis walk (`isWithinLineDepth`, capped positions walked as ended without evaluation lookups), version includes the depth.
+- [x] Gaps and coverage within the line depth: depth cap in the analysis walk (`isWithinLineDepth`, capped positions walked as ended without evaluation lookups), version includes the depth.
   - `should not list a gap past the line depth`
   - `should list a gap at my last move within the line depth`
   - `should count positions past the line depth as covered`

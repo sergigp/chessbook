@@ -6,7 +6,7 @@ import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import { totalGames } from '@chessbook/domain/explorer/results';
 import type { ExplorerPosition } from '../explorer/explorer-position';
-import type { LineDepth } from '@chessbook/domain/settings/line-depth';
+import { isWithinLineDepth, type LineDepth } from '@chessbook/domain/settings/line-depth';
 import { byFillPriority, GapCandidate } from './gap-candidate';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
 import { isWinningFor } from './line-end';
@@ -88,6 +88,7 @@ export function replyProbabilities(epd: Epd, position: ExplorerPosition): ReplyP
  * cov(own) = mean cov(child); cov(gap) = 0; cov(opp) = Σ P(m)·(needed(child) ? cov(child) : 1) + P(unlisted).
  * With `lineEnds`, a position whose evaluation is winning for the repertoire side ends its line: cov = 1, and no gap
  * is recorded at or after it, where only stored opponent replies are walked.
+ * A position at ply ≥ 2 × lineDepth is walked the same way as an ended line, without an evaluation lookup.
  */
 export function analyseRepertoire(
   graph: RepertoireGraph,
@@ -122,7 +123,7 @@ interface PathIncidence extends PositionIncidence {
 
 function createWalk(
   graph: RepertoireGraph,
-  { threshold }: AnalysisLimits,
+  { threshold, lineDepth }: AnalysisLimits,
   explorer: ExplorerSnapshot,
   lineEnds: LineEndInputs | undefined,
 ) {
@@ -230,7 +231,7 @@ function createWalk(
   const visit = (epd: Epd, incidence: number, line: Line, ply: number, ended: boolean): number => {
     record(epd, incidence, line, ply);
     if (ply >= MAX_PLIES) return 1;
-    const lineEnded = ended || endsHere(epd);
+    const lineEnded = ended || !isWithinLineDepth(ply, lineDepth) || endsHere(epd);
     const covered = isOwnTurn(graph, epd)
       ? visitOwn(epd, incidence, line, ply, lineEnded)
       : visitOpponent(epd, incidence, line, ply, lineEnded);

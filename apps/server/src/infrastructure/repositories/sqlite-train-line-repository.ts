@@ -1,7 +1,7 @@
 import { Epd } from '@chessbook/domain/chess/epd';
 import { TrainLine } from '@chessbook/domain/train/train-line';
 import type { Clock } from '../shared/clock';
-import { chunks } from '../shared/chunks';
+import { CHUNK_SIZE, chunks } from '../shared/chunks';
 import type { Database } from '../shared/database';
 import type { DatabaseSchema } from '../shared/database-schema';
 
@@ -11,9 +11,6 @@ export interface TrainLineRepository {
   /** Stores the line, replacing the one of its position. */
   save(line: TrainLine): Promise<void>;
 }
-
-/** Keeps each query under SQLite's bound-parameter limit. */
-const CHUNK_SIZE = 500;
 
 export function createSqliteTrainLineRepository(db: Database, clock: Clock): TrainLineRepository {
   return {

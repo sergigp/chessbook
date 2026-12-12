@@ -1,6 +1,6 @@
 import { Epd } from '@chessbook/domain/chess/epd';
 import { Evaluation } from '@chessbook/domain/explorer/evaluation';
-import { chunks } from '../shared/chunks';
+import { CHUNK_SIZE, chunks } from '../shared/chunks';
 import type { Clock } from '../shared/clock';
 import type { Database } from '../shared/database';
 import type { DatabaseSchema } from '../shared/database-schema';
@@ -13,9 +13,6 @@ export interface EvaluationRepository {
   /** Stores the evaluation, replacing the one stored for the position. */
   save(epd: Epd, evaluation: Evaluation): Promise<void>;
 }
-
-/** Keeps each query under SQLite's bound-parameter limit. */
-const CHUNK_SIZE = 500;
 
 export function createSqliteEvaluationRepository(db: Database, clock: Clock): EvaluationRepository {
   return {

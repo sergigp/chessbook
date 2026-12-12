@@ -680,6 +680,26 @@ describe('TrainScreen', () => {
       });
     });
 
+    it('should list the engine lines while the best move changes with depth', async () => {
+      const errors = vi.spyOn(console, 'error');
+      stubEngine(() => ({
+        info: [
+          'info depth 17 multipv 1 score cp 50 pv g1f3',
+          'info depth 17 multipv 2 score cp 20 pv b1c3',
+          'info depth 18 multipv 1 score cp 40 pv b1c3 g8f6',
+        ],
+        bestMove: 'b1c3',
+      }));
+      await analyseSolved();
+
+      await screen.findByRole('button', { name: '+0.40 2.Nc3 Nf6' });
+
+      expect({ lines: engineLines(), errors: errors.mock.calls }).toEqual({
+        lines: ['+0.40 2.Nc3 Nf6', '+0.20 2.Nc3'],
+        errors: [],
+      });
+    });
+
     it('should play an engine line when clicked', async () => {
       stubEngine(threeLines);
       const { view } = await analyseSolved();

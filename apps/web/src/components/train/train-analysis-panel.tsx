@@ -20,8 +20,9 @@ export function TrainAnalysisPanel({ board, startPly, onClose }: TrainAnalysisPa
       {!engine.available && <p>The engine can't run in this browser</p>}
       {engine.lines && (
         <ul className={styles.lines} aria-label="Engine lines">
-          {engine.lines.map((engineLine) => (
-            <li key={engineLine.pv[0]}>
+          {engine.lines.map((engineLine, rank) => (
+            // lines of two depths can share a first move while the engine deepens
+            <li key={rank}>
               <button
                 type="button"
                 className={styles.line}

@@ -54,7 +54,7 @@
   - `should take back an unknown move without the engine`
   - `should grade a wrong opening move as a mistake and show my repertoire move`
   - group 3: `train-grade.test.ts` (all), `train-reducer.test.ts` (all), `puzzle-start.test.ts` (all)
-- [ ] Forcing lines in play.
+- [x] Forcing lines in play.
   - `should play the reply and ask the next move of a forcing line`
   - `should fail a forcing line at the first wrong move`
   - `should end a forcing line solved on an accepted alternative move`

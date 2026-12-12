@@ -120,6 +120,58 @@ describe('TrainScreen', () => {
     });
   });
 
+  describe('forcing lines', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.instances.splice(0));
+
+    const forcing = () =>
+      trainPuzzle({
+        solution: ['g1f3', 'b8c6', 'f1b5'],
+        bestScores: [{ cp: 50 }, { cp: 60 }],
+        knownMoves: [{ uci: 'b1c3', score: { cp: 20 } }],
+      });
+
+    it('should play the reply and ask the next move of a forcing line', async () => {
+      const { api } = await startTraining([forcing()]);
+
+      await play('g1', 'f3');
+      await replyShown();
+      const early = answers(api);
+      await play('f1', 'b5');
+
+      await screen.findByText('Best');
+      await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: epdAfter('1.e4 e5'), grade: 'best' }]));
+      expect(early).toEqual([]);
+    });
+
+    it('should fail a forcing line at the first wrong move', async () => {
+      vi.stubGlobal('Worker', class extends FakeWorker {});
+      const { api } = await startTraining([forcing()]);
+
+      await play('g1', 'f3');
+      await replyShown();
+      await play('a2', 'a3');
+      await screen.findByText('Checking your move…');
+      act(() => {
+        // black to move: +3 for black
+        emit('info depth 12 score cp 300 pv d7d5');
+        emit('bestmove d7d5');
+      });
+
+      await screen.findByText('Mistake');
+      await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: epdAfter('1.e4 e5'), grade: 'mistake' }]));
+    });
+
+    it('should end a forcing line solved on an accepted alternative move', async () => {
+      const { api } = await startTraining([forcing()]);
+
+      await play('b1', 'c3');
+
+      await screen.findByText('Good');
+      await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: epdAfter('1.e4 e5'), grade: 'good' }]));
+    });
+  });
+
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
     afterEach(() => FakeWorker.instances.splice(0));
@@ -239,7 +291,15 @@ async function startTraining(puzzles: readonly TrainPuzzle[], streak = 0) {
 /** Plays a move once the position asks for one. */
 async function play(from: string, to: string): Promise<void> {
   await screen.findByText('Find a good move');
+  // the board becomes movable in an effect after the prompt is shown
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   act(() => playOnBoard(from, to));
+}
+
+/** Waits for the engine's ...Nc6 of the forcing line and the prompt for my next move. */
+async function replyShown(): Promise<void> {
+  await waitFor(() => expect(pieceSquares()).toContain('c6'));
+  await screen.findByText('Find a good move');
 }
 
 function answers(api: Awaited<ReturnType<typeof inProcessApi>>): unknown[] {

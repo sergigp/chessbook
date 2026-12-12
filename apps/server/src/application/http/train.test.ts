@@ -98,6 +98,23 @@ describe('train routes', () => {
     });
   });
 
+  it('should count a position scored by a train evaluation', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await createSqliteGameRepository(db).insert([aGame({ id: 'lichess:done', pgn: '1. e4 *' })]);
+    const evaluations = createSqliteEvaluationRepository(db, fixedClock(NOW));
+    await evaluations.save(START_EPD, { cp: 20, depth: 12, source: 'train' });
+    await evaluations.save(epdAfter(['e2e4']), { cp: -300, depth: 12, source: 'train' });
+    await createSqliteTrainLineRepository(db, fixedClock(NOW)).save(aTrainLine({ moves: ['d2d4'] }));
+    const app = trainRouterWith(db);
+
+    const response = await app.request('/overview');
+    const session = await startSession(app);
+
+    expect(await response.json()).toEqual({ totalGames: 1, analysedGames: 1, duePuzzles: 1, streak: 0, work: [] });
+    expect(session.puzzles.map(({ id, kind }) => ({ id, kind }))).toEqual([{ id: START_EPD, kind: 'blunder' }]);
+  });
+
   it('should list the unscored positions of the newest unanalysed game', async () => {
     const db = await testDatabase();
     await connectMe(db);

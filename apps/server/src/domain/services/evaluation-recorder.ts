@@ -4,27 +4,34 @@ import { toEpd, toStandardUci } from '@chessbook/domain/chess/position';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { IllegalMove, IllegalPosition } from '../explorer/errors';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
-import type { Evaluator } from './evaluator';
+import type { EvaluationRepository } from '../../infrastructure/repositories/sqlite-evaluation-repository';
+import { replacesEvaluation } from '../explorer/evaluation-precedence';
+
+export type RecordedSource = Extract<Evaluation['source'], 'browser' | 'train'>;
 
 export interface EvaluationRecorder {
   /**
-   * Stores an evaluation computed in the browser unless a deeper one is already cached. Answers the evaluation now
+   * Stores an evaluation computed in the browser unless the cached one takes precedence (`replacesEvaluation`). Answers the evaluation now
    * cached for the (normalised) position. A best move must be legal in the position and is stored in standard UCI.
    */
-  record(epd: Epd, evaluation: Omit<Evaluation, 'source'>): Promise<Result<Evaluation, IllegalPosition | IllegalMove>>;
+  record(
+    epd: Epd,
+    evaluation: Omit<Evaluation, 'source'>,
+    source: RecordedSource,
+  ): Promise<Result<Evaluation, IllegalPosition | IllegalMove>>;
 }
 
-export function createEvaluationRecorder(evaluator: Evaluator): EvaluationRecorder {
+export function createEvaluationRecorder(evaluations: EvaluationRepository): EvaluationRecorder {
   return {
-    record: (epd, evaluation) =>
+    record: (epd, evaluation, source) =>
       Result.gen(async function* () {
         const position = yield* normalise(epd);
         const bestUci = evaluation.bestUci === undefined ? undefined : yield* standardUci(position, evaluation.bestUci);
-        const current = await evaluator.evaluate(position, { cacheOnly: true });
-        if (current && current.depth >= evaluation.depth) return Result.ok(current);
-        const browser: Evaluation = { ...evaluation, ...(bestUci && { bestUci }), source: 'browser' };
-        await evaluator.save(position, browser);
-        return Result.ok(browser);
+        const current = await evaluations.find(position);
+        const incoming: Evaluation = { ...evaluation, ...(bestUci && { bestUci }), source };
+        if (current && !replacesEvaluation(incoming, current)) return Result.ok(current);
+        await evaluations.save(position, incoming);
+        return Result.ok(incoming);
       }),
   };
 }

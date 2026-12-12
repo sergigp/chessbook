@@ -41,6 +41,7 @@ const BrowserEvaluationRequest = z
     mate: z.number().int().optional(),
     depth: z.number().int().min(1).max(245),
     bestUci: Uci.optional(),
+    source: z.enum(['browser', 'train']).default('browser'),
   })
   .refine((value) => (value.cp === undefined) !== (value.mate === undefined), 'Exactly one of cp or mate');
 
@@ -58,8 +59,8 @@ export function positionsRouter(deps: PositionsRouterDeps) {
       return c.json(toPositionEvaluationResponse(result.value), 200);
     })
     .post('/evaluation', validator('json', BrowserEvaluationRequest), async (c) => {
-      const { epd, ...evaluation } = c.req.valid('json');
-      const result = await deps.evaluationRecorder.record(epd, evaluation);
+      const { epd, source, ...evaluation } = c.req.valid('json');
+      const result = await deps.evaluationRecorder.record(epd, evaluation, source);
       if (result.isErr()) return evaluationFailure(c, result.error);
       return c.json(result.value, 200);
     })

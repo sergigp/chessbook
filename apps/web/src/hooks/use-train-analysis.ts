@@ -95,7 +95,7 @@ function backgroundSearcher(engine: StockfishEngine): Searcher {
 async function evaluate(searcher: Searcher, epd: string): Promise<BrowserEvaluation> {
   const evaluation = await searcher.search({ epd, depth: SCREEN_DEPTH });
   const score = toScore(evaluation) ?? { cp: 0 };
-  return { epd, depth: evaluation.depth, score, bestUci: evaluation.bestUci };
+  return { epd, depth: evaluation.depth, score, bestUci: evaluation.bestUci, source: 'train' };
 }
 
 async function solve(searcher: Searcher, draft: LineDraft): Promise<TrainLine> {

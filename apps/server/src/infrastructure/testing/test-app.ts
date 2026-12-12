@@ -52,8 +52,10 @@ export interface TestApp {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const db = await testDatabase();
   const explorer = options.explorer ?? fakeExplorerClient();
-  const evaluator =
-    options.evaluator ?? storingEvaluator(createSqliteEvaluationRepository(db, fixedClock(TEST_APP_NOW)));
+  const evaluator = storingEvaluator(
+    options.evaluator ?? fakeEvaluator(),
+    createSqliteEvaluationRepository(db, fixedClock(TEST_APP_NOW)),
+  );
   const openingBook = options.openingBook ?? fakeOpeningBook();
   const studies = options.studies ?? fakeStudyClient();
   const gameSources = options.gameSources ?? [fakeGameSource('lichess'), fakeGameSource('chesscom')];
@@ -65,11 +67,20 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   return { app, db, explorer, evaluator, openingBook, studies, gameSources, clock };
 }
 
-/** A fake evaluator whose saved evaluations also reach `eval_cache`, as the real one's do. */
-function storingEvaluator(evaluations: EvaluationRepository): ReturnType<typeof fakeEvaluator> {
-  const fake = fakeEvaluator();
+/**
+ * A fake evaluator sharing `eval_cache` with the app, as the real one does: saved evaluations reach it, and the ones
+ * recorded in it (never the `train` ones) are answered.
+ */
+function storingEvaluator(
+  fake: ReturnType<typeof fakeEvaluator>,
+  evaluations: EvaluationRepository,
+): ReturnType<typeof fakeEvaluator> {
   return {
     ...fake,
+    evaluate: async (epd, options) => {
+      const stored = await evaluations.find(epd);
+      return stored && stored.source !== 'train' ? stored : fake.evaluate(epd, options);
+    },
     save: async (epd, evaluation) => {
       await fake.save(epd, evaluation);
       await evaluations.save(epd, evaluation);

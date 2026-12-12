@@ -382,8 +382,8 @@ describe('TrainScreen', () => {
       }).toEqual({
         searches: ['go depth 12', 'go depth 12'],
         bodies: [
-          { epd: START_EPD, depth: 12, cp: 20, bestUci: 'e2e4' },
-          { epd: epdAfter('1.e4'), depth: 12, cp: -20, bestUci: 'e7e5' },
+          { epd: START_EPD, depth: 12, cp: 20, bestUci: 'e2e4', source: 'train' },
+          { epd: epdAfter('1.e4'), depth: 12, cp: -20, bestUci: 'e7e5', source: 'train' },
         ],
       });
     });
@@ -434,7 +434,7 @@ describe('TrainScreen', () => {
 
       await screen.findByText('All 1 recent games analysed');
       expect(api.requestsTo('POST', '/api/positions/evaluation').map((request) => request.body)).toEqual([
-        { epd: START_EPD, depth: 12, cp: 20, bestUci: 'e2e4' },
+        { epd: START_EPD, depth: 12, cp: 20, bestUci: 'e2e4', source: 'train' },
       ]);
     });
 
@@ -479,7 +479,10 @@ describe('TrainScreen', () => {
       expect({
         searches: sent().filter((command) => command.startsWith('go')),
         bodies: api.requestsTo('POST', '/api/positions/evaluation').map((request) => request.body),
-      }).toEqual({ searches: ['go depth 12'], bodies: [{ epd: START_EPD, depth: 12, cp: 20, bestUci: 'e2e4' }] });
+      }).toEqual({
+        searches: ['go depth 12'],
+        bodies: [{ epd: START_EPD, depth: 12, cp: 20, bestUci: 'e2e4', source: 'train' }],
+      });
     });
 
     it('should not analyse without the engine', async () => {

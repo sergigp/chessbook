@@ -134,7 +134,7 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
       incidence: async (repertoire, epd) => (await coverage.analyse(repertoire)).analysis.positions[epd]?.incidence,
     }),
     evaluations: createEvaluationFinder(evaluator),
-    evaluationRecorder: createEvaluationRecorder(evaluator),
+    evaluationRecorder: createEvaluationRecorder(createSqliteEvaluationRepository(db, clock)),
     plans: createPlanFinder({ explorer, budget: networkBudget }),
     modelGames: createModelGameFinder({ explorer, budget: networkBudget }),
   };

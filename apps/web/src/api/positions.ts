@@ -16,6 +16,8 @@ export interface BrowserEvaluation {
   readonly depth: number;
   readonly score: { readonly cp: number } | { readonly mate: number };
   readonly bestUci?: string | undefined;
+  /** `train` scores serve Train only (default `browser`) */
+  readonly source?: 'browser' | 'train' | undefined;
 }
 
 export function getPositionReport(repertoireId: string, line: readonly Uci[]): Promise<PositionReport> {
@@ -27,9 +29,11 @@ export function getPlans(line: readonly Uci[], side: Side): Promise<PlansAnswer>
 }
 
 /** Sends a deeper browser evaluation to the server cache. */
-export function recordEvaluation({ epd, depth, score, bestUci }: BrowserEvaluation): Promise<Evaluation> {
+export function recordEvaluation({ epd, depth, score, bestUci, source }: BrowserEvaluation): Promise<Evaluation> {
   return parsed(
-    client.api.positions.evaluation.$post({ json: { epd, depth, ...score, ...(bestUci ? { bestUci } : {}) } }),
+    client.api.positions.evaluation.$post({
+      json: { epd, depth, ...score, ...(bestUci ? { bestUci } : {}), ...(source ? { source } : {}) },
+    }),
     Evaluation,
   );
 }

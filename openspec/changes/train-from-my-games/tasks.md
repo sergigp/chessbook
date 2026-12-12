@@ -66,7 +66,7 @@
   - group 3: `train-copy.test.ts` `should describe the game a move was played in`, `should label the repertoire move for opening positions`
 - [x] Navigation: "Train" link in the top bar between Practice and Tree, breadcrumb "Home › Train".
   - `should open train from the top bar`
-- [ ] Train scores kept apart from the repertoire's evaluations: `Evaluation.source` gains `train`; `replacesEvaluation` (`domain/explorer/evaluation-precedence.ts`); `EvaluationRecorder.record(epd, evaluation, source)` built on `EvaluationRepository` (rewire `app-composition.ts`); optional `source` (`browser` | `train`, default `browser`) on the `POST /api/positions/evaluation` request schema; the `Evaluator` treats a `train`-only position as unevaluated in `evaluate`, `prefetch` and stores over it with `replacesEvaluation`; web `BrowserEvaluation`/`recordEvaluation` pass `source`, `useTrainAnalysis` sends `source: 'train'`.
+- [x] Train scores kept apart from the repertoire's evaluations: `Evaluation.source` gains `train`; `replacesEvaluation` (`domain/explorer/evaluation-precedence.ts`); `EvaluationRecorder.record(epd, evaluation, source)` built on `EvaluationRepository` (rewire `app-composition.ts`); optional `source` (`browser` | `train`, default `browser`) on the `POST /api/positions/evaluation` request schema; the `Evaluator` treats a `train`-only position as unevaluated in `evaluate`, `prefetch` and stores over it with `replacesEvaluation`; web `BrowserEvaluation`/`recordEvaluation` pass `source`, `useTrainAnalysis` sends `source: 'train'`.
   - `should record a train evaluation of an unevaluated position`
   - `should keep a cloud evaluation over a train one`
   - `should replace a train evaluation with a browser one`

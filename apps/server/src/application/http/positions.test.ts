@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
 import { RepertoireName } from '@chessbook/domain/repertoire/repertoire-name';
 import { NoteText } from '@chessbook/domain/repertoire/note-text';
@@ -18,7 +18,12 @@ import { createEvaluationRecorder } from '../../domain/services/evaluation-recor
 import { createModelGameFinder } from '../../domain/services/model-game-finder';
 import { createPlanFinder } from '../../domain/services/plan-finder';
 import { createPositionReporter, type PositionReporterDeps } from '../../domain/services/position-reporter';
-import type { Evaluator } from '../../domain/services/evaluator';
+import { createEvaluator, type Evaluator } from '../../domain/services/evaluator';
+import {
+  createSqliteEvaluationRepository,
+  type EvaluationRepository,
+} from '../../infrastructure/repositories/sqlite-evaluation-repository';
+import { fixedClock } from '../../infrastructure/shared/clock';
 import { createSqliteNoteRepository } from '../../infrastructure/repositories/sqlite-note-repository';
 import { createSqliteRepertoireMoveRepository } from '../../infrastructure/repositories/sqlite-repertoire-move-repository';
 import { createSqliteRepertoireRepository } from '../../infrastructure/repositories/sqlite-repertoire-repository';
@@ -47,6 +52,7 @@ const AFTER_D4 = epd(['e2e4', 'e7e5', 'd2d4']);
 const AFTER_QH5 = epd(['e2e4', 'e7e5', 'd1h5']);
 const AFTER_NC3 = epd(['e2e4', 'e7e5', 'b1c3']);
 const AFTER_E4 = epd(['e2e4']);
+const ILLEGAL_EPD = '8/8/8/8/8/8/8/8 w - -' as Epd;
 const ITALIAN = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'];
 
 describe('positions routes', () => {
@@ -422,41 +428,41 @@ describe('positions routes', () => {
   });
 
   it('should record a deeper browser evaluation', async () => {
-    const evaluator = fakeEvaluator({ [START_EPD]: cloud(20) });
-    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluator) });
+    const evaluations = await evaluationsWith([[START_EPD, cloud(20)]]);
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
 
     const response = await app.request('/evaluation', jsonPost({ epd: START_EPD, cp: 25, depth: 40, bestUci: 'e2e4' }));
 
     const browser = { cp: 25, depth: 40, bestUci: 'e2e4', source: 'browser' };
     expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: browser });
-    expect(evaluator.evaluations).toEqual(new Map([[START_EPD, browser]]));
+    expect(await evaluations.find(START_EPD)).toEqual(browser);
   });
 
   it('should ignore a shallower browser evaluation', async () => {
-    const evaluator = fakeEvaluator({ [START_EPD]: cloud(20) });
-    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluator) });
+    const evaluations = await evaluationsWith([[START_EPD, cloud(20)]]);
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
 
     const response = await app.request('/evaluation', jsonPost({ epd: START_EPD, cp: 60, depth: 12 }));
 
     expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: cloud(20) });
-    expect(evaluator.evaluations).toEqual(new Map([[START_EPD, cloud(20)]]));
+    expect(await evaluations.find(START_EPD)).toEqual(cloud(20));
   });
 
   it('should record a castling best move in standard uci', async () => {
     const position = 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq -' as Epd;
-    const evaluator = fakeEvaluator();
-    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluator) });
+    const evaluations = await evaluationsWith();
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
 
     const response = await app.request('/evaluation', jsonPost({ epd: position, cp: 10, depth: 30, bestUci: 'e1h1' }));
 
     const browser = { cp: 10, depth: 30, bestUci: 'e1g1', source: 'browser' };
     expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: browser });
-    expect(evaluator.evaluations).toEqual(new Map([[position, browser]]));
+    expect(await evaluations.find(position)).toEqual(browser);
   });
 
   it('should fail to record a browser evaluation whose best move is illegal in the position', async () => {
-    const evaluator = fakeEvaluator();
-    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluator) });
+    const evaluations = await evaluationsWith();
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
 
     const response = await app.request('/evaluation', jsonPost({ epd: START_EPD, cp: 25, depth: 40, bestUci: 'e2e5' }));
 
@@ -464,24 +470,24 @@ describe('positions routes', () => {
       status: 400,
       body: { error: 'Illegal move' },
     });
-    expect(evaluator.evaluations).toEqual(new Map());
+    expect(await evaluations.find(START_EPD)).toEqual(undefined);
   });
 
   it('should fail to record an evaluation of an illegal position', async () => {
-    const evaluator = fakeEvaluator();
-    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluator) });
+    const evaluations = await evaluationsWith();
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
 
-    const response = await app.request('/evaluation', jsonPost({ epd: '8/8/8/8/8/8/8/8 w - -', cp: 0, depth: 20 }));
+    const response = await app.request('/evaluation', jsonPost({ epd: ILLEGAL_EPD, cp: 0, depth: 20 }));
 
     expect({ status: response.status, body: await response.json() }).toEqual({
       status: 400,
       body: { error: 'Illegal position' },
     });
-    expect(evaluator.evaluations).toEqual(new Map());
+    expect(await evaluations.find(ILLEGAL_EPD)).toEqual(undefined);
   });
 
   it('should fail to record an evaluation with both centipawns and mate', async () => {
-    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(fakeEvaluator()) });
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(await unmigratedEvaluations()) });
 
     const response = await app.request('/evaluation', jsonPost({ epd: START_EPD, cp: 60, mate: 2, depth: 12 }));
 
@@ -489,6 +495,69 @@ describe('positions routes', () => {
       status: 400,
       body: { error: 'Invalid request: Exactly one of cp or mate' },
     });
+  });
+
+  it('should record a train evaluation of an unevaluated position', async () => {
+    const evaluations = await evaluationsWith();
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
+
+    const response = await app.request('/evaluation', jsonPost({ epd: START_EPD, cp: 25, depth: 12, source: 'train' }));
+
+    const train = { cp: 25, depth: 12, source: 'train' };
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: train });
+    expect(await evaluations.find(START_EPD)).toEqual(train);
+  });
+
+  it('should keep a cloud evaluation over a train one', async () => {
+    const shallowCloud: Evaluation = { cp: 20, depth: 8, source: 'cloud' };
+    const evaluations = await evaluationsWith([[START_EPD, shallowCloud]]);
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
+
+    const response = await app.request('/evaluation', jsonPost({ epd: START_EPD, cp: 60, depth: 20, source: 'train' }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: shallowCloud });
+    expect(await evaluations.find(START_EPD)).toEqual(shallowCloud);
+  });
+
+  it('should replace a train evaluation with a browser one', async () => {
+    const evaluations = await evaluationsWith([[START_EPD, { cp: 20, depth: 20, source: 'train' }]]);
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
+
+    const response = await app.request('/evaluation', jsonPost({ epd: START_EPD, cp: 25, depth: 16 }));
+
+    const browser = { cp: 25, depth: 16, source: 'browser' };
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: browser });
+    expect(await evaluations.find(START_EPD)).toEqual(browser);
+  });
+
+  it('should ask the cloud for a position with only a train evaluation', async () => {
+    const evaluations = await evaluationsWith([[AFTER_E4, { cp: 20, depth: 12, source: 'train' }]]);
+    const deep: Evaluation = { cp: 31, depth: 40, source: 'cloud' };
+    const evaluator = createEvaluator({
+      evaluations,
+      cloud: { evaluate: async () => ({ position: deep, children: new Map() }) },
+      clock: fixedClock('2026-12-01T12:00:00.000Z'),
+      log: () => undefined,
+    });
+    const app = positionsRouterWith({ evaluations: createEvaluationFinder(evaluator) });
+
+    const first = await (await app.request('/evaluation?line=e2e4')).json();
+    await vi.waitFor(() => expect(evaluator.pendingCount()).toEqual(0));
+    const second = await (await app.request('/evaluation?line=e2e4')).json();
+
+    expect({ first, second }).toEqual({ first: { pending: true }, second: { evaluation: deep, pending: false } });
+    expect(await evaluations.find(AFTER_E4)).toEqual(deep);
+  });
+
+  it('should fail to record an evaluation with an unknown source', async () => {
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(await unmigratedEvaluations()) });
+
+    const response = await app.request(
+      '/evaluation',
+      jsonPost({ epd: START_EPD, cp: 60, depth: 12, source: 'engine' }),
+    );
+
+    expect(response.status).toEqual(400);
   });
 
   it('should list plans from the masters main line', async () => {
@@ -755,7 +824,9 @@ describe('positions routes', () => {
     const app = positionsRouter({
       reporter: positionReporterWith(db, { repertoires, explorer, evaluator }),
       evaluations: createEvaluationFinder(evaluator),
-      evaluationRecorder: createEvaluationRecorder(evaluator),
+      evaluationRecorder: createEvaluationRecorder(
+        createSqliteEvaluationRepository(db, fixedClock('2026-12-01T12:00:00.000Z')),
+      ),
       plans: createPlanFinder({ explorer, budget: settledOnlyBudget() }),
       modelGames: createModelGameFinder({ explorer, budget: settledOnlyBudget() }),
     });
@@ -905,6 +976,16 @@ const NXE5 = ['e2e4', 'e7e5', 'g1f3', 'f7f6', 'f3e5'];
 const NXE5_SANS = ['e4', 'e5', 'Nf3', 'f6', 'Nxe5'];
 
 /** The positions router with the given services; every other route fails loudly if a test reaches it. */
+async function evaluationsWith(seed: readonly (readonly [Epd, Evaluation])[] = []): Promise<EvaluationRepository> {
+  const evaluations = createSqliteEvaluationRepository(await testDatabase(), fixedClock('2026-12-01T12:00:00.000Z'));
+  for (const [position, evaluation] of seed) await evaluations.save(position, evaluation);
+  return evaluations;
+}
+
+async function unmigratedEvaluations(): Promise<EvaluationRepository> {
+  return createSqliteEvaluationRepository(await openDatabaseUnmigrated(), fixedClock('2026-12-01T12:00:00.000Z'));
+}
+
 function positionsRouterWith(services: Partial<PositionsRouterDeps>) {
   return positionsRouter({ ...otherServices(), ...services });
 }

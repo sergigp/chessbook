@@ -45,11 +45,11 @@
   - `should explain a position past the line depth`
   - `should save a chosen candidate and stay on the replies` (renamed from `should save a chosen candidate and play the most likely reply`)
   - group 3: `builder-gap.test.ts` `should say past depth at twice the depth`, `should describe a position past the line depth`; `auto-reply.test.ts` `should auto-play the only reply needing a move`, `should auto-play nothing with several replies needing a move`, `should auto-play nothing once the line ended`
-- [ ] Practice stops at the line depth (`extendToLeaf` with the start ply and `graph.lineDepth`).
+- [x] Practice stops at the line depth (`extendToLeaf` with the start ply and `graph.lineDepth`).
   - `should start a complete-lines session planning the whole line`
   - `should end a complete-lines plan at the line depth`
   - `should plan up to a pending move past the line depth`
-- [ ] Game review within the line depth (`isNeeded` with the effective depth).
+- [x] Game review within the line depth (`isNeeded` with the effective depth).
   - `should detect a gap when the opponent plays a needed unprepared move`
   - `should not detect a gap past the line depth`
   - `should not treat an early novelty without explorer data past the line depth as a gap`

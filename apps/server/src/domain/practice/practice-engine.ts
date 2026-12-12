@@ -1,3 +1,4 @@
+import { isWithinLineDepth } from '@chessbook/domain/settings/line-depth';
 import type { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
 import { START_EPD, type Epd } from '@chessbook/domain/chess/epd';
 import { epdAfterLine, toStandardUci } from '@chessbook/domain/chess/position';
@@ -251,7 +252,9 @@ function continuePlan(state: PracticeState, { graph, move, plan }: AnsweredMove)
   if (plan.length === 0) return undefined;
   const index = state.board.line.length - 1;
   const followed =
-    plan[index] === move.uci ? [...plan] : [...state.board.line, ...extendToLeaf(graph, move.epdAfter, state)];
+    plan[index] === move.uci
+      ? [...plan]
+      : [...state.board.line, ...extendToLeaf(graph, move.epdAfter, state, state.board.line.length)];
   return walkPlan(state, graph, followed, index + 1, move.epdAfter);
 }
 
@@ -261,7 +264,8 @@ function jump(state: PracticeState, graphs: readonly PracticeGraph[]): PracticeS
   const route = found && routeTo(found.graph, found.move.epd);
   if (!target || !found || !route) return { ...state, prompt: undefined };
   if (state.mode === 'individual' || target.retry) return promptAt(state, found.graph, route, found.move.id, []);
-  const plan = [...route, found.move.uci, ...extendToLeaf(found.graph, found.move.epdAfter, state)];
+  const played = [...route, found.move.uci];
+  const plan = [...played, ...extendToLeaf(found.graph, found.move.epdAfter, state, played.length)];
   return walkPlan(state, found.graph, plan, 0, START_EPD) ?? promptAt(state, found.graph, route, found.move.id, []);
 }
 
@@ -283,9 +287,9 @@ function walkPlan(
 
 /**
  * Follows the repertoire from `epd` to a leaf, preferring moves that are pending or lead to pending cards, then the
- * most likely ones.
+ * most likely ones. `startPly` is the number of plies played to reach `epd`: nothing is added past the line depth.
  */
-function extendToLeaf(graph: PracticeGraph, epd: Epd, state: PracticeState): Uci[] {
+function extendToLeaf(graph: PracticeGraph, epd: Epd, state: PracticeState, startPly: number): Uci[] {
   const pendingIds = new Set(state.pending.map((card) => card.moveId));
   const leadsToPending = positionsLeadingTo(graph, pendingIds);
   const preferred = (current: Epd): RepertoireMove | undefined =>
@@ -302,6 +306,7 @@ function extendToLeaf(graph: PracticeGraph, epd: Epd, state: PracticeState): Uci
       .at(0)?.move;
   const follow = (current: Epd, visited: ReadonlySet<Epd>, extension: readonly Uci[]): Uci[] => {
     if (visited.has(current) || extension.length >= MAX_LINE_PLIES) return [...extension];
+    if (!isWithinLineDepth(startPly + extension.length, graph.lineDepth)) return [...extension];
     const best = preferred(current);
     if (!best) return [...extension];
     return follow(best.epdAfter, new Set([...visited, current]), [...extension, best.uci]);

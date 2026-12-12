@@ -59,6 +59,76 @@ describe('mistake reason', () => {
     expect(mistakeReason(input)).toEqual({ kind: 'loses', piece: 'bishop' });
   });
 
+  it('should name the exchange lost for a knight', () => {
+    const input = anInput({ epd: epd('3r3k/8/8/3n4/8/8/8/3R3K'), moveUci: 'd1d5', refutation: ['d8d5'] });
+
+    expect(mistakeReason(input)).toEqual({ kind: 'loses', piece: 'exchange' });
+  });
+
+  it('should name the biggest piece the points lost cover', () => {
+    const queenTakes = (board: string, refutation: string[]) => mistakeReason(anInput({ epd: epd(board), refutation }));
+
+    expect([
+      // a rook, a bishop and a pawn: nine points without the queen
+      queenTakes('3q4/7k/3P4/8/3B4/8/3R4/7K', ['d8d6', 'g1h1', 'd6d4', 'h1h2', 'd4d2']),
+      // a knight and a bishop: six points without a rook
+      queenTakes('3q4/7k/8/8/3N4/8/3B4/7K', ['d8d4', 'g1h1', 'd4d2']),
+    ]).toEqual([
+      { kind: 'loses', piece: 'rook' },
+      { kind: 'loses', piece: 'knight' },
+    ]);
+  });
+
+  it('should say material for a piece traded for less than its worth', () => {
+    const traded = (board: string, moveUci: string, refutation: string[]) =>
+      mistakeReason(anInput({ epd: epd(board), moveUci, refutation }));
+
+    expect([
+      // my queen for a knight
+      traded('3r3k/8/8/3n4/8/8/8/3Q3K', 'd1d5', ['d8d5']),
+      // my bishop for a pawn
+      traded('3r3k/8/8/8/8/8/3p4/2B4K', 'c1d2', ['d8d2']),
+      // my rook for a bishop and a pawn
+      traded('3r3k/8/8/3b4/8/3p4/7K/3R4', 'd1d3', ['h8g8', 'd3d5', 'd8d5']),
+      // my rook for three pawns
+      traded('3r3k/8/3p4/3p4/8/3p4/7K/3R4', 'd1d3', ['h8g8', 'd3d5', 'g8h8', 'd5d6', 'd8d6']),
+      // three pawns
+      traded('3r3k/8/3P4/8/3P4/8/3P4/7K', 'h1g1', ['d8d6', 'g1h1', 'd6d4', 'h1g1', 'd4d2']),
+    ]).toEqual([
+      { kind: 'loses', piece: 'material' },
+      { kind: 'loses', piece: 'material' },
+      { kind: 'loses', piece: 'material' },
+      { kind: 'loses', piece: 'material' },
+      { kind: 'loses', piece: 'material' },
+    ]);
+  });
+
+  it('should name the pawns lost with a knight traded for a bishop', () => {
+    const input = anInput({
+      epd: epd('3q3k/8/8/3b4/8/2NP4/3P4/K7'),
+      moveUci: 'c3d5',
+      refutation: ['d8d5', 'a1b1', 'd5d3', 'b1a1', 'd3d2'],
+    });
+
+    expect(mistakeReason(input)).toEqual({ kind: 'loses', piece: 'two pawns' });
+  });
+
+  it('should give no mate reason for a mate in my favour or against me in the best line', () => {
+    expect([
+      mistakeReason(anInput({ refutationScore: { mate: 2 } })),
+      mistakeReason(anInput({ bestScore: { mate: -3 } })),
+      mistakeReason(anInput({ side: 'black', refutationScore: { mate: -2 } })),
+      mistakeReason(anInput({ side: 'black', bestScore: { mate: 3 } })),
+    ]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('should give no reason if a line has an illegal move', () => {
+    expect([mistakeReason(anInput({ refutation: ['a1a2'] })), mistakeReason(anInput({ bestLine: ['h1h3'] }))]).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('should say material if no piece fits', () => {
     // my knight for two pawns
     const input = anInput({

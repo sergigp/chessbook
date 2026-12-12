@@ -471,6 +471,26 @@ describe('TrainScreen', () => {
       expect(await screen.findByText('Loses a bishop')).toBeDefined();
     });
 
+    it('should give the reason only once the best line is found', async () => {
+      stubEngine();
+      await startTraining([trainPuzzle({ knownMoves: [{ uci: 'f1a6', score: { cp: -300 } }] })]);
+      await play('f1', 'a6');
+      const searches = () => sent().filter((command) => command.startsWith('go'));
+      await waitFor(() => expect(searches()).toHaveLength(1));
+      act(() => emit('info depth 16 score cp 300 pv b8a6 g1f3'));
+      act(() => emit('bestmove b8a6'));
+      await waitFor(() => expect(searches()).toHaveLength(2));
+      const early = screen.queryByText('Loses a bishop');
+
+      act(() => emit('info depth 16 score cp 50 pv g1f3'));
+      act(() => emit('bestmove g1f3'));
+
+      expect({ early, late: (await screen.findByText('Loses a bishop')).textContent }).toEqual({
+        early: null,
+        late: 'Loses a bishop',
+      });
+    });
+
     it('should say a failed move allows mate', async () => {
       stubEngine(explaining('mate 2 pv d8h4'));
       await startTraining([trainPuzzle()]);
@@ -568,6 +588,22 @@ describe('TrainScreen', () => {
       });
     });
 
+    it('should show the refutation over the moves played on the analysis board', async () => {
+      stubEngine(explaining());
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Show on board' }));
+
+      await waitFor(() => expect(kingSquares()).toEqual(['e2']));
+      expect({ moves: listedMoves(), current: currentMove() }).toEqual({
+        moves: ['Ke2', 'd5', 'exd5', 'Qxd5'],
+        current: 'Ke2',
+      });
+    });
+
     it('should go back to the feedback board when the analysis is closed', async () => {
       stubEngine(explaining());
       const { view } = await startTraining([trainPuzzle()]);
@@ -648,6 +684,40 @@ describe('TrainScreen', () => {
       });
     });
 
+    it('should go to a move clicked in the move list', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+
+      await view.user.click(within(screen.getByRole('list', { name: 'Moves' })).getByRole('button', { name: 'Nc3' }));
+
+      await waitFor(() => expect(squaresHeld('b1', 'c3', 'b8', 'c6')).toEqual(['b8', 'c3']));
+      expect(currentMove()).toEqual('Nc3');
+    });
+
+    it('should highlight the last move shown on the analysis board', async () => {
+      const { view } = await analyseSolved();
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['e5', 'e7']));
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['b8', 'c6']));
+
+      await view.user.keyboard('{ArrowLeft}');
+
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['b1', 'c3']));
+    });
+
+    it('should start the analysis over when it is opened again', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await view.user.click(screen.getByRole('button', { name: 'Close analysis' }));
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      await waitFor(() => expect(squaresHeld('b1', 'c3')).toEqual(['b1']));
+      expect(screen.getByText('Starting position')).toBeDefined();
+    });
+
     it('should go back to the training position', async () => {
       const { view } = await analyseSolved();
       await analysisMove('b1', 'c3', 'Nc3');
@@ -698,6 +768,15 @@ describe('TrainScreen', () => {
         lines: ['+0.40 2.Nc3 Nf6', '+0.20 2.Nc3'],
         errors: [],
       });
+    });
+
+    it('should number the engine lines from the move shown', async () => {
+      stubEngine(() => ({ info: ['info depth 18 multipv 1 score cp 20 pv g8f6 g1f3'], bestMove: 'g8f6' }));
+      await analyseSolved();
+
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      expect(await screen.findByRole('button', { name: '-0.20 2…Nf6 3.Nf3' })).toBeDefined();
     });
 
     it('should play an engine line when clicked', async () => {

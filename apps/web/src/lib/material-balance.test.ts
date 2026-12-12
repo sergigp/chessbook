@@ -23,6 +23,13 @@ describe('material balance', () => {
     expect(materialAfterLine(START_EPD, line)).toEqual({ white: full, black: full });
   });
 
+  it('should stop after a quiet tenth ply that empties squares', () => {
+    // the tenth, ...Ng8, takes a knight back home: the capture after it is not measured
+    const line = ['g1f3', 'd7d5', 'f3g1', 'g8f6', 'g1f3', 'f6g8', 'f3g1', 'g8f6', 'e2e4', 'f6g8', 'e4d5'];
+
+    expect(materialAfterLine(START_EPD, line)).toEqual({ white: full, black: full });
+  });
+
   it('should take one more ply to answer a capture on the tenth', () => {
     const line = [...beforeCapture, 'd5e4', 'c3e4', 'f6e4'];
 

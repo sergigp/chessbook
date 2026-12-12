@@ -24,6 +24,16 @@ describe('analysis line', () => {
     );
   });
 
+  it('should start an empty line at its position', () => {
+    expect(analysisLine(START_EPD)).toEqual({ start: START_EPD, moves: [], ply: 0 });
+  });
+
+  it('should keep the line if no move is played', () => {
+    const line = analysisLine(START_EPD, [e4, e5], 1);
+
+    expect(playAnalysisMoves(line, [])).toEqual(line);
+  });
+
   it('should go to a ply within the line', () => {
     const line = analysisLine(START_EPD, [e4, e5], 1);
 

@@ -10,6 +10,11 @@ interface WorkerFixtures {
   externalServices: ExternalServices;
   /** This worker's chessbook server (own port, own SQLite file). */
   chessbook: ChessbookServer;
+  /**
+   * A spec that sets this (`test.use`) gets workers, so servers, no other spec shares. For flows that need a database
+   * without synced games, which `ChessbookApi.reset` cannot remove.
+   */
+  serverGroup: string;
 }
 
 interface TestFixtures {
@@ -39,6 +44,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     },
     { scope: 'worker' },
   ],
+  serverGroup: ['shared', { scope: 'worker', option: true }],
   chessbook: [
     async ({ externalServices }, use, workerInfo) => {
       const server = await startChessbookServer({

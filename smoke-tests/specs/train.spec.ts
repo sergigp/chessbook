@@ -9,6 +9,9 @@ interface Session {
   readonly puzzles: readonly { id: string; mySide: 'white' | 'black'; solution: readonly string[] }[];
 }
 
+// the sync must add the stub's games: they have the same ids for every player, so no other spec may have synced them
+test.use({ serverGroup: 'train' });
+
 test('should train a position from my synced games', async ({ page, api }) => {
   test.setTimeout(ANALYSIS_TIMEOUT_MS + 30_000);
   const username = `hero-${Math.random().toString(36).slice(2, 8)}`;

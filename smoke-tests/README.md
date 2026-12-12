@@ -24,8 +24,9 @@ then starts its own server (`helpers/chessbook-server.ts`): `apps/server/src/mai
 a temp SQLite file, never reading `.env.local` and without `LICHESS_TOKEN`. Its log is kept in
 `test-results/server-w<worker>.log`; at teardown only that PID is stopped. Before each test the server is reset
 through the API (repertoires back to the two defaults, default settings, onboarded unless the spec says
-`test.use({ onboarded: false })`). Synced games and the explorer cache are not reset; the games spec syncs a player of
-its own instead.
+`test.use({ onboarded: false })`). Synced games and the explorer cache are not reset, and the stub's games have the same ids
+for every player, so a later sync on the same server adds none: a spec that needs its sync to add games asks for a
+server of its own (`test.use({ serverGroup: 'train' })`).
 
 Reports: `report/` (HTML, never opened automatically) and `test-results/` (traces and screenshots of failures,
 server logs).

@@ -75,6 +75,7 @@ describe('TrainScreen', () => {
       await startTraining([trainPuzzle(), trainPuzzle(), trainPuzzle()]);
 
       await screen.findByText('Find a good move');
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['e5', 'e7']));
 
       expect({
         position: screen.getByText('Position 1 of 3').textContent,

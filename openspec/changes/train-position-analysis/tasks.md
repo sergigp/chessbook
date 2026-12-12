@@ -60,7 +60,7 @@ train` passes.
 
 ## Documentation
 
-- [ ] `smoke-tests/README.md`: the `train.spec.ts` row says the flow now also fails a position (explanation) and
+- [x] `smoke-tests/README.md`: the `train.spec.ts` row says the flow now also fails a position (explanation) and
       analyses one.
 
 ## Verification

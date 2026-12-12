@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { stockfishEngine, type EngineEvaluation } from '../adapters/stockfish-engine';
+import { engineSupported, stockfishEngine, type EngineEvaluation } from '../adapters/stockfish-engine';
 
 export interface StockfishOptions {
   /** default true */
@@ -49,8 +49,4 @@ export function useStockfish(epd: string | undefined, options: StockfishOptions 
   if (!available) return { ...IDLE, available: false };
   if (!key) return IDLE;
   return state.key === key ? state.value : { ...IDLE, thinking: true };
-}
-
-function engineSupported(): boolean {
-  return typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined';
 }

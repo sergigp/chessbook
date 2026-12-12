@@ -6,8 +6,8 @@ export const trainKeys = {
 };
 
 /** Analysis progress and work, positions ready and streak. */
-export function useTrainOverview() {
-  return useQuery({ queryKey: trainKeys.overview(), queryFn: getTrainOverview, retry: false });
+export function useTrainOverview({ enabled = true }: { readonly enabled?: boolean } = {}) {
+  return useQuery({ queryKey: trainKeys.overview(), queryFn: getTrainOverview, retry: false, enabled });
 }
 
 export function useStartTrainSession() {

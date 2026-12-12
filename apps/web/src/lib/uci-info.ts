@@ -8,14 +8,14 @@ export interface EngineInfo extends EngineScore {
   readonly pv: string[];
 }
 
-/** Parses a UCI `info` line with a main-line exact score. Undefined for anything else (bounds, multipv > 1, strings). */
+/** Parses a UCI `info` line with an exact score of any principal variation. Undefined for anything else. */
 export function parseInfoLine(line: string, sideToMove: Side): EngineInfo | undefined {
   if (!line.startsWith('info ')) return undefined;
   const tokens = line.split(' ');
   const depth = numberAfter(tokens, 'depth');
   const scoreIndex = tokens.indexOf('score');
   const multipv = numberAfter(tokens, 'multipv') ?? 1;
-  if (depth === undefined || scoreIndex < 0 || multipv !== 1) return undefined;
+  if (depth === undefined || scoreIndex < 0) return undefined;
   if (tokens.includes('lowerbound') || tokens.includes('upperbound')) return undefined;
   const kind = tokens[scoreIndex + 1];
   const value = Number(tokens[scoreIndex + 2]);

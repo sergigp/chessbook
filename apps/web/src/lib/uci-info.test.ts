@@ -18,13 +18,21 @@ describe('parseInfoLine', () => {
     });
   });
 
-  it('should ignore bounds, secondary lines and non-score info', () => {
+  it('should parse a second principal variation', () => {
+    expect(parseInfoLine('info depth 10 multipv 2 score cp 20 pv d2d4', 'white')).toEqual({
+      depth: 10,
+      multipv: 2,
+      cp: 20,
+      pv: ['d2d4'],
+    });
+  });
+
+  it('should ignore bounds and non-score info', () => {
     expect([
       parseInfoLine('info depth 10 score cp 20 lowerbound pv e2e4', 'white'),
-      parseInfoLine('info depth 10 multipv 2 score cp 20 pv d2d4', 'white'),
       parseInfoLine('info string NNUE evaluation enabled', 'white'),
       parseInfoLine('readyok', 'white'),
-    ]).toEqual([undefined, undefined, undefined, undefined]);
+    ]).toEqual([undefined, undefined, undefined]);
   });
 });
 

@@ -24,7 +24,7 @@
   - `should fail to record a line with an illegal move`
   - `should fail to record a line whose scores do not match its moves`
   - group 3: `train-line.test.ts` (all)
-- [ ] Background analysis in the browser (`useTrainAnalysis`, `extendLine`, `lineSearchEpd`, background priority and multi-PV in the Stockfish adapter, `parseInfoLine` multipv; sync invalidates the train overview).
+- [x] Background analysis in the browser (`useTrainAnalysis`, `extendLine`, `lineSearchEpd`, background priority and multi-PV in the Stockfish adapter, `parseInfoLine` multipv; sync invalidates the train overview).
   - `should analyse the unscored positions and store their evaluations`
   - `should compute and store a forcing line`
   - `should search an interrupted position again`

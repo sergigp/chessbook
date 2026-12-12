@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
 import { getGameReview, getOpeningPerformance, getPlayerRatings, syncGames, type ReviewKind } from '../api/games';
 import { practiceKeys } from './practice';
+import { trainKeys } from './train';
 
 export const gameKeys = {
   /** prefix of every review query, whatever its kind */
@@ -33,6 +34,7 @@ export function useSyncGames() {
         client.invalidateQueries({ queryKey: gameKeys.reviews() }),
         client.invalidateQueries({ queryKey: gameKeys.performance() }),
         client.invalidateQueries({ queryKey: practiceKeys.overview() }),
+        client.invalidateQueries({ queryKey: trainKeys.overview() }),
       ]),
   });
 }

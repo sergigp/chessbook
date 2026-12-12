@@ -1,4 +1,4 @@
-import { NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
+import { LineDepth, NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Line } from '@chessbook/domain/chess/line';
@@ -19,6 +19,8 @@ interface MoveTraits {
   readonly source: MoveSource;
   /** undefined: incidence not known */
   readonly incidence: number | undefined;
+  /** fewest plies to the position the move is played from */
+  readonly ply: number;
 }
 
 describe('trim selection properties', () => {
@@ -74,7 +76,27 @@ describe('trim selection properties', () => {
       PROPERTY_RUNS,
     );
   });
+
+  it('should never select a manual move or a move played within the line depth above half the threshold', () => {
+    fc.assert(
+      fc.property(randomRepertoire(), threshold(), lineDepth(), ({ graph, analysis }, limit, depth) => {
+        const selected = selectTrimmable(graph, analysis, { threshold: limit, lineDepth: depth });
+
+        const offending = selected.filter((move) => {
+          const incidence = analysis.moveIncidence[moveKey(move.epd, move.uci)];
+          const within = (analysis.positions[move.epd]?.ply ?? 0) < 2 * depth;
+          return move.source === 'manual' || incidence === undefined || (within && incidence >= limit / 2);
+        });
+        expect(offending).toEqual([]);
+      }),
+      PROPERTY_RUNS,
+    );
+  });
 });
+
+function lineDepth(): fc.Arbitrary<LineDepth> {
+  return fc.integer({ min: 1, max: 4 }).map((moves) => LineDepth.parse(moves));
+}
 
 function threshold(): fc.Arbitrary<number> {
   return fc.double({ min: 0, max: 1, noNaN: true });
@@ -85,6 +107,7 @@ function randomRepertoire(only?: MoveSource): fc.Arbitrary<{ graph: RepertoireGr
   const traits = fc.record({
     source: only ? fc.constant(only) : fc.constantFrom<MoveSource>('manual', 'autofill', 'import'),
     incidence: fc.option(fc.double({ min: 0, max: 1, noNaN: true }), { nil: undefined }),
+    ply: fc.nat(10),
   });
   return fc
     .tuple(randomLines(), randomSide(), fc.array(traits, { minLength: 60, maxLength: 60 }))
@@ -100,7 +123,10 @@ function repertoireWith(lines: readonly Line[], side: Side, traits: readonly Mov
       return incidence === undefined ? [] : [[moveKey(move.epd, move.uci), incidence]];
     }),
   );
-  const analysis: RepertoireAnalysis = { complete: true, coverage: 0, positions: {}, moveIncidence, gaps: [] };
+  const positions = Object.fromEntries(
+    moves.map((move, index) => [move.epd, { incidence: 0, line: [], ply: traitOf(index).ply }]),
+  );
+  const analysis: RepertoireAnalysis = { complete: true, coverage: 0, positions, moveIncidence, gaps: [] };
   return { graph: buildRepertoireGraph(side, moves), analysis };
 }
 

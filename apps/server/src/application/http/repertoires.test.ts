@@ -2292,6 +2292,86 @@ describe('repertoire routes', () => {
     expect(await moves.listByRepertoire(white.id)).toEqual(manual);
   });
 
+  it('should trim non-manual moves past the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    const { kept, past } = pastDepthScenario();
+    await moves.insert([...kept, past]);
+    const trimmer = createTrimmer({
+      repertoires,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: pastDepthPositions() }) }),
+    });
+    const app = repertoiresRouterWith(db, { trimmer });
+
+    const response = await app.request('/white-1/trim', json('POST', { dryRun: false }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 0, removed: 1 },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual(kept);
+  });
+
+  it('should count moves past the line depth on a dry run', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    const { kept, past } = pastDepthScenario();
+    await moves.insert([...kept, past]);
+    const trimmer = createTrimmer({
+      repertoires,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: pastDepthPositions() }) }),
+    });
+    const app = repertoiresRouterWith(db, { trimmer });
+
+    const response = await app.request('/white-1/trim', json('POST', { dryRun: true }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 0, removed: 1 },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([...kept, past]);
+  });
+
+  it('should keep a move reached within the line depth through a transposition', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    // the position after 1.e4 e5 2.Nf3 is also reached, two plies later, by 1.e3 e6 2.e4 e5 3.Nf3
+    const direct = lineMoves(white, 'e2e4,e7e5,g1f3', 'direct');
+    const reply = lineMoves(white, 'e2e4,e7e5,g1f3,b8c6', 'auto', 'autofill').slice(3);
+    const indirect = lineMoves(white, 'e2e3,e7e6,e3e4,e6e5,g1f3', 'indirect').slice(0, 4);
+    const stored = [...direct, ...reply, ...indirect];
+    await moves.insert(stored);
+    const explorer = fakeExplorerClient({
+      lichess: {
+        ...pastDepthPositions(),
+        [epdOf('e2e3')]: position('e2e3', [['e7e6', 1000, 0.5]]),
+        [epdOf('e2e3,e7e6,e3e4')]: position('e2e3,e7e6,e3e4', [['e6e5', 1000, 0.5]]),
+      },
+    });
+    const trimmer = createTrimmer({
+      repertoires,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+    });
+    const app = repertoiresRouterWith(db, { trimmer });
+
+    const response = await app.request('/white-1/trim', json('POST', { dryRun: false }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 0, removed: 0 },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual(stored);
+  });
+
   it('should count trimmable moves on a dry run', async () => {
     const db = await testDatabase();
     const repertoires = createSqliteRepertoireRepository(db);
@@ -2528,6 +2608,24 @@ function networkEvaluator(stored: Record<string, Evaluation>, answer: Evaluation
       return answer;
     },
   };
+}
+
+function pastDepthPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('e2e4')]: position('e2e4', [['e7e5', 1000, 0.5]]),
+    [epdOf('e2e4,e7e5,g1f3')]: position('e2e4,e7e5,g1f3', [
+      ['b8c6', 500, 0.5],
+      ['d7d6', 500, 0.5],
+    ]),
+  };
+}
+
+/** Manual 1.e4 e5 2.Nf3 d6 3.d4 and autofilled 2…Nc6 3.Bc4: at depth 2 only 3.Bc4 is past the line depth. */
+function pastDepthScenario(): { kept: RepertoireMove[]; past: RepertoireMove } {
+  const [nc6, bc4] = lineMoves(white, 'e2e4,e7e5,g1f3,b8c6,f1c4', 'c', 'autofill').slice(3);
+  const manual = lineMoves(white, 'e2e4,e7e5,g1f3');
+  const d6 = lineMoves(white, 'e2e4,e7e5,g1f3,d7d6,d2d4', 'd').slice(3);
+  return { kept: [...manual, nc6!, ...d6], past: bc4! };
 }
 
 /** Onboarding line plus autofilled 1…a6 2.Nf3 (rare, removed) and manual 1…h6 2.d4 (rare, kept). */

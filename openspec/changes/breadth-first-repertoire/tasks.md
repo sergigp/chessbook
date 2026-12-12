@@ -31,7 +31,7 @@
   - `should stop autofilling at the line depth`
   - `should resume autofilling below a gap that is already answered`
   - `should autofill every gap until the lookup budget runs out`
-- [ ] Trim past the line depth (`selectTrimmable` with `PositionIncidence.ply`).
+- [x] Trim past the line depth (`selectTrimmable` with `PositionIncidence.ply`).
   - `should trim non-manual moves past the line depth`
   - `should count moves past the line depth on a dry run`
   - `should keep a move reached within the line depth through a transposition`

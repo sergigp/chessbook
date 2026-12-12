@@ -10,7 +10,7 @@ import { findRepertoire } from '../repertoire/repertoire-lookup';
 import { removeMoves } from '../repertoire/move-removal';
 
 export interface Trimmer {
-  /** Removes non-manual subtrees below threshold/2 (plus orphans); a dry run only counts them. */
+  /** Removes non-manual subtrees below threshold/2 or past the line depth (plus orphans); a dry run only counts them. */
   trim(id: RepertoireId, dryRun: boolean): Promise<Result<RepertoireDelta, RepertoireNotFound>>;
 }
 

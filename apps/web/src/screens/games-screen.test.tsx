@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeExplorerClient } from '@chessbook/server/testing/fake-explorer-client';
 import { failingGameSource, fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { routes } from '../routes';
 import { epdAfter, explorerPosition, gameDay, playedGame } from '../test-support/factories';
+import { FakeWorker } from '../test-support/fake-worker';
 import { inProcessApi, parseMoves } from '../test-support/in-process-api';
 import { renderScreen } from '../test-support/render';
 import { GamesScreen } from './games-screen';
@@ -17,6 +18,8 @@ const ENDPOINTS = [
 ];
 
 describe('GamesScreen', () => {
+  afterEach(() => FakeWorker.reset());
+
   it('should ask to connect an account when no username is set', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true });
@@ -68,6 +71,24 @@ describe('GamesScreen', () => {
       gameLink: 'https://example.com/g1',
       synced: 1,
     });
+  });
+
+  it('should analyse the synced games for training', async () => {
+    vi.stubGlobal('Worker', class extends FakeWorker {});
+    const api = await inProcessApi({
+      gameSources: [fakeGameSource('lichess', [playedGame('lichess', 'g1', ['e4'])]), fakeGameSource('chesscom')],
+    });
+    await api.seed.settings({ onboarded: true, lichessUsername: 'me' });
+    const view = renderScreen(<GamesScreen />, { route: routes.games(), shell: true });
+
+    await screen.findByText('No opening mistakes found');
+    await view.user.click(headerSyncButton());
+
+    await waitFor(() =>
+      expect(FakeWorker.instances.flatMap((worker) => worker.sent).filter((line) => line.startsWith('go'))).toEqual([
+        'go depth 12',
+      ]),
+    );
   });
 
   it('should show the latest of several mistakes first and the selected one on the board', async () => {

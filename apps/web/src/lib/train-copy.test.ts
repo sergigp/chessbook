@@ -17,6 +17,15 @@ describe('train copy', () => {
     expect(playedInGame(trainPuzzle(), now)).toEqual('In the game you played Ke2 vs rival (1490) · Nov 28 · blitz');
   });
 
+  it('should describe the game without the opponent rating if unknown', () => {
+    const puzzle = trainPuzzle();
+    const now = new Date('2026-12-01T12:00:00.000Z');
+
+    expect(playedInGame({ ...puzzle, game: { ...puzzle.game, opponentRating: undefined } }, now)).toEqual(
+      'In the game you played Ke2 vs rival · Nov 28 · blitz',
+    );
+  });
+
   it('should label the repertoire move for opening positions', () => {
     expect([bestMoveLabel(trainPuzzle({ kind: 'opening' })), bestMoveLabel(trainPuzzle())]).toEqual([
       'Your repertoire: Nf3',

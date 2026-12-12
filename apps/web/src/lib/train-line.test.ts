@@ -41,6 +41,21 @@ describe('train line', () => {
     });
   });
 
+  it('should continue with the reply if the engine sees a single move', () => {
+    expect(extendLine(second, [line(300, 'g1f3', 'b8c6')])).toEqual({
+      draft: { ...second, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], scores: [{ cp: 30 }, { cp: 300 }] },
+      done: false,
+    });
+  });
+
+  it('should end the line if the engine finds no move', () => {
+    expect(extendLine(second, [])).toEqual({ draft: { ...second, moves: ['e2e4'] }, done: true });
+  });
+
+  it('should end the line if the best move has no score', () => {
+    expect(extendLine(start, [{ pv: ['e2e4', 'e7e5'] }])).toEqual({ draft: start, done: true });
+  });
+
   it('should stop when the principal variation has no reply', () => {
     expect(extendLine(start, [line(30, 'e2e4')])).toEqual({
       draft: { ...start, moves: ['e2e4'], scores: [{ cp: 30 }] },

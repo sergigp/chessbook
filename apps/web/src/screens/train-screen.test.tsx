@@ -9,7 +9,7 @@ import { runFakeTime, useFakeTime } from '../test-support/fake-time';
 import { FakeWorker } from '../test-support/fake-worker';
 import { boardGestures, playOnBoard } from '../test-support/board';
 import { epdAfter, playedGame, trainOverview, trainPuzzle } from '../test-support/factories';
-import { inProcessApi } from '../test-support/in-process-api';
+import { inProcessApi, parseMoves, requestsInFlight } from '../test-support/in-process-api';
 import { renderScreen } from '../test-support/render';
 import { TrainScreen } from './train-screen';
 
@@ -39,6 +39,24 @@ describe('TrainScreen', () => {
     expect(await screen.findByText('All 1 recent games analysed')).toBeDefined();
   });
 
+  it('should not start training if no position is ready', async () => {
+    const api = await inProcessApi();
+    api.overrideRoute('GET', '/api/train/overview', () => Response.json(trainOverview({ duePuzzles: 0 })));
+    renderScreen(<TrainScreen />, { route: routes.train() });
+
+    await screen.findByText('0 positions ready');
+
+    expect(screen.getByRole('button', { name: 'Start training' }).hasAttribute('disabled')).toEqual(true);
+  });
+
+  it('should show an error if the overview fails to load', async () => {
+    const api = await inProcessApi();
+    api.failRoute('GET', '/api/train/overview', 500);
+    renderScreen(<TrainScreen />, { route: routes.train() });
+
+    expect((await screen.findByRole('alert')).textContent).toEqual('Server error');
+  });
+
   it('should point to my games when there are no games to train on', async () => {
     await inProcessApi();
     const view = renderScreen(<TrainScreen />, { route: routes.train(), routes: { '/games': <p>Games</p> } });
@@ -51,7 +69,7 @@ describe('TrainScreen', () => {
 
   describe('playing a position', () => {
     beforeEach(() => boardGestures());
-    afterEach(() => FakeWorker.instances.splice(0));
+    afterEach(() => FakeWorker.reset());
 
     it("should start from the opponent's last move and ask for a good move", async () => {
       await startTraining([trainPuzzle(), trainPuzzle(), trainPuzzle()]);
@@ -63,7 +81,84 @@ describe('TrainScreen', () => {
         pawns: pieceSquares()
           .filter((square) => square.startsWith('e'))
           .toSorted(),
-      }).toEqual({ position: 'Position 1 of 3', pawns: ['e1', 'e4', 'e5', 'e8'] });
+        alert: screen.queryByRole('alert'),
+        next: screen.queryByRole('button', { name: 'Next position' }),
+      }).toEqual({ position: 'Position 1 of 3', pawns: ['e1', 'e4', 'e5', 'e8'], alert: null, next: null });
+    });
+
+    it("should show the position before the opponent's move first", async () => {
+      await startTraining([trainPuzzle()]);
+      await screen.findByText('Position 1 of 1');
+      const before = ePawns();
+
+      await screen.findByText('Find a good move');
+      await waitFor(() => expect(lastMoveSquares()).toEqual(['e5', 'e7']));
+
+      expect({ before, after: ePawns() }).toEqual({
+        before: ['e1', 'e4', 'e7', 'e8'],
+        after: ['e1', 'e4', 'e5', 'e8'],
+      });
+    });
+
+    it('should go back to before my move and stop taking moves once a position ends', async () => {
+      await startTraining([trainPuzzle()]);
+      await play('g1', 'f3');
+      await screen.findByText('Best');
+      const ended = knightSquares();
+
+      await act(async () => {});
+      act(() => playOnBoard('g1', 'f3'));
+
+      expect({ ended, after: knightSquares() }).toEqual({ ended: ['g1'], after: ['g1'] });
+    });
+
+    it('should grade a checkmating move best for either side', async () => {
+      const whiteMates = trainPuzzle({
+        id: epdAfter('1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6'),
+        line: parseMoves('1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6'),
+        solution: ['c4f7'],
+        bestScores: [{ cp: 500 }],
+        knownMoves: [],
+      });
+      const blackMates = trainPuzzle({
+        id: epdAfter('1.f3 e5 2.g4'),
+        mySide: 'black',
+        line: parseMoves('1.f3 e5 2.g4'),
+        solution: ['b8c6'],
+        bestScores: [{ cp: -50 }],
+        knownMoves: [],
+      });
+      const { api, view } = await startTraining([whiteMates, blackMates]);
+
+      await play('h5', 'f7');
+      await screen.findByText('Best');
+      await view.user.click(screen.getByRole('button', { name: 'Next position' }));
+      await play('d8', 'h4');
+
+      await screen.findByText('Best');
+      await waitFor(() =>
+        expect(answers(api)).toEqual([
+          { puzzleId: whiteMates.id, grade: 'best' },
+          { puzzleId: blackMates.id, grade: 'best' },
+        ]),
+      );
+    });
+
+    it('should grade a stalemating move as a drawn position', async () => {
+      const loyd = '1.e3 a5 2.Qh5 Ra6 3.Qxa5 h5 4.h4 Rah6 5.Qxc7 f6 6.Qxd7+ Kf7 7.Qxb7 Qd3 8.Qxb8 Qh7 9.Qxc8 Kg6';
+      const puzzle = trainPuzzle({
+        id: epdAfter(loyd),
+        line: parseMoves(loyd),
+        solution: ['c8d7'],
+        bestScores: [{ cp: 30 }],
+        knownMoves: [],
+      });
+      const { api } = await startTraining([puzzle]);
+
+      await play('c8', 'e6');
+
+      await screen.findByText('Good');
+      await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: puzzle.id, grade: 'good' }]));
     });
 
     it('should grade the solution move best and send the answer', async () => {
@@ -107,7 +202,15 @@ describe('TrainScreen', () => {
 
       await screen.findByText("This move can't be checked here, try another one");
       await waitFor(() => expect(pieceSquares()).toContain('d2'));
-      expect(answers(api)).toEqual([]);
+      expect({
+        alert: screen.getByRole('alert').textContent,
+        prompt: screen.getByText('Find a good move').textContent,
+        answers: answers(api),
+      }).toEqual({
+        alert: "This move can't be checked here, try another one",
+        prompt: 'Find a good move',
+        answers: [],
+      });
     });
 
     it('should grade a wrong opening move as a mistake and show my repertoire move', async () => {
@@ -122,7 +225,7 @@ describe('TrainScreen', () => {
 
   describe('forcing lines', () => {
     beforeEach(() => boardGestures());
-    afterEach(() => FakeWorker.instances.splice(0));
+    afterEach(() => FakeWorker.reset());
 
     const forcing = () =>
       trainPuzzle({
@@ -136,12 +239,27 @@ describe('TrainScreen', () => {
 
       await play('g1', 'f3');
       await replyShown();
-      const early = answers(api);
+      const early = { answers: answers(api), alert: screen.queryByRole('alert') };
       await play('f1', 'b5');
 
       await screen.findByText('Best');
       await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: epdAfter('1.e4 e5'), grade: 'best' }]));
-      expect(early).toEqual([]);
+      expect(early).toEqual({ answers: [], alert: null });
+    });
+
+    it("should not grade a later move by the position's known scores", async () => {
+      const { api } = await startTraining([forcing()]);
+
+      await play('g1', 'f3');
+      await replyShown();
+      await play('b1', 'c3');
+
+      await screen.findByText("This move can't be checked here, try another one");
+      await waitFor(() => expect(pieceSquares()).toContain('b1'));
+      expect({ alert: screen.getByRole('alert').textContent, answers: answers(api) }).toEqual({
+        alert: "This move can't be checked here, try another one",
+        answers: [],
+      });
     });
 
     it('should fail a forcing line at the first wrong move', async () => {
@@ -160,6 +278,12 @@ describe('TrainScreen', () => {
 
       await screen.findByText('Mistake');
       await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: epdAfter('1.e4 e5'), grade: 'mistake' }]));
+      expect({
+        best: screen.getByText(/^Best move:/).textContent,
+        pieces: pieceSquares()
+          .filter((square) => ['a2', 'a3', 'b8', 'c6'].includes(square))
+          .toSorted(),
+      }).toEqual({ best: 'Best move: Bb5', pieces: ['a2', 'c6'] });
     });
 
     it('should end a forcing line solved on an accepted alternative move', async () => {
@@ -216,7 +340,17 @@ describe('TrainScreen', () => {
       await view.user.click(screen.getByRole('button', { name: 'Train again' }));
 
       expect(await screen.findByText('Position 1 of 3')).toBeDefined();
-      expect(api.requestsTo('POST', '/api/train/sessions')).toHaveLength(2);
+      expect({
+        sessions: api.requestsTo('POST', '/api/train/sessions').map((request) => request.path),
+        answers: answers(api),
+      }).toEqual({
+        sessions: ['/api/train/sessions', '/api/train/sessions'],
+        answers: [
+          { puzzleId: epdAfter('1.e4 e5'), grade: 'best' },
+          { puzzleId: epdAfter('1.e4 e5'), grade: 'best' },
+          { puzzleId: epdAfter('1.e4 e5'), grade: 'mistake' },
+        ],
+      });
     });
 
     it('should show an error if the session fails to start', async () => {
@@ -233,7 +367,7 @@ describe('TrainScreen', () => {
 
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
-    afterEach(() => FakeWorker.instances.splice(0));
+    afterEach(() => FakeWorker.reset());
 
     it('should analyse the unscored positions and store their evaluations', async () => {
       const api = await oneGameApi();
@@ -304,6 +438,50 @@ describe('TrainScreen', () => {
       ]);
     });
 
+    it('should not start the engine if there is nothing to analyse', async () => {
+      const api = await oneGameApi();
+      await api.seed.evaluation('', { cp: 20 });
+      await api.seed.evaluation('1.e4', { cp: 20 });
+
+      renderAnalysing();
+
+      await screen.findByText('All 1 recent games analysed');
+      expect(FakeWorker.instances.length).toEqual(0);
+    });
+
+    it('should wait for a search I am waiting for', async () => {
+      await oneGameApi();
+      stockfishEngine()?.analyse({ epd: epdAfter('1.d4'), depth: 18, onUpdate: () => undefined });
+
+      renderAnalysing();
+      await screen.findByText('Analysed 0/1 games');
+      act(() => emit('bestmove d7d5'));
+
+      await waitFor(() =>
+        expect(sent().filter((command) => command.startsWith('go') || command === 'stop')).toEqual([
+          'go depth 18',
+          'go depth 12',
+        ]),
+      );
+    });
+
+    it('should stop analysing once closed', async () => {
+      const api = await oneGameApi();
+      const release = api.delayRoute('POST', '/api/positions/evaluation');
+      FakeWorker.answerSearches((epd) => answerWith(epd === START_EPD ? 'e2e4' : 'e7e5'));
+      const view = renderAnalysing();
+      await waitFor(() => expect(api.requestsTo('POST', '/api/positions/evaluation')).not.toEqual([]));
+
+      view.unmount();
+      release();
+
+      await waitFor(() => expect(requestsInFlight()).toEqual(0));
+      expect({
+        searches: sent().filter((command) => command.startsWith('go')),
+        bodies: api.requestsTo('POST', '/api/positions/evaluation').map((request) => request.body),
+      }).toEqual({ searches: ['go depth 12'], bodies: [{ epd: START_EPD, depth: 12, cp: 20, bestUci: 'e2e4' }] });
+    });
+
     it('should not analyse without the engine', async () => {
       vi.stubGlobal('Worker', undefined);
       const api = await oneGameApi();
@@ -332,6 +510,21 @@ describe('TrainScreen', () => {
 
       expect({ before, after: searches() }).toEqual({ before: 1, after: 3 });
     });
+
+    it('should keep retrying while storing fails', async () => {
+      useFakeTime();
+      const api = await oneGameApi();
+      api.failRoute('POST', '/api/positions/evaluation', 500, undefined, { times: 2 });
+      FakeWorker.answerSearches((epd) => answerWith(epd === START_EPD ? 'e2e4' : 'e7e5'));
+      const searches = () => sent().filter((command) => command.startsWith('go')).length;
+
+      renderAnalysing();
+      await runFakeTime(32_000);
+      const once = searches();
+      await runFakeTime(32_000);
+
+      expect({ once, twice: searches() }).toEqual({ once: 2, twice: 4 });
+    });
   });
 });
 
@@ -350,8 +543,8 @@ async function startTraining(puzzles: readonly TrainPuzzle[], streak = 0) {
 /** Plays a move once the position asks for one. */
 async function play(from: string, to: string): Promise<void> {
   await screen.findByText('Find a good move');
-  // the board becomes movable in an effect after the prompt is shown
-  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  // the board becomes movable in an effect of the render that shows the prompt: let React run it
+  await act(async () => {});
   act(() => playOnBoard(from, to));
 }
 
@@ -363,6 +556,25 @@ async function replyShown(): Promise<void> {
 
 function answers(api: Awaited<ReturnType<typeof inProcessApi>>): unknown[] {
   return api.requestsTo('POST', '/api/train/answers').map((request) => request.body);
+}
+
+/** Squares of the e-file holding a piece, sorted. */
+function ePawns(): string[] {
+  return pieceSquares()
+    .filter((square) => square.startsWith('e'))
+    .toSorted();
+}
+
+/** Of g1 and f3, the squares holding a piece. */
+function knightSquares(): string[] {
+  return pieceSquares().filter((square) => square === 'g1' || square === 'f3');
+}
+
+/** Squares highlighted as the last move, sorted. */
+function lastMoveSquares(): string[] {
+  return [...document.querySelectorAll('cg-board square.last-move')]
+    .map((square) => String(Reflect.get(square, 'cgKey')))
+    .toSorted();
 }
 
 /** Squares holding a piece. */

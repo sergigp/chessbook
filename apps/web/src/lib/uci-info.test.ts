@@ -27,12 +27,13 @@ describe('parseInfoLine', () => {
     });
   });
 
-  it('should ignore bounds and non-score info', () => {
+  it('should ignore bounds, scores without a depth and non-score info', () => {
     expect([
       parseInfoLine('info depth 10 score cp 20 lowerbound pv e2e4', 'white'),
       parseInfoLine('info string NNUE evaluation enabled', 'white'),
+      parseInfoLine('info score cp 20 pv e2e4', 'white'),
       parseInfoLine('readyok', 'white'),
-    ]).toEqual([undefined, undefined, undefined]);
+    ]).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
 

@@ -10,4 +10,14 @@ describe('puzzleStart', () => {
       epd: epdAfter('1.e4 e5'),
     });
   });
+
+  it("should start before the opponent's last move of a longer line", () => {
+    const puzzle = trainPuzzle({ id: epdAfter('1.e4 e5 2.Nf3'), mySide: 'black', line: ['e2e4', 'e7e5', 'g1f3'] });
+
+    expect(puzzleStart(puzzle)).toEqual({
+      contextEpd: epdAfter('1.e4 e5'),
+      lastMove: 'g1f3',
+      epd: epdAfter('1.e4 e5 2.Nf3'),
+    });
+  });
 });

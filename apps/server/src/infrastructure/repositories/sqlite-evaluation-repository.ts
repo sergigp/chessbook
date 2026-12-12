@@ -7,6 +7,8 @@ import type { DatabaseSchema } from '../shared/database-schema';
 /** Stored engine evaluations by position (`eval_cache`). */
 export interface EvaluationRepository {
   find(epd: Epd): Promise<Evaluation | undefined>;
+  /** The stored evaluations among these positions. */
+  findMany(epds: readonly Epd[]): Promise<ReadonlyMap<Epd, Evaluation>>;
   /** Stores the evaluation, replacing the one stored for the position. */
   save(epd: Epd, evaluation: Evaluation): Promise<void>;
 }
@@ -17,6 +19,7 @@ export function createSqliteEvaluationRepository(db: Database, clock: Clock): Ev
       const row = await db.selectFrom('eval_cache').selectAll().where('epd', '=', epd).executeTakeFirst();
       return row && toEvaluation(row);
     },
+    findMany: async () => new Map(),
     save: async (epd, evaluation) => {
       const row = toRow(epd, evaluation, clock.now());
       await db

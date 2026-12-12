@@ -6,11 +6,16 @@ const INFO =
 
 describe('parseInfoLine', () => {
   it('should parse a white-to-move score as is', () => {
-    expect(parseInfoLine(INFO, 'white')).toEqual({ depth: 14, cp: 31, pv: ['e2e4', 'e7e5', 'g1f3'] });
+    expect(parseInfoLine(INFO, 'white')).toEqual({ depth: 14, multipv: 1, cp: 31, pv: ['e2e4', 'e7e5', 'g1f3'] });
   });
 
   it('should flip a black-to-move score to White point of view', () => {
-    expect(parseInfoLine('info depth 9 score mate 2 pv d8h4', 'black')).toEqual({ depth: 9, mate: -2, pv: ['d8h4'] });
+    expect(parseInfoLine('info depth 9 score mate 2 pv d8h4', 'black')).toEqual({
+      depth: 9,
+      multipv: 1,
+      mate: -2,
+      pv: ['d8h4'],
+    });
   });
 
   it('should ignore bounds, secondary lines and non-score info', () => {

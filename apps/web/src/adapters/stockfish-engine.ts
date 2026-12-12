@@ -2,12 +2,19 @@ import type { Side } from '@chessbook/domain/chess/side';
 import type { EngineScore } from '../lib/engine-score';
 import { parseBestMove, parseInfoLine } from '../lib/uci-info';
 
+/** One principal variation of a search, score from White's point of view. */
+export interface EngineLine extends EngineScore {
+  readonly pv: readonly string[];
+}
+
 /** Live engine output, score from White's point of view. */
 export interface EngineEvaluation extends EngineScore {
   readonly depth: number;
   /** first move of the principal variation (standard UCI) */
   readonly bestUci?: string;
   readonly pv?: string[];
+  /** every line of a multi-PV search, best first */
+  readonly lines?: readonly EngineLine[];
   /** true once the search reached the requested depth */
   readonly done: boolean;
 }
@@ -15,6 +22,10 @@ export interface EngineEvaluation extends EngineScore {
 export interface AnalysisRequest {
   readonly epd: string;
   readonly depth: number;
+  /** default 1 */
+  readonly multiPv?: number;
+  /** a background search never interrupts another search and is interrupted by any non-background one */
+  readonly background?: boolean;
   readonly onUpdate: (evaluation: EngineEvaluation) => void;
 }
 

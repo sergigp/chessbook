@@ -25,6 +25,11 @@ import { createPracticeSessionStarter } from './domain/services/practice-session
 import { createRepertoireManager } from './domain/services/repertoire-manager';
 import { createRepertoireOverviewer } from './domain/services/repertoire-overviewer';
 import { createSettingsManager } from './domain/services/settings-manager';
+import { createTrainAnswerer } from './domain/services/train-answerer';
+import { createTrainCatalogLoader } from './domain/services/train-catalog-loader';
+import { createTrainLineRecorder } from './domain/services/train-line-recorder';
+import { createTrainOverviewReader } from './domain/services/train-overview-reader';
+import { createTrainSessionStarter } from './domain/services/train-session-starter';
 import { createTreeBuilder } from './domain/services/tree-builder';
 import { createTrimmer } from './domain/services/trimmer';
 import type { GameSource } from './infrastructure/repositories/game-source';
@@ -233,6 +238,12 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
         clock,
         ids,
       }),
+    },
+    train: {
+      overview: createTrainOverviewReader(createTrainCatalogLoader()),
+      starter: createTrainSessionStarter(),
+      lines: createTrainLineRecorder(),
+      answerer: createTrainAnswerer(),
     },
   };
   return { app: createApp(services), services };

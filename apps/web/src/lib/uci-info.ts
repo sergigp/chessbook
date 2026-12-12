@@ -4,6 +4,7 @@ import type { EngineScore } from './engine-score';
 /** A parsed `info … score … pv …` line, score converted to White's point of view. */
 export interface EngineInfo extends EngineScore {
   readonly depth: number;
+  readonly multipv: number;
   readonly pv: string[];
 }
 
@@ -22,7 +23,7 @@ export function parseInfoLine(line: string, sideToMove: Side): EngineInfo | unde
   const sign = sideToMove === 'white' ? 1 : -1;
   const pvIndex = tokens.indexOf('pv');
   const pv = pvIndex < 0 ? [] : tokens.slice(pvIndex + 1).filter(Boolean);
-  return kind === 'cp' ? { depth, cp: value * sign, pv } : { depth, mate: value * sign, pv };
+  return kind === 'cp' ? { depth, multipv, cp: value * sign, pv } : { depth, multipv, mate: value * sign, pv };
 }
 
 /** Parses `bestmove e2e4 ponder e7e5` → `e2e4`; undefined for other lines or `(none)`. */

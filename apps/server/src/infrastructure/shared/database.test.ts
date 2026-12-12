@@ -93,6 +93,20 @@ const EXPECTED_SCHEMA: ExpectedSchema = {
     expected_uci: 'nullable',
   },
   daily_activity: { date: 'not null', moves_practiced: 'not null' },
+  train_line: { epd: 'not null', moves_json: 'not null', scores_json: 'not null', computed_at: 'not null' },
+  train_card: {
+    epd: 'not null',
+    state: 'not null',
+    stability: 'not null',
+    difficulty: 'not null',
+    due_at: 'not null',
+    last_review_at: 'nullable',
+    reps: 'not null',
+    lapses: 'not null',
+    learning_steps: 'not null',
+    scheduled_days: 'not null',
+  },
+  train_review_log: { id: 'not null', epd: 'not null', grade: 'not null', answered_at: 'not null' },
 };
 
 const MIGRATION_NAMES = Object.keys(migrations).sort();

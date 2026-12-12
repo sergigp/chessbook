@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import type { Theme } from '@chessbook/domain/settings/theme';
 import { useToast } from '../hooks/use-toast';
+import { useTrainAnalysis } from '../hooks/use-train-analysis';
 import { applyTheme } from '../adapters/document-theme';
 import { setSoundEnabled } from '../adapters/sounds';
 import { BreadcrumbSlot } from './breadcrumb-slot';
@@ -24,6 +25,8 @@ export function AppLayout() {
     update.mutate({ theme }, { onError: (error) => toast.show(error.message, { tone: 'danger' }) });
   const overview = usePracticeOverview();
   const due = overview.data?.dueCount ?? 0;
+
+  useTrainAnalysis();
 
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
   useEffect(() => applyTheme(settings.theme), [settings.theme]);

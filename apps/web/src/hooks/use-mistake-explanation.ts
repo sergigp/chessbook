@@ -1,6 +1,15 @@
+import type { Epd } from '@chessbook/domain/chess/epd';
+import { playUci } from '@chessbook/domain/chess/position';
 import type { Uci } from '@chessbook/domain/chess/uci';
+import { isSolved } from '@chessbook/domain/train/train-grade';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
+import { formatEngineLine } from '../lib/engine-line';
+import { mistakeScoresLabel } from '../lib/train-copy';
+import { positionGrade } from '../lib/train-grade';
+import { LINE_DEPTH } from '../lib/train-line';
 import type { TrainState } from '../lib/train-reducer';
+import { useStockfish } from './use-stockfish';
+import { positionAfter } from './use-train-puzzle';
 
 export interface MistakeExplanation {
   /** `Your move Ke2: -2.00 · Best Nf3: +0.50` */
@@ -16,5 +25,35 @@ export interface MistakeExplanation {
 
 /** Undefined unless the position ended failed and is not an opening position. */
 export function useMistakeExplanation(puzzle: TrainPuzzle, state: TrainState): MistakeExplanation | undefined {
-  return undefined;
+  const { phase, moves, step, stepGrades, moveScores } = state;
+  const failed = phase === 'finished' && puzzle.kind !== 'opening' && !isSolved(positionGrade(stepGrades));
+  const epd = positionAfter(puzzle.id, moves.slice(0, -1));
+  const epdAfterMove = positionAfter(puzzle.id, moves);
+  const refutation = useStockfish(epdAfterMove, { enabled: failed, depth: LINE_DEPTH });
+  const refutationDone = failed && refutation.available && !refutation.thinking;
+  const best = useStockfish(epd, { enabled: refutationDone, depth: LINE_DEPTH });
+  if (!failed) return undefined;
+
+  const moveUci = moves.at(-1) ?? '';
+  const searching = refutation.available && (refutation.thinking || best.thinking);
+  const pv = refutationDone ? (refutation.pv ?? []) : [];
+  // plies played before the position after my move
+  const startPly = puzzle.line.length + moves.length;
+  return {
+    scores: mistakeScoresLabel(
+      sanOf(epd, moveUci),
+      moveScores.at(-1),
+      sanOf(epd, puzzle.solution[2 * step] ?? ''),
+      puzzle.bestScores[step],
+    ),
+    searching,
+    ...(pv.length > 0 && {
+      refutationMoves: [moveUci, ...pv] as Uci[],
+      refutationText: formatEngineLine(epdAfterMove, pv, startPly),
+    }),
+  };
+}
+
+function sanOf(epd: Epd, uci: string): string {
+  return playUci(epd, uci)?.san ?? uci;
 }

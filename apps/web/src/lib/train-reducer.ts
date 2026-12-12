@@ -50,10 +50,10 @@ export function trainReducer(puzzles: readonly TrainPuzzle[]): (state: TrainStat
       case 'moved': {
         if (state.phase !== 'awaiting') return state;
         const moved = { ...state, moves: [...state.moves, event.uci] };
-        return event.grade ? graded(moved, event.grade, solution) : { ...moved, phase: 'checking' };
+        return event.grade ? graded(moved, event.grade, solution, event.score) : { ...moved, phase: 'checking' };
       }
       case 'checked':
-        return state.phase === 'checking' ? graded(state, event.grade, solution) : state;
+        return state.phase === 'checking' ? graded(state, event.grade, solution, event.score) : state;
       case 'uncheckable':
         return state.phase === 'checking' ? { ...state, phase: 'awaiting', moves: state.moves.slice(0, -1) } : state;
       case 'replied': {
@@ -72,11 +72,23 @@ export function trainReducer(puzzles: readonly TrainPuzzle[]): (state: TrainStat
 }
 
 /** After grading my last move: the line goes on only after a best solution move with moves left. */
-function graded(state: TrainState, grade: TrainGrade, solution: readonly string[]): TrainState {
+function graded(
+  state: TrainState,
+  grade: TrainGrade,
+  solution: readonly string[],
+  score: Score | undefined,
+): TrainState {
   const stepGrades = [...state.stepGrades, grade];
+  const moveScores = [...state.moveScores, score];
   const onLine = state.moves.at(-1) === solution[2 * state.step];
   if (grade === 'best' && onLine && solution.length > 2 * state.step + 1) {
-    return { ...state, stepGrades, phase: 'replying' };
+    return { ...state, stepGrades, moveScores, phase: 'replying' };
   }
-  return { ...state, stepGrades, phase: 'finished', solved: state.solved + (stepGrades.every(isSolved) ? 1 : 0) };
+  return {
+    ...state,
+    stepGrades,
+    moveScores,
+    phase: 'finished',
+    solved: state.solved + (stepGrades.every(isSolved) ? 1 : 0),
+  };
 }

@@ -193,7 +193,7 @@ describe('TrainScreen', () => {
       });
 
       await screen.findByText('Inaccuracy');
-      expect(sent().filter((command) => command.startsWith('go'))).toEqual(['go depth 12']);
+      expect(sent().filter((command) => command.startsWith('go'))).toEqual(['go depth 12', 'go depth 16']);
     });
 
     it('should take back an unknown move without the engine', async () => {
@@ -366,6 +366,98 @@ describe('TrainScreen', () => {
     });
   });
 
+  describe('mistake explanation', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should show my move and the best move scores after a failed position', async () => {
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Your move Ke2: -2.00 · Best Nf3: +0.50')).toBeDefined();
+    });
+
+    it('should show the engine refutation of a failed move', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Refutation: 2…d5 3.exd5 Qxd5');
+      await waitFor(() => expect(screen.queryByText('Analysing your move…')).toBeNull());
+      expect({
+        show: screen.getByRole('button', { name: 'Show on board' }).textContent,
+        searches: sent().filter((command) => command.startsWith('go') || command.startsWith('position')),
+      }).toEqual({
+        show: 'Show on board',
+        searches: [
+          `position fen ${epdAfter('1.e4 e5 2.Ke2')} 0 1`,
+          'go depth 16',
+          `position fen ${epdAfter('1.e4 e5')} 0 1`,
+          'go depth 16',
+        ],
+      });
+    });
+
+    it('should say the move is being analysed until the refutation is found', async () => {
+      stubEngine();
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+      await screen.findByText('Analysing your move…');
+      const before = {
+        scores: screen.getByText(/^Your move Ke2/).textContent,
+        next: screen.getByRole('button', { name: 'Next position' }).textContent,
+        refutation: screen.queryByText(/^Refutation:/),
+      };
+      act(() => {
+        emit('info depth 16 score cp 200 pv d7d5 e4d5 d8d5');
+        emit('bestmove d7d5');
+      });
+
+      await screen.findByText('Refutation: 2…d5 3.exd5 Qxd5');
+      expect(before).toEqual({
+        scores: 'Your move Ke2: -2.00 · Best Nf3: +0.50',
+        next: 'Next position',
+        refutation: null,
+      });
+    });
+
+    it('should show the scores without a refutation if the engine cannot run', async () => {
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Your move Ke2: -2.00 · Best Nf3: +0.50');
+      expect({
+        analysing: screen.queryByText('Analysing your move…'),
+        refutation: screen.queryByText(/^Refutation:/),
+        show: screen.queryByRole('button', { name: 'Show on board' }),
+      }).toEqual({ analysing: null, refutation: null, show: null });
+    });
+
+    it('should not explain a solved position', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle()]);
+
+      await play('g1', 'f3');
+
+      await screen.findByText('Best');
+      expect(explanationShown()).toEqual({ scores: null, analysing: null, refutation: null, searches: [] });
+    });
+
+    it('should not explain a failed opening position', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle({ kind: 'opening', repertoireUcis: ['g1f3'], bestScores: [], knownMoves: [] })]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Mistake');
+      expect(explanationShown()).toEqual({ scores: null, analysing: null, refutation: null, searches: [] });
+    });
+  });
+
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
     afterEach(() => FakeWorker.reset());
@@ -531,6 +623,30 @@ describe('TrainScreen', () => {
     });
   });
 });
+
+/** Installs the fake engine, answering each search if `answer` is given. */
+function stubEngine(answer?: Parameters<typeof FakeWorker.answerSearches>[0]): void {
+  vi.stubGlobal('Worker', class extends FakeWorker {});
+  if (answer) FakeWorker.answerSearches(answer);
+}
+
+/** Answers the refutation of 2.Ke2 with `refutation` and the search before it with `best` (info after `score`). */
+function explaining(refutation = 'cp 200 pv d7d5 e4d5 d8d5', best = 'cp 50 pv g1f3') {
+  return (epd: string) => {
+    const line = epd === epdAfter('1.e4 e5') ? best : refutation;
+    const bestMove = line.split(' pv ')[1]?.split(' ')[0] ?? '(none)';
+    return { info: [`info depth 16 score ${line}`], bestMove };
+  };
+}
+
+function explanationShown() {
+  return {
+    scores: screen.queryByText(/^Your move /),
+    analysing: screen.queryByText('Analysing your move…'),
+    refutation: screen.queryByText(/^Refutation:/),
+    searches: sent().filter((command) => command.startsWith('go')),
+  };
+}
 
 /** Opens the train screen over a session of `puzzles` and starts it; answers reach the real server. */
 async function startTraining(puzzles: readonly TrainPuzzle[], streak = 0) {

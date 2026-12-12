@@ -1,4 +1,5 @@
 import type { Score } from '@chessbook/domain/chess/score';
+import { formatScore } from './engine-score';
 import { formatGameDate } from './game-review-rows';
 import { playUci } from '@chessbook/domain/chess/position';
 import type { TrainGrade } from '@chessbook/domain/train/train-grade';
@@ -43,5 +44,7 @@ export function mistakeScoresLabel(
   bestSan: string,
   bestScore: Score | undefined,
 ): string {
-  return '';
+  const move = formatScore(moveScore ?? {});
+  const best = formatScore(bestScore ?? {});
+  return `Your move ${moveSan}: ${move} · Best ${bestSan}: ${best}`;
 }

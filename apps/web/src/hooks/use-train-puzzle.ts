@@ -38,14 +38,14 @@ export function useTrainPuzzle(puzzle: TrainPuzzle, state: TrainState, dispatch:
     if (phase !== 'checking' || (available && thinking)) return;
     const moveScore = available ? toScore({ cp, mate }) : undefined;
     const grade = moveScore && gradeTrainMove({ ...moveToGrade(puzzle, step, moves.at(-1) ?? ''), moveScore });
-    dispatch(grade ? { type: 'checked', grade } : { type: 'uncheckable' });
+    dispatch(grade ? { type: 'checked', grade, score: moveScore } : { type: 'uncheckable' });
   }, [phase, available, thinking, cp, mate, puzzle, step, moves, dispatch]);
 
   const move = (uci: Uci) => {
     const moveScore = knownScore(puzzle, epd, uci, step);
     const grade = gradeTrainMove({ ...moveToGrade(puzzle, step, uci), moveScore });
     setUncheckable(!grade && !available);
-    dispatch({ type: 'moved', uci, grade });
+    dispatch({ type: 'moved', uci, grade, score: moveScore });
   };
 
   return { start: puzzleStart(puzzle), uncheckable, move };

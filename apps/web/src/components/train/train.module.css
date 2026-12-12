@@ -14,7 +14,8 @@
 }
 
 .panel,
-.feedback {
+.feedback,
+.explanation {
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
@@ -22,5 +23,9 @@
 
 .grade {
   font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.reason {
   font-weight: 600;
 }

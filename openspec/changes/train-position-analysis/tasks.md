@@ -15,7 +15,7 @@
 
 ## Behaviour
 
-- [ ] Scores and refutation of a failed move — `apps/web/src/screens/train-screen.test.tsx` ›
+- [x] Scores and refutation of a failed move — `apps/web/src/screens/train-screen.test.tsx` ›
   `should show my move and the best move scores after a failed position`,
   `should show the engine refutation of a failed move`,
   `should say the move is being analysed until the refutation is found`,

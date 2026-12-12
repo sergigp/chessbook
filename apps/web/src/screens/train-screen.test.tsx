@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { START_EPD } from '@chessbook/domain/chess/epd';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
@@ -516,6 +516,92 @@ describe('TrainScreen', () => {
     });
   });
 
+  describe('analysis board', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should open the analysis board after a solved position', async () => {
+      stubEngine();
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('g1', 'f3');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      expect({
+        knights: knightSquares(),
+        evaluation: screen.getByRole('meter', { name: 'Engine evaluation' }).getAttribute('aria-valuetext'),
+        moves: screen.getByText('Starting position').textContent,
+        close: screen.getByRole('button', { name: 'Close analysis' }).textContent,
+        next: screen.getByRole('button', { name: 'Next position' }).textContent,
+      }).toEqual({
+        knights: ['g1'],
+        evaluation: 'No evaluation',
+        moves: 'Starting position',
+        close: 'Close analysis',
+        next: 'Next position',
+      });
+    });
+
+    it('should open the analysis board after a failed position at the position before my move', async () => {
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      expect({ kings: kingSquares(), moves: screen.getByText('Starting position').textContent }).toEqual({
+        kings: ['e1'],
+        moves: 'Starting position',
+      });
+    });
+
+    it('should show the refutation on the analysis board', async () => {
+      stubEngine(explaining());
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Show on board' }));
+
+      await waitFor(() => expect(kingSquares()).toEqual(['e2']));
+      expect({ moves: listedMoves(), current: currentMove() }).toEqual({
+        moves: ['Ke2', 'd5', 'exd5', 'Qxd5'],
+        current: 'Ke2',
+      });
+    });
+
+    it('should go back to the feedback board when the analysis is closed', async () => {
+      stubEngine(explaining());
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+      await view.user.click(await screen.findByRole('button', { name: 'Show on board' }));
+      await waitFor(() => expect(kingSquares()).toEqual(['e2']));
+
+      await view.user.click(screen.getByRole('button', { name: 'Close analysis' }));
+
+      await waitFor(() => expect(kingSquares()).toEqual(['e1']));
+      expect({
+        evaluation: screen.queryByRole('meter'),
+        moves: screen.queryByRole('list', { name: 'Moves' }),
+        analyse: screen.getByRole('button', { name: 'Analyse' }).textContent,
+      }).toEqual({ evaluation: null, moves: null, analyse: 'Analyse' });
+    });
+
+    it('should go to the next position from the analysis board', async () => {
+      stubEngine();
+      const { view } = await startTraining([trainPuzzle(), trainPuzzle()]);
+      await play('g1', 'f3');
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+
+      await view.user.click(screen.getByRole('button', { name: 'Next position' }));
+
+      await screen.findByText('Find a good move');
+      expect({
+        position: screen.getByText('Position 2 of 2').textContent,
+        evaluation: screen.queryByRole('meter'),
+        close: screen.queryByRole('button', { name: 'Close analysis' }),
+      }).toEqual({ position: 'Position 2 of 2', evaluation: null, close: null });
+    });
+  });
+
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
     afterEach(() => FakeWorker.reset());
@@ -746,6 +832,23 @@ function ePawns(): string[] {
 /** Of g1 and f3, the squares holding a piece. */
 function knightSquares(): string[] {
   return pieceSquares().filter((square) => square === 'g1' || square === 'f3');
+}
+
+/** Of e1 and e2, the squares holding a piece: where White's king is. */
+function kingSquares(): string[] {
+  return pieceSquares().filter((square) => square === 'e1' || square === 'e2');
+}
+
+/** The moves of the move list. */
+function listedMoves(): (string | null)[] {
+  return within(screen.getByRole('list', { name: 'Moves' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+}
+
+/** The move of the move list the board is at. */
+function currentMove(): string | null | undefined {
+  return within(screen.getByRole('list', { name: 'Moves' })).queryByRole('button', { current: 'step' })?.textContent;
 }
 
 /** Squares highlighted as the last move, sorted. */

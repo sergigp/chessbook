@@ -1,4 +1,6 @@
 import type { AnalysisBoard } from '../../hooks/use-analysis-board';
+import { Button } from '../ui/button';
+import styles from './train.module.css';
 
 export interface TrainAnalysisPanelProps {
   readonly board: AnalysisBoard;
@@ -9,5 +11,9 @@ export interface TrainAnalysisPanelProps {
 
 /** The engine's lines of the analysis board and its controls. */
 export function TrainAnalysisPanel({ board, startPly, onClose }: TrainAnalysisPanelProps) {
-  return null;
+  return (
+    <div className={styles.analysis}>
+      <Button onClick={onClose}>Close analysis</Button>
+    </div>
+  );
 }

@@ -15,7 +15,8 @@
 
 .panel,
 .feedback,
-.explanation {
+.explanation,
+.analysis {
   display: flex;
   flex-direction: column;
   gap: var(--space-12);

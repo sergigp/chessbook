@@ -26,6 +26,7 @@
   my last move); the e2e fails a blunder or missed chance of the stub's Chess.com games with the move played in the game.
 - Risks: depth-16 searches add 1–3 s before the refutation shows (feedback is shown at once); material detectors can
   be wrong if a capped line stops mid-tactic (the +1 recapture ply and "no rule → no sentence" limit it).
+- Decided while building: `positionAfter` moved to `lib/position-after.ts`, not left in the train puzzle hook, so `lib/analysis-line.ts` can use it.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the prose below.
 
 ## Diagrams

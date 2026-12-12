@@ -11,7 +11,7 @@ import { positionGrade } from '../lib/train-grade';
 import { LINE_DEPTH } from '../lib/train-line';
 import type { TrainState } from '../lib/train-reducer';
 import { useStockfish } from './use-stockfish';
-import { positionAfter } from './use-train-puzzle';
+import { positionAfter } from '../lib/position-after';
 
 export interface MistakeExplanation {
   /** `Your move Ke2: -2.00 · Best Nf3: +0.50` */

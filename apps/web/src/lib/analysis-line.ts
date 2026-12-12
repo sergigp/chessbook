@@ -1,5 +1,6 @@
 import type { Epd } from '@chessbook/domain/chess/epd';
 import type { Uci } from '@chessbook/domain/chess/uci';
+import { positionAfter } from './position-after';
 
 /** The analysis board's single line: moves from `start` and the ply shown (0 = start). */
 export interface AnalysisLine {
@@ -9,11 +10,11 @@ export interface AnalysisLine {
 }
 
 export function analysisLine(start: Epd, moves: readonly Uci[] = [], ply = 0): AnalysisLine {
-  return { start, moves: [], ply: 0 };
+  return { start, moves, ply };
 }
 
 export function analysisEpd(line: AnalysisLine): Epd {
-  return line.start;
+  return positionAfter(line.start, line.moves.slice(0, line.ply));
 }
 
 /**

@@ -37,7 +37,7 @@
   `should say material if no piece fits`, `should say a move missed winning a rook`, `should prefer a loss over a
   missed win`, `should ignore a missed win my move also gets`, `should give no reason if nothing is proven`,
   `should word every reason`.
-- [ ] Open and close the analysis board — `apps/web/src/screens/train-screen.test.tsx` › `should open the analysis
+- [x] Open and close the analysis board — `apps/web/src/screens/train-screen.test.tsx` › `should open the analysis
   board after a solved position`, `should open the analysis board after a failed position at the position before my
   move`, `should show the refutation on the analysis board`, `should go back to the feedback board when the analysis
   is closed`, `should go to the next position from the analysis board`.

@@ -4,11 +4,14 @@ import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import type { Settings } from '@chessbook/domain/settings/settings';
 import { useAnalysisBoard } from '../../hooks/use-analysis-board';
 import { useMistakeExplanation } from '../../hooks/use-mistake-explanation';
-import { positionAfter, useTrainPuzzle } from '../../hooks/use-train-puzzle';
+import { useTrainPuzzle } from '../../hooks/use-train-puzzle';
+import { positionAfter } from '../../lib/position-after';
 import { uciSquares } from '../../lib/board-position';
 import type { TrainEvent, TrainState } from '../../lib/train-reducer';
 import { BoardLayout } from '../board/board-layout';
 import { Chessboard, type ChessboardProps } from '../board/chessboard';
+import { EvalBar } from '../board/eval-bar';
+import { MoveList } from '../board/move-list';
 import { SidePanel } from '../board/side-panel';
 import { TrainAnalysisPanel } from './train-analysis-panel';
 import { TrainFeedback } from './train-feedback';
@@ -36,18 +39,54 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
     ...(analysis?.initialMoves && { initialMoves: analysis.initialMoves }),
   });
 
+  const startPly = puzzle.line.length + state.moves.length - 1;
+  const { engine } = analysisBoard;
+
   return (
     <BoardLayout
       board={
-        <Chessboard
-          // a finished position goes back to before my move: a fresh board drops the piece I moved
-          key={finished ? 'finished' : 'playing'}
-          {...board}
-          orientation={puzzle.mySide}
-          movableColor={state.phase === 'awaiting' ? puzzle.mySide : 'none'}
-          animation={animation}
-          onMove={move}
-        />
+        analysis ? (
+          <Chessboard
+            key="analysis"
+            epd={analysisBoard.epd}
+            orientation={puzzle.mySide}
+            lastMove={analysisBoard.line.moves[analysisBoard.line.ply - 1] ?? board.lastMove}
+            animation={animation}
+            onMove={(uci) => analysisBoard.play([uci])}
+          />
+        ) : (
+          <Chessboard
+            // a finished position goes back to before my move: a fresh board drops the piece I moved
+            key={finished ? 'finished' : 'playing'}
+            {...board}
+            orientation={puzzle.mySide}
+            movableColor={state.phase === 'awaiting' ? puzzle.mySide : 'none'}
+            animation={animation}
+            onMove={move}
+          />
+        )
+      }
+      evalBar={
+        analysis &&
+        engine.available && (
+          <EvalBar
+            cp={engine.cp}
+            mate={engine.mate}
+            depth={engine.depth}
+            thinking={engine.thinking}
+            orientation={puzzle.mySide}
+          />
+        )
+      }
+      underBoard={
+        analysis && (
+          <MoveList
+            sans={analysisBoard.sans}
+            startPly={startPly}
+            currentPly={startPly + analysisBoard.line.ply}
+            onSelectPly={(ply) => analysisBoard.goTo(ply - startPly)}
+          />
+        )
       }
       panel={
         <SidePanel title="Train" subtitle={`Position ${state.index + 1} of ${total}`}>
@@ -59,11 +98,7 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
               <p role="alert">This move can't be checked here, try another one</p>
             )}
             {analysis && (
-              <TrainAnalysisPanel
-                board={analysisBoard}
-                startPly={puzzle.line.length + state.moves.length - 1}
-                onClose={() => setAnalysis(undefined)}
-              />
+              <TrainAnalysisPanel board={analysisBoard} startPly={startPly} onClose={() => setAnalysis(undefined)} />
             )}
             {finished && (
               <TrainFeedback
@@ -71,6 +106,7 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
                 state={state}
                 explanation={explanation}
                 onShowOnBoard={(initialMoves) => setAnalysis({ initialMoves })}
+                onAnalyse={() => setAnalysis((open) => open ?? {})}
                 onNext={() => dispatch({ type: 'next' })}
               />
             )}

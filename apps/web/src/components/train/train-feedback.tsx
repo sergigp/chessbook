@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import type { MistakeExplanation } from '../../hooks/use-mistake-explanation';
-import { positionAfter } from '../../hooks/use-train-puzzle';
+import { positionAfter } from '../../lib/position-after';
 import { gameSiteName } from '../../lib/game-review';
 import { bestMoveLabel, gradeLabel, playedInGame } from '../../lib/train-copy';
 import { Button } from '../ui/button';
@@ -16,11 +16,12 @@ export interface TrainFeedbackProps {
   readonly state: TrainState;
   readonly explanation: MistakeExplanation | undefined;
   readonly onShowOnBoard: (moves: readonly Uci[]) => void;
+  readonly onAnalyse: () => void;
   readonly onNext: () => void;
 }
 
 /** The grade of a finished position and the move to find. */
-export function TrainFeedback({ puzzle, state, explanation, onShowOnBoard, onNext }: TrainFeedbackProps) {
+export function TrainFeedback({ puzzle, state, explanation, onShowOnBoard, onAnalyse, onNext }: TrainFeedbackProps) {
   const [now] = useState(() => new Date());
   const grade = positionGrade(state.stepGrades);
   // the best move of the step the position ended on
@@ -40,6 +41,9 @@ export function TrainFeedback({ puzzle, state, explanation, onShowOnBoard, onNex
       <a href={puzzle.game.url} target="_blank" rel="noreferrer">
         Open the game on {gameSiteName(puzzle.game.source)}
       </a>
+      <Button size="lg" onClick={onAnalyse}>
+        Analyse
+      </Button>
       <Button variant="primary" size="lg" onClick={onNext}>
         Next position
       </Button>

@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import { positionAfter } from '../../hooks/use-train-puzzle';
-import { bestMoveLabel, gradeLabel } from '../../lib/train-copy';
+import { gameSiteName } from '../../lib/game-review';
+import { bestMoveLabel, gradeLabel, playedInGame } from '../../lib/train-copy';
+import { Button } from '../ui/button';
 import { positionGrade } from '../../lib/train-grade';
 import type { TrainState } from '../../lib/train-reducer';
 import styles from './train.module.css';
@@ -8,10 +11,12 @@ import styles from './train.module.css';
 export interface TrainFeedbackProps {
   readonly puzzle: TrainPuzzle;
   readonly state: TrainState;
+  readonly onNext: () => void;
 }
 
 /** The grade of a finished position and the move to find. */
-export function TrainFeedback({ puzzle, state }: TrainFeedbackProps) {
+export function TrainFeedback({ puzzle, state, onNext }: TrainFeedbackProps) {
+  const [now] = useState(() => new Date());
   const grade = positionGrade(state.stepGrades);
   // the best move of the step the position ended on
   const step = {
@@ -25,6 +30,13 @@ export function TrainFeedback({ puzzle, state }: TrainFeedbackProps) {
         {gradeLabel(grade)}
       </p>
       <p>{bestMoveLabel(step)}</p>
+      <p>{playedInGame(puzzle, now)}</p>
+      <a href={puzzle.game.url} target="_blank" rel="noreferrer">
+        Open the game on {gameSiteName(puzzle.game.source)}
+      </a>
+      <Button variant="primary" size="lg" onClick={onNext}>
+        Next position
+      </Button>
     </div>
   );
 }

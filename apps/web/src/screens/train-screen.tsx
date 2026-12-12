@@ -17,7 +17,12 @@ export function TrainScreen() {
     return (
       <>
         {breadcrumb}
-        <TrainSessionView session={session.data} animation={settings.animation} />
+        <TrainSessionView
+          key={session.submittedAt}
+          session={session.data}
+          animation={settings.animation}
+          onRestart={() => session.mutate()}
+        />
       </>
     );
   }
@@ -29,6 +34,7 @@ export function TrainScreen() {
           <h1 className={styles.title}>Train</h1>
         </header>
         {overview.error && <p role="alert">{overview.error.message}</p>}
+        {session.error && <p role="alert">{session.error.message}</p>}
         {overview.data && (
           <TrainOverviewPanel overview={overview.data} onStart={() => session.mutate()} starting={session.isPending} />
         )}

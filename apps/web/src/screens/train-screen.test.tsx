@@ -172,6 +172,65 @@ describe('TrainScreen', () => {
     });
   });
 
+  describe('feedback and session flow', () => {
+    beforeEach(() => boardGestures());
+
+    it('should show the best move and the game after a position', async () => {
+      await startTraining([trainPuzzle()]);
+
+      await play('g1', 'f3');
+
+      await screen.findByText('Best');
+      expect({
+        best: screen.getByText('Best move: Nf3').textContent,
+        game: screen.getByText(/In the game you played/).textContent,
+        link: screen.getByRole('link', { name: 'Open the game on Lichess' }).getAttribute('href'),
+      }).toEqual({
+        best: 'Best move: Nf3',
+        game: expect.stringMatching(/^In the game you played Ke2 vs rival \(1490\) · Nov 28.* · blitz$/) as unknown,
+        link: 'https://lichess.org/g1',
+      });
+    });
+
+    it('should update the streak after each answer', async () => {
+      await startTraining([trainPuzzle(), trainPuzzle()], 4);
+      screen.getByText('Streak: 4');
+
+      await play('g1', 'f3');
+
+      expect(await screen.findByText('Streak: 1')).toBeDefined();
+    });
+
+    it('should summarise the session and train again', async () => {
+      const { api, view } = await startTraining([trainPuzzle(), trainPuzzle(), trainPuzzle()]);
+      for (const [from, to] of [
+        ['g1', 'f3'],
+        ['g1', 'f3'],
+        ['e1', 'e2'],
+      ] as const) {
+        await play(from, to);
+        await view.user.click(await screen.findByRole('button', { name: 'Next position' }));
+      }
+
+      await screen.findByText('Solved 2 of 3');
+      await view.user.click(screen.getByRole('button', { name: 'Train again' }));
+
+      expect(await screen.findByText('Position 1 of 3')).toBeDefined();
+      expect(api.requestsTo('POST', '/api/train/sessions')).toHaveLength(2);
+    });
+
+    it('should show an error if the session fails to start', async () => {
+      const api = await inProcessApi();
+      api.overrideRoute('GET', '/api/train/overview', () => Response.json(trainOverview({ duePuzzles: 1 })));
+      api.failRoute('POST', '/api/train/sessions', 500);
+      const view = renderScreen(<TrainScreen />, { route: routes.train() });
+
+      await view.user.click(await screen.findByRole('button', { name: 'Start training' }));
+
+      expect((await screen.findByRole('alert')).textContent).toEqual('Server error');
+    });
+  });
+
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
     afterEach(() => FakeWorker.instances.splice(0));

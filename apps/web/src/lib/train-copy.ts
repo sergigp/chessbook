@@ -1,3 +1,4 @@
+import { formatGameDate } from './game-review-rows';
 import { playUci } from '@chessbook/domain/chess/position';
 import type { TrainGrade } from '@chessbook/domain/train/train-grade';
 import type { TrainOverview } from '@chessbook/domain/train/train-overview';
@@ -27,6 +28,9 @@ export function bestMoveLabel({ id, kind, solution }: TrainPuzzle): string {
   return `${kind === 'opening' ? 'Your repertoire' : 'Best move'}: ${san}`;
 }
 
-export function playedInGame(_puzzle: TrainPuzzle, _now: Date): string {
-  return '';
+/** `In the game you played Bxe5 vs rival (1490) · Nov 28 · blitz` */
+export function playedInGame({ playedSan, game }: TrainPuzzle, now: Date): string {
+  const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
+  const when = formatGameDate(game.playedAt, now);
+  return `In the game you played ${playedSan} vs ${game.opponentName}${rating} · ${when} · ${game.timeClass}`;
 }

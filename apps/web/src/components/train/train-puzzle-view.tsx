@@ -46,7 +46,7 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
             {uncheckable && state.phase === 'awaiting' && (
               <p role="alert">This move can't be checked here, try another one</p>
             )}
-            {finished && <TrainFeedback puzzle={puzzle} state={state} />}
+            {finished && <TrainFeedback puzzle={puzzle} state={state} onNext={() => dispatch({ type: 'next' })} />}
           </div>
         </SidePanel>
       }

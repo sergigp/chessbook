@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { trainOverview } from '../test-support/factories';
-import { analysisProgress } from './train-copy';
+import { trainOverview, trainPuzzle } from '../test-support/factories';
+import { analysisProgress, bestMoveLabel, playedInGame } from './train-copy';
 
 describe('train copy', () => {
   it('should describe analysis progress', () => {
@@ -9,5 +9,18 @@ describe('train copy', () => {
 
   it('should describe a finished analysis', () => {
     expect(analysisProgress(trainOverview({ totalGames: 6, analysedGames: 6 }))).toEqual('All 6 recent games analysed');
+  });
+
+  it('should describe the game a move was played in', () => {
+    const now = new Date('2026-12-01T12:00:00.000Z');
+
+    expect(playedInGame(trainPuzzle(), now)).toEqual('In the game you played Ke2 vs rival (1490) · Nov 28 · blitz');
+  });
+
+  it('should label the repertoire move for opening positions', () => {
+    expect([bestMoveLabel(trainPuzzle({ kind: 'opening' })), bestMoveLabel(trainPuzzle())]).toEqual([
+      'Your repertoire: Nf3',
+      'Best move: Nf3',
+    ]);
   });
 });

@@ -58,7 +58,7 @@
   - `should play the reply and ask the next move of a forcing line`
   - `should fail a forcing line at the first wrong move`
   - `should end a forcing line solved on an accepted alternative move`
-- [ ] Feedback and session flow (`TrainFeedback`, summary, streak, start failure).
+- [x] Feedback and session flow (`TrainFeedback`, summary, streak, start failure).
   - `should show the best move and the game after a position`
   - `should update the streak after each answer`
   - `should summarise the session and train again`

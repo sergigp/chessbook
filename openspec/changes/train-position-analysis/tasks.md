@@ -41,7 +41,7 @@
   board after a solved position`, `should open the analysis board after a failed position at the position before my
   move`, `should show the refutation on the analysis board`, `should go back to the feedback board when the analysis
   is closed`, `should go to the next position from the analysis board`.
-- [ ] Moves on the analysis board — `apps/web/src/screens/train-screen.test.tsx` › `should play moves for both sides
+- [x] Moves on the analysis board — `apps/web/src/screens/train-screen.test.tsx` › `should play moves for both sides
   on the analysis board`, `should step through the analysis moves with the arrow keys`, `should replace the rest of the
   line when another move is played`, `should go back to the training position`. Supported by
   `apps/web/src/lib/analysis-line.test.ts` › `should play a move after the shown ply`, `should keep the line if the

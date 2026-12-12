@@ -22,9 +22,13 @@ export function analysisEpd(line: AnalysisLine): Epd {
  * replaces it.
  */
 export function playAnalysisMoves(line: AnalysisLine, moves: readonly Uci[]): AnalysisLine {
-  return line;
+  const [next] = moves;
+  if (next === undefined) return line;
+  const ply = line.ply + 1;
+  if (moves.length === 1 && line.moves[line.ply] === next) return { ...line, ply };
+  return { ...line, moves: [...line.moves.slice(0, line.ply), ...moves], ply };
 }
 
 export function goToAnalysisPly(line: AnalysisLine, ply: number): AnalysisLine {
-  return line;
+  return { ...line, ply: Math.min(Math.max(ply, 0), line.moves.length) };
 }

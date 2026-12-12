@@ -602,6 +602,66 @@ describe('TrainScreen', () => {
     });
   });
 
+  describe('analysis board moves', () => {
+    beforeEach(() => boardGestures());
+
+    it('should play moves for both sides on the analysis board', async () => {
+      const { view } = await analyseSolved();
+
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      const played = listedMoves();
+      await view.user.keyboard('{ArrowLeft}');
+
+      await waitFor(() => expect(currentMove()).toEqual('Nc3'));
+      expect({ played, pieces: squaresHeld('b1', 'c3', 'b8', 'c6') }).toEqual({
+        played: ['Nc3', 'Nc6'],
+        pieces: ['b8', 'c3'],
+      });
+    });
+
+    it('should step through the analysis moves with the arrow keys', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      const shown: (string | null | undefined)[] = [];
+
+      for (const key of ['{ArrowLeft}', '{ArrowLeft}', '{ArrowRight}', '{End}', '{Home}']) {
+        await view.user.keyboard(key);
+        shown.push(currentMove());
+      }
+
+      expect(shown).toEqual(['Nc3', undefined, 'Nc3', 'Nc6', undefined]);
+    });
+
+    it('should replace the rest of the line when another move is played', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+      await analysisMove('b8', 'c6', 'Nc6');
+      await view.user.keyboard('{Home}');
+
+      await analysisMove('b1', 'c3', 'Nc3');
+      const kept = { moves: listedMoves(), current: currentMove() };
+      await view.user.keyboard('{Home}');
+      await analysisMove('g1', 'f3', 'Nf3');
+
+      expect({ kept, replaced: listedMoves() }).toEqual({
+        kept: { moves: ['Nc3', 'Nc6'], current: 'Nc3' },
+        replaced: ['Nf3'],
+      });
+    });
+
+    it('should go back to the training position', async () => {
+      const { view } = await analyseSolved();
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      await view.user.click(screen.getByRole('button', { name: 'Back to the position' }));
+
+      await waitFor(() => expect(squaresHeld('b1', 'c3')).toEqual(['b1']));
+      expect(screen.getByText('Starting position')).toBeDefined();
+    });
+  });
+
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
     afterEach(() => FakeWorker.reset());
@@ -810,6 +870,28 @@ async function play(from: string, to: string): Promise<void> {
   // the board becomes movable in an effect of the render that shows the prompt: let React run it
   await act(async () => {});
   act(() => playOnBoard(from, to));
+}
+
+/** Solves the default position and opens the analysis board on it. */
+async function analyseSolved() {
+  const training = await startTraining([trainPuzzle()]);
+  await play('g1', 'f3');
+  await training.view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+  return training;
+}
+
+/** Plays a move on the analysis board and waits for the list to be at it (chessground reports it a tick later). */
+async function analysisMove(from: string, to: string, san: string): Promise<void> {
+  await act(async () => {});
+  act(() => playOnBoard(from, to));
+  await waitFor(() => expect(currentMove()).toEqual(san));
+}
+
+/** Of `squares`, those holding a piece, sorted. */
+function squaresHeld(...squares: string[]): string[] {
+  return pieceSquares()
+    .filter((square) => squares.includes(square))
+    .toSorted();
 }
 
 /** Waits for the engine's ...Nc6 of the forcing line and the prompt for my next move. */

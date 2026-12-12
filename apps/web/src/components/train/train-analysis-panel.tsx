@@ -13,6 +13,7 @@ export interface TrainAnalysisPanelProps {
 export function TrainAnalysisPanel({ board, startPly, onClose }: TrainAnalysisPanelProps) {
   return (
     <div className={styles.analysis}>
+      <Button onClick={board.reset}>Back to the position</Button>
       <Button onClick={onClose}>Close analysis</Button>
     </div>
   );

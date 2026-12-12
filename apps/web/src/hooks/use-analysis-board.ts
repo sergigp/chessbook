@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { Epd } from '@chessbook/domain/chess/epd';
 import { playLine } from '@chessbook/domain/chess/position';
 import type { Uci } from '@chessbook/domain/chess/uci';
-import { analysisEpd, analysisLine, type AnalysisLine } from '../lib/analysis-line';
+import { analysisEpd, analysisLine, goToAnalysisPly, playAnalysisMoves, type AnalysisLine } from '../lib/analysis-line';
+import { useBoardNavigation } from './use-board-navigation';
 import { useStockfish, type StockfishState } from './use-stockfish';
 
 export interface AnalysisBoard {
@@ -25,16 +27,32 @@ export interface AnalysisBoardOptions {
  * (and `initialMoves` shown at ply 1) while `open`.
  */
 export function useAnalysisBoard(start: Epd, { open, initialMoves }: AnalysisBoardOptions): AnalysisBoard {
-  const line = analysisLine(start, initialMoves, initialMoves && open ? 1 : 0);
+  const [state, setState] = useState<BoardState>({ open, initialMoves, line: undefined });
+  // opening, closing or showing other moves starts over (state adjusted during render)
+  if (state.open !== open || state.initialMoves !== initialMoves) {
+    setState({ open, initialMoves, line: undefined });
+  }
+  const line = state.line ?? analysisLine(start, initialMoves, initialMoves ? 1 : 0);
   const epd = analysisEpd(line);
   const engine = useStockfish(epd, { enabled: false, multiPv: 3 });
+  const show = (next: AnalysisLine) => setState((current) => ({ ...current, line: next }));
+  const goTo = (ply: number) => show(goToAnalysisPly(line, ply));
+  useBoardNavigation({ ply: line.ply, maxPly: line.moves.length, enabled: open, onNavigate: goTo });
+
   return {
     line,
     epd,
     sans: playLine([...line.moves], start)?.map((move) => move.san) ?? [],
     engine,
-    play: () => undefined,
-    goTo: () => undefined,
-    reset: () => undefined,
+    play: (moves) => show(playAnalysisMoves(line, moves)),
+    goTo,
+    reset: () => show(analysisLine(start)),
   };
+}
+
+interface BoardState {
+  readonly open: boolean;
+  readonly initialMoves: readonly Uci[] | undefined;
+  /** undefined until I move on the board */
+  readonly line: AnalysisLine | undefined;
 }

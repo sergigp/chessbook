@@ -12,7 +12,7 @@
   - `should report a game as analysed once its positions are scored and its lines stored`
   - web: `should show the analysis progress and the positions ready`, `should show when every recent game is analysed`, `should point to my games when there are no games to train on`
   - group 3: `win-chance.test.ts` (all), `train-candidate.test.ts` (all), `train-copy.test.ts` `should describe analysis progress`, `should describe a finished analysis`
-- [ ] Analysis work: the newest unanalysed game's unscored positions, then its missing lines.
+- [x] Analysis work: the newest unanalysed game's unscored positions, then its missing lines.
   - `should list the unscored positions of the newest unanalysed game`
   - `should skip positions scored by a pgn annotation or by the rules`
   - `should list the missing lines once every position is scored`

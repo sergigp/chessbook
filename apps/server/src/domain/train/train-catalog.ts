@@ -1,5 +1,7 @@
 import type { Epd } from '@chessbook/domain/chess/epd';
 import type { PlayedMove } from '@chessbook/domain/chess/position';
+import type { Score } from '@chessbook/domain/chess/score';
+import { FORCING_LINE_MAX_MOVES } from '@chessbook/domain/train/train-thresholds';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
@@ -7,7 +9,8 @@ import type { TrainLine } from '@chessbook/domain/train/train-line';
 import type { TrainWork } from '@chessbook/domain/train/train-work';
 import type { Game } from '../games/game';
 import { pliesOf } from '../games/game-plies';
-import { positionScores } from './position-scores';
+import { pgnEvals } from '../pgn/pgn-evals';
+import { positionScores, positionsOf } from './position-scores';
 import { engineCandidates, openingCandidate, type TrainCandidate } from './train-candidate';
 
 export interface TrainPosition {
@@ -40,7 +43,7 @@ export function buildTrainCatalog({ games, evaluations, lines }: TrainCatalogInp
   return {
     totalGames: games.length,
     analysedGames: analysed.filter(({ done }) => done).length,
-    work: [],
+    work: analysed.find(({ done }) => !done)?.work ?? [],
     positions: analysed.flatMap(({ positions }) => positions),
   };
 }
@@ -48,6 +51,8 @@ export function buildTrainCatalog({ games, evaluations, lines }: TrainCatalogInp
 interface GameAnalysis {
   /** every position scored and every engine candidate has a line */
   readonly done: boolean;
+  /** what the browser still has to compute: unscored positions first, then missing lines */
+  readonly work: readonly TrainWork[];
   readonly positions: readonly TrainPosition[];
 }
 
@@ -57,13 +62,14 @@ function analyseGame(
   lines: ReadonlyMap<Epd, TrainLine>,
 ): GameAnalysis {
   const plies = pliesOf(game.pgn);
-  const scores = positionScores(plies, new Map(), evaluations);
+  const scores = positionScores(plies, pgnEvals(game.pgn), evaluations);
   const engine = engineCandidates(game, plies, scores);
   const done = scores.every((score) => score !== undefined) && engine.every(({ epd }) => lines.has(epd));
   const opening = openingCandidate(game, plies);
   const trainable = [...(done ? engine : []), ...(opening ? [opening] : [])];
   return {
     done,
+    work: workOf(plies, scores, engine, lines),
     positions: trainable.map((candidate) => ({
       candidate,
       game,
@@ -72,4 +78,17 @@ function analyseGame(
       repertoireUcis: [],
     })),
   };
+}
+
+function workOf(
+  plies: readonly PlayedMove[],
+  scores: readonly (Score | undefined)[],
+  engine: readonly TrainCandidate[],
+  lines: ReadonlyMap<Epd, TrainLine>,
+): TrainWork[] {
+  const unscored = positionsOf(plies).filter((_, index) => scores[index] === undefined);
+  if (unscored.length > 0) return [...new Set(unscored)].map((epd) => ({ kind: 'position', epd }));
+  return engine
+    .filter(({ epd }) => !lines.has(epd))
+    .map(({ epd, kind }) => ({ kind: 'line', epd, maxMoves: kind === 'ordinary' ? 1 : FORCING_LINE_MAX_MOVES }));
 }

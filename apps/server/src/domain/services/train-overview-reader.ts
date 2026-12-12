@@ -19,10 +19,10 @@ export interface TrainOverviewReader {
 export function createTrainOverviewReader({ catalog, cards, clock }: TrainOverviewReaderDeps): TrainOverviewReader {
   return {
     read: async () => {
-      const { totalGames, analysedGames, positions } = await catalog.load();
+      const { totalGames, analysedGames, work, positions } = await catalog.load();
       const byEpd = new Map((await cards.list()).map((card) => [card.epd, card]));
       const due = positions.filter(({ candidate }) => isTrainDue(byEpd.get(candidate.epd), clock.now()));
-      return { totalGames, analysedGames, duePuzzles: due.length, streak: 0, work: [] };
+      return { totalGames, analysedGames, duePuzzles: due.length, streak: 0, work: [...work] };
     },
   };
 }

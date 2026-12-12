@@ -83,7 +83,72 @@ describe('train routes', () => {
       analysedGames: 1,
     });
   });
+
+  it('should list the unscored positions of the newest unanalysed game', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await createSqliteGameRepository(db).insert([
+      aGame({ id: 'lichess:older', playedAt: '2026-11-01T10:00:00.000Z', pgn: '1. c4 *' }),
+      aGame({ id: 'lichess:newer', playedAt: '2026-11-02T10:00:00.000Z', pgn: '1. e4 e5 *' }),
+    ]);
+    const app = trainRouterWith(db);
+
+    expect(await workOf(app)).toEqual([
+      { kind: 'position', epd: START_EPD },
+      { kind: 'position', epd: epdAfter(['e2e4']) },
+      { kind: 'position', epd: epdAfter(['e2e4', 'e7e5']) },
+    ]);
+  });
+
+  it('should skip positions scored by a pgn annotation or by the rules', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await createSqliteGameRepository(db).insert([
+      aGame({ pgn: '1. f3 { [%eval -0.5] } e5 2. g4 { [%eval #-1] } Qh4# 0-1' }),
+    ]);
+    const app = trainRouterWith(db);
+
+    expect(await workOf(app)).toEqual([
+      { kind: 'position', epd: START_EPD },
+      { kind: 'position', epd: epdAfter(['f2f3', 'e7e5']) },
+    ]);
+  });
+
+  it('should list the missing lines once every position is scored', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    const shuffle = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    const quiet = Array.from({ length: 5 }, (_, n) => `${2 * n + 1}. Nf3 Nf6 ${2 * n + 2}. Ng1 Ng8`).join(' ');
+    await createSqliteGameRepository(db).insert([
+      aGame({ pgn: `1. e4 e5 ${quiet.replace(/(\d+)\./g, (_, n) => `${Number(n) + 1}.`)} *` }),
+    ]);
+    const sans = ['e2e4', 'e7e5', ...Array.from({ length: 5 }, () => shuffle).flat()];
+    const epds = [START_EPD, ...(playLine(sans as Uci[]) ?? []).map((move) => move.epdAfter)];
+    // 1.e4 throws the game away, everything after is level
+    await storeScores(db, [...epds.map((epd) => [epd, -200] as const), [START_EPD, 0]]);
+    const app = trainRouterWith(db);
+
+    expect(await workOf(app)).toEqual([
+      { kind: 'line', epd: START_EPD, maxMoves: 3 },
+      { kind: 'line', epd: epds[16], maxMoves: 1 },
+    ]);
+  });
+
+  it('should list no work once every recent game is analysed', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await createSqliteGameRepository(db).insert([aGame({ pgn: '1. e4 { [%eval 0.2] } *' })]);
+    await storeScores(db, [[START_EPD, 20]]);
+    const app = trainRouterWith(db);
+
+    expect(await workOf(app)).toEqual([]);
+  });
 });
+
+async function workOf(app: ReturnType<typeof trainRouterWith>): Promise<unknown> {
+  const body = (await (await app.request('/overview')).json()) as { work: unknown };
+  return body.work;
+}
 
 function trainRouterWith(db: Database) {
   const clock = fixedClock(NOW);

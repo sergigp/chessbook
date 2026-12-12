@@ -12,7 +12,7 @@
   - `should fail to update with a line depth outside 1 to 60`
   - web: `should save the line depth`, `should show a custom line depth as read-only`
   - group 3: `line-depth.test.ts` (all)
-- [ ] Per-repertoire line depth: override set/reset, overview fields, coverage note "up to move N", line depth picker in repertoire settings.
+- [x] Per-repertoire line depth: override set/reset, overview fields, coverage note "up to move N", line depth picker in repertoire settings.
   - `should set and reset the line depth of a repertoire`
   - `should fail to set a line depth outside 1 to 60`
   - `should give the effective and own line depth in the overview`

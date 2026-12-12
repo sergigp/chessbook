@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PracticeSessionId } from '@chessbook/domain/practice/practice-session-id';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
+import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { CoverageThreshold } from '@chessbook/domain/settings/coverage-threshold';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
 import { RepertoireName } from '@chessbook/domain/repertoire/repertoire-name';
@@ -182,6 +183,37 @@ describe('repertoire routes', () => {
       body: { id: white.id, name: white.name, side: 'white' },
     });
     expect(await repertoires.list()).toEqual([white]);
+  });
+
+  it('should set and reset the line depth of a repertoire', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert(white);
+    const manager = createRepertoireManager({ repertoires, ids: sequentialIds(), clock: fixedClock(NOW) });
+    const app = repertoiresRouterWith(db, { manager });
+
+    const set = await app.request('/white-1', json('PATCH', { lineDepth: 7 }));
+    const stored = await repertoires.list();
+    const reset = await app.request('/white-1', json('PATCH', { lineDepth: null }));
+
+    const body = { id: white.id, name: white.name, side: 'white' };
+    expect([
+      { status: set.status, body: await set.json() },
+      { status: reset.status, body: await reset.json() },
+    ]).toEqual([
+      { status: 200, body: { ...body, lineDepth: 7 } },
+      { status: 200, body },
+    ]);
+    expect([stored, await repertoires.list()]).toEqual([[{ ...white, lineDepth: 7 }], [white]]);
+  });
+
+  it('should fail to set a line depth outside 1 to 60', async () => {
+    const db = await openDatabaseUnmigrated();
+    const app = repertoiresRouterWith(db, {});
+
+    const response = await app.request('/white-1', json('PATCH', { lineDepth: 0 }));
+
+    expect(response.status).toEqual(400);
   });
 
   it('should delete a repertoire', async () => {
@@ -496,6 +528,52 @@ describe('repertoire routes', () => {
         updating: false,
       },
     });
+  });
+
+  it('should give the effective and own line depth in the overview', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(5) });
+    await repertoires.insert(black);
+    const explorer = fakeExplorerClient();
+    const overviewer = createRepertoireOverviewer({
+      repertoires,
+      cards: createSqliteSrsCardRepository(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      openings: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { overviewer });
+
+    const own = await app.request('/white-1/overview');
+    const global = await app.request('/black-1/overview');
+
+    const counts = { mastery: 0, savedCount: 0, autofilledCount: 0, dueCount: 0 };
+    expect([await own.json(), await global.json()]).toEqual([
+      {
+        id: 'white-1',
+        name: white.name,
+        side: 'white',
+        threshold: 1 / 150,
+        lineDepth: 5,
+        ownLineDepth: 5,
+        coverage: 0,
+        ...counts,
+        biggestGap: { epd: epdOf(''), line: [], sanLine: [], incidence: 1 },
+        updating: false,
+      },
+      {
+        id: 'black-1',
+        name: black.name,
+        side: 'black',
+        threshold: 1 / 150,
+        lineDepth: 10,
+        ...counts,
+        updating: true,
+      },
+    ]);
   });
 
   it('should report updating and prefetch positions missing from the explorer cache', async () => {

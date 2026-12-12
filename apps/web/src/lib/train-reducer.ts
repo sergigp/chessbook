@@ -1,4 +1,4 @@
-import type { TrainGrade } from '@chessbook/domain/train/train-grade';
+import { isSolved, type TrainGrade } from '@chessbook/domain/train/train-grade';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 
 export type TrainPhase = 'context' | 'awaiting' | 'checking' | 'replying' | 'finished';
@@ -22,6 +22,52 @@ export type TrainEvent =
   | { readonly type: 'replied' }
   | { readonly type: 'next' };
 
-export function trainReducer(_puzzles: readonly TrainPuzzle[]): (state: TrainState, event: TrainEvent) => TrainState {
-  return (state) => state;
+export const initialTrainState: TrainState = {
+  index: 0,
+  phase: 'context',
+  step: 0,
+  moves: [],
+  stepGrades: [],
+  solved: 0,
+};
+
+/** The state of a session over `puzzles`, one position at a time. */
+export function trainReducer(puzzles: readonly TrainPuzzle[]): (state: TrainState, event: TrainEvent) => TrainState {
+  return (state, event) => {
+    const solution = puzzles[state.index]?.solution ?? [];
+    switch (event.type) {
+      case 'contextShown':
+        return state.phase === 'context' ? { ...state, phase: 'awaiting' } : state;
+      case 'moved': {
+        if (state.phase !== 'awaiting') return state;
+        const moved = { ...state, moves: [...state.moves, event.uci] };
+        return event.grade ? graded(moved, event.grade, solution) : { ...moved, phase: 'checking' };
+      }
+      case 'checked':
+        return state.phase === 'checking' ? graded(state, event.grade, solution) : state;
+      case 'uncheckable':
+        return state.phase === 'checking' ? { ...state, phase: 'awaiting', moves: state.moves.slice(0, -1) } : state;
+      case 'replied': {
+        const reply = solution[state.moves.length];
+        if (state.phase !== 'replying' || !reply) return state;
+        return { ...state, phase: 'awaiting', step: state.step + 1, moves: [...state.moves, reply] };
+      }
+      case 'next':
+        return { ...initialTrainState, index: state.index + 1, solved: state.solved };
+      default: {
+        const never: never = event;
+        return never;
+      }
+    }
+  };
+}
+
+/** After grading my last move: the line goes on only after a best solution move with moves left. */
+function graded(state: TrainState, grade: TrainGrade, solution: readonly string[]): TrainState {
+  const stepGrades = [...state.stepGrades, grade];
+  const onLine = state.moves.at(-1) === solution[2 * state.step];
+  if (grade === 'best' && onLine && solution.length > 2 * state.step + 1) {
+    return { ...state, stepGrades, phase: 'replying' };
+  }
+  return { ...state, stepGrades, phase: 'finished', solved: state.solved + (stepGrades.every(isSolved) ? 1 : 0) };
 }

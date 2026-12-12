@@ -1,0 +1,72 @@
+import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
+import type { Settings } from '@chessbook/domain/settings/settings';
+import { positionAfter, useTrainPuzzle } from '../../hooks/use-train-puzzle';
+import { uciSquares } from '../../lib/board-position';
+import type { TrainEvent, TrainState } from '../../lib/train-reducer';
+import { BoardLayout } from '../board/board-layout';
+import { Chessboard, type ChessboardProps } from '../board/chessboard';
+import { SidePanel } from '../board/side-panel';
+import { TrainFeedback } from './train-feedback';
+import styles from './train.module.css';
+
+export interface TrainPuzzleViewProps {
+  readonly puzzle: TrainPuzzle;
+  readonly state: TrainState;
+  readonly total: number;
+  readonly streak: number;
+  readonly animation: Settings['animation'];
+  readonly dispatch: (event: TrainEvent) => void;
+}
+
+/** One position of a session: the board, the prompt and, once it ends, the feedback. */
+export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispatch }: TrainPuzzleViewProps) {
+  const { start, uncheckable, move } = useTrainPuzzle(puzzle, state, dispatch);
+  const finished = state.phase === 'finished';
+  const board = boardOf(puzzle, state, start);
+
+  return (
+    <BoardLayout
+      board={
+        <Chessboard
+          // a finished position goes back to before my move: a fresh board drops the piece I moved
+          key={finished ? 'finished' : 'playing'}
+          {...board}
+          orientation={puzzle.mySide}
+          movableColor={state.phase === 'awaiting' ? puzzle.mySide : 'none'}
+          animation={animation}
+          onMove={move}
+        />
+      }
+      panel={
+        <SidePanel title="Train" subtitle={`Position ${state.index + 1} of ${total}`}>
+          <div className={styles.panel}>
+            <p className={styles.streak}>Streak: {streak}</p>
+            {state.phase === 'awaiting' && <p>Find a good move</p>}
+            {state.phase === 'checking' && <p>Checking your move…</p>}
+            {uncheckable && state.phase === 'awaiting' && (
+              <p role="alert">This move can't be checked here, try another one</p>
+            )}
+            {finished && <TrainFeedback puzzle={puzzle} state={state} />}
+          </div>
+        </SidePanel>
+      }
+    />
+  );
+}
+
+/** Before the context move: the position before it. Finished: before my last move, with the best one as an arrow. */
+function boardOf(
+  puzzle: TrainPuzzle,
+  { phase, moves, step }: TrainState,
+  start: ReturnType<typeof useTrainPuzzle>['start'],
+): Pick<ChessboardProps, 'epd' | 'lastMove' | 'arrows'> {
+  if (phase === 'context') return { epd: start.contextEpd };
+  const finished = phase === 'finished';
+  const shown = finished ? moves.slice(0, -1) : moves;
+  const [from, to] = uciSquares(puzzle.solution[2 * step] ?? '');
+  return {
+    epd: positionAfter(puzzle.id, shown),
+    lastMove: shown.at(-1) ?? start.lastMove,
+    arrows: finished ? [{ from, to, brush: 'green' }] : [],
+  };
+}

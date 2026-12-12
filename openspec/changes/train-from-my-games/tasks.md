@@ -46,7 +46,7 @@
   - `should schedule a failed position for the next day`
   - `should report the streak of consecutive solved answers`
   - `should fail to answer with an unknown grade`
-- [ ] Playing a position (`TrainPuzzleView`, `trainReducer`, `gradeTrainMove`, `puzzleStart`, the move check with `useStockfish` at depth 12).
+- [x] Playing a position (`TrainPuzzleView`, `trainReducer`, `gradeTrainMove`, `puzzleStart`, the move check with `useStockfish` at depth 12).
   - `should start from the opponent's last move and ask for a good move`
   - `should grade the solution move best and send the answer`
   - `should grade a known alternative good`

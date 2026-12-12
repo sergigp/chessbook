@@ -2,11 +2,13 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { START_EPD } from '@chessbook/domain/chess/epd';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
+import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import { stockfishEngine } from '../adapters/stockfish-engine';
 import { routes } from '../routes';
 import { runFakeTime, useFakeTime } from '../test-support/fake-time';
 import { FakeWorker } from '../test-support/fake-worker';
-import { epdAfter, playedGame } from '../test-support/factories';
+import { boardGestures, playOnBoard } from '../test-support/board';
+import { epdAfter, playedGame, trainOverview, trainPuzzle } from '../test-support/factories';
 import { inProcessApi } from '../test-support/in-process-api';
 import { renderScreen } from '../test-support/render';
 import { TrainScreen } from './train-screen';
@@ -45,6 +47,77 @@ describe('TrainScreen', () => {
     await view.user.click(screen.getByRole('link', { name: 'Go to My games' }));
 
     expect(view.location().pathname).toEqual(routes.games());
+  });
+
+  describe('playing a position', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.instances.splice(0));
+
+    it("should start from the opponent's last move and ask for a good move", async () => {
+      await startTraining([trainPuzzle(), trainPuzzle(), trainPuzzle()]);
+
+      await screen.findByText('Find a good move');
+
+      expect({
+        position: screen.getByText('Position 1 of 3').textContent,
+        pawns: pieceSquares()
+          .filter((square) => square.startsWith('e'))
+          .toSorted(),
+      }).toEqual({ position: 'Position 1 of 3', pawns: ['e1', 'e4', 'e5', 'e8'] });
+    });
+
+    it('should grade the solution move best and send the answer', async () => {
+      const { api } = await startTraining([trainPuzzle()]);
+
+      await play('g1', 'f3');
+
+      await screen.findByText('Best');
+      await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: epdAfter('1.e4 e5'), grade: 'best' }]));
+    });
+
+    it('should grade a known alternative good', async () => {
+      vi.stubGlobal('Worker', class extends FakeWorker {});
+      await startTraining([trainPuzzle({ knownMoves: [{ uci: 'b1c3', score: { cp: 20 } }] })]);
+
+      await play('b1', 'c3');
+
+      await screen.findByText('Good');
+      expect(sent().filter((command) => command.startsWith('go'))).toEqual([]);
+    });
+
+    it('should check an unknown move with the engine', async () => {
+      vi.stubGlobal('Worker', class extends FakeWorker {});
+      await startTraining([trainPuzzle()]);
+
+      await play('d2', 'd4');
+      await screen.findByText('Checking your move…');
+      act(() => {
+        emit('info depth 12 score cp 20 pv e5d4');
+        emit('bestmove e5d4');
+      });
+
+      await screen.findByText('Inaccuracy');
+      expect(sent().filter((command) => command.startsWith('go'))).toEqual(['go depth 12']);
+    });
+
+    it('should take back an unknown move without the engine', async () => {
+      const { api } = await startTraining([trainPuzzle()]);
+
+      await play('d2', 'd4');
+
+      await screen.findByText("This move can't be checked here, try another one");
+      await waitFor(() => expect(pieceSquares()).toContain('d2'));
+      expect(answers(api)).toEqual([]);
+    });
+
+    it('should grade a wrong opening move as a mistake and show my repertoire move', async () => {
+      await startTraining([trainPuzzle({ kind: 'opening', repertoireUcis: ['g1f3'], bestScores: [], knownMoves: [] })]);
+
+      await play('f1', 'c4');
+
+      await screen.findByText('Mistake');
+      expect(screen.getByText('Your repertoire: Nf3')).toBeDefined();
+    });
   });
 
   describe('background analysis', () => {
@@ -150,6 +223,33 @@ describe('TrainScreen', () => {
     });
   });
 });
+
+/** Opens the train screen over a session of `puzzles` and starts it; answers reach the real server. */
+async function startTraining(puzzles: readonly TrainPuzzle[], streak = 0) {
+  const api = await inProcessApi();
+  api.overrideRoute('GET', '/api/train/overview', () =>
+    Response.json(trainOverview({ duePuzzles: puzzles.length, streak })),
+  );
+  api.overrideRoute('POST', '/api/train/sessions', () => Response.json({ streak, puzzles }));
+  const view = renderScreen(<TrainScreen />, { route: routes.train() });
+  await view.user.click(await screen.findByRole('button', { name: 'Start training' }));
+  return { api, view };
+}
+
+/** Plays a move once the position asks for one. */
+async function play(from: string, to: string): Promise<void> {
+  await screen.findByText('Find a good move');
+  act(() => playOnBoard(from, to));
+}
+
+function answers(api: Awaited<ReturnType<typeof inProcessApi>>): unknown[] {
+  return api.requestsTo('POST', '/api/train/answers').map((request) => request.body);
+}
+
+/** Squares holding a piece. */
+function pieceSquares(): string[] {
+  return [...document.querySelectorAll('cg-board piece')].map((piece) => String(Reflect.get(piece, 'cgKey')));
+}
 
 async function oneGameApi() {
   const api = await inProcessApi({ gameSources: gamesOf(playedGame('lichess', 'g1', ['e4'])) });

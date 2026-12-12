@@ -8,7 +8,7 @@ const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -' as Epd
 describe('useStockfish', () => {
   // the engine is a module-level singleton: every test gets fresh modules
   beforeEach(() => vi.resetModules());
-  afterEach(() => FakeWorker.instances.splice(0));
+  afterEach(() => FakeWorker.reset());
 
   it('should say the engine is unavailable where workers cannot run', async () => {
     const { useStockfish } = await import('./use-stockfish');

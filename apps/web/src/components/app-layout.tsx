@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import type { Theme } from '@chessbook/domain/settings/theme';
 import { useToast } from '../hooks/use-toast';
+import { useTrainAnalysis } from '../hooks/use-train-analysis';
 import { applyTheme } from '../adapters/document-theme';
 import { setSoundEnabled } from '../adapters/sounds';
 import { BreadcrumbSlot } from './breadcrumb-slot';
@@ -12,7 +13,7 @@ import { useSettings, useUpdateSettings } from '../queries/settings';
 import styles from './app-layout.module.css';
 
 /**
- * App shell: top bar (logo, breadcrumb slot filled by `<Breadcrumb>`, Practice / Tree / My games / Settings with the due
+ * App shell: top bar (logo, breadcrumb slot filled by `<Breadcrumb>`, Practice / Train / Tree / My games / Settings with the due
  * count) and the routed screen below, filling the rest of the viewport.
  */
 export function AppLayout() {
@@ -24,6 +25,8 @@ export function AppLayout() {
     update.mutate({ theme }, { onError: (error) => toast.show(error.message, { tone: 'danger' }) });
   const overview = usePracticeOverview();
   const due = overview.data?.dueCount ?? 0;
+
+  useTrainAnalysis();
 
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
@@ -46,6 +49,9 @@ export function AppLayout() {
                 {due > 99 ? '99+' : due}
               </span>
             )}
+          </NavLink>
+          <NavLink to={routes.train()} className={navClass}>
+            Train
           </NavLink>
           <NavLink to={routes.tree()} className={navClass}>
             Tree

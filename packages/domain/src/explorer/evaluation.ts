@@ -7,7 +7,7 @@ export const Evaluation = z.object({
   mate: z.number().int().optional(),
   depth: z.number().int().min(0),
   bestUci: Uci.optional(),
-  source: z.enum(['cloud', 'local', 'browser']),
+  source: z.enum(['cloud', 'local', 'browser', 'train']),
 });
 export type Evaluation = z.infer<typeof Evaluation>;
 

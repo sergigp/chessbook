@@ -7,6 +7,7 @@ import { positionsRouter, type PositionsRouterDeps } from './positions';
 import { practiceRouter, type PracticeRouterDeps } from './practice';
 import { repertoiresRouter, type RepertoiresRouterDeps } from './repertoires';
 import { settingsRouter } from './settings';
+import { trainRouter, type TrainRouterDeps } from './train';
 
 export interface AppDeps {
   readonly settings: SettingsManager;
@@ -15,6 +16,7 @@ export interface AppDeps {
   readonly practice: PracticeRouterDeps;
   readonly imports: ImportsRouterDeps;
   readonly games: GamesRouterDeps;
+  readonly train: TrainRouterDeps;
 }
 
 export function createApp(deps: AppDeps) {
@@ -25,7 +27,8 @@ export function createApp(deps: AppDeps) {
     .route('/repertoires', importsRouter(deps.imports))
     .route('/positions', positionsRouter(deps.positions))
     .route('/practice', practiceRouter(deps.practice))
-    .route('/games', gamesRouter(deps.games));
+    .route('/games', gamesRouter(deps.games))
+    .route('/train', trainRouter(deps.train));
   app.onError(errorHandler());
   return app;
 }

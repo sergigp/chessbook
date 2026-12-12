@@ -204,6 +204,44 @@ describe('evaluator', () => {
     expect(children).toEqual([undefined, { mate: -2, depth: 29, bestUci: 'd7d5', source: 'cloud' }]);
   });
 
+  it('should prefetch a position with only a train evaluation', async () => {
+    const server = await start(() => ({ body: cloudEval() }));
+    const evaluator = await createEvaluator(server.baseUrl);
+    await evaluator.save(START_EPD, { cp: 5, depth: 12, source: 'train' });
+
+    evaluator.prefetch([START_EPD]);
+    await vi.waitFor(() => expect(evaluator.pendingCount()).toEqual(0));
+
+    expect(await evaluator.evaluate(START_EPD, { cacheOnly: true })).toEqual({
+      cp: 18,
+      depth: 40,
+      bestUci: 'e2e4',
+      source: 'cloud',
+    });
+  });
+
+  it('should replace a train evaluation with a shallower cloud child', async () => {
+    const server = await start(() => ({ body: cloudEval() }));
+    const evaluator = await createEvaluator(server.baseUrl);
+    await evaluator.save(AFTER_E4, { cp: 5, depth: 45, source: 'train' });
+
+    await evaluator.evaluate(START_EPD);
+
+    expect(await evaluator.evaluate(AFTER_E4, { cacheOnly: true })).toEqual({
+      cp: 18,
+      depth: 39,
+      bestUci: 'e7e5',
+      source: 'cloud',
+    });
+  });
+
+  it('should answer nothing from the cache for a position with only a train evaluation', async () => {
+    const evaluator = await createEvaluator('http://127.0.0.1:9');
+    await evaluator.save(START_EPD, { cp: 5, depth: 12, source: 'train' });
+
+    expect(await evaluator.evaluate(START_EPD, { cacheOnly: true })).toEqual(undefined);
+  });
+
   it('should save an evaluation', async () => {
     const evaluator = await createEvaluator('http://127.0.0.1:9');
     const browser: Evaluation = { cp: 30, depth: 22, bestUci: 'e2e4' as Uci, source: 'browser' };

@@ -1,0 +1,26 @@
+.overview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-12);
+}
+
+.ready {
+  font-size: var(--text-lg);
+}
+
+.streak {
+  color: var(--text-muted);
+}
+
+.panel,
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.grade {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}

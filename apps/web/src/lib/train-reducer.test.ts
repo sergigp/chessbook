@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { trainPuzzle } from '../test-support/factories';
+import { initialTrainState, trainReducer, type TrainEvent, type TrainState } from './train-reducer';
+
+const line = trainPuzzle({ solution: ['g1f3', 'b8c6', 'f1b5'], bestScores: [{ cp: 50 }, { cp: 60 }] });
+
+describe('train reducer', () => {
+  it('should wait for the context move', () => {
+    const moved: TrainEvent = { type: 'moved', uci: 'g1f3', grade: 'best' };
+
+    expect([run(moved).phase, run({ type: 'contextShown' }).phase]).toEqual(['context', 'awaiting']);
+  });
+
+  it('should move to checking for an unknown move', () => {
+    const state = run({ type: 'contextShown' }, { type: 'moved', uci: 'd2d4', grade: undefined });
+
+    expect(state).toEqual({ ...initialTrainState, phase: 'checking', moves: ['d2d4'] });
+  });
+
+  it('should reply after a best solution move with steps left', () => {
+    const replying = run({ type: 'contextShown' }, { type: 'moved', uci: 'g1f3', grade: 'best' });
+    const replied = trainReducer([line])(replying, { type: 'replied' });
+
+    expect([replying.phase, replied]).toEqual([
+      'replying',
+      { ...initialTrainState, phase: 'awaiting', step: 1, moves: ['g1f3', 'b8c6'], stepGrades: ['best'] },
+    ]);
+  });
+
+  it('should finish on a failed step', () => {
+    const state = run({ type: 'contextShown' }, { type: 'moved', uci: 'd2d4', grade: 'mistake' });
+
+    expect([state.phase, state.solved]).toEqual(['finished', 0]);
+  });
+
+  it('should solve a forcing line when every asked move is best', () => {
+    const state = run(
+      { type: 'contextShown' },
+      { type: 'moved', uci: 'g1f3', grade: 'best' },
+      { type: 'replied' },
+      { type: 'moved', uci: 'f1b5', grade: 'best' },
+    );
+
+    expect(state).toEqual({
+      ...initialTrainState,
+      phase: 'finished',
+      step: 1,
+      moves: ['g1f3', 'b8c6', 'f1b5'],
+      stepGrades: ['best', 'best'],
+      solved: 1,
+    });
+  });
+
+  it('should fail a forcing line at a later failed step', () => {
+    const state = run(
+      { type: 'contextShown' },
+      { type: 'moved', uci: 'g1f3', grade: 'best' },
+      { type: 'replied' },
+      { type: 'moved', uci: 'a2a3', grade: 'mistake' },
+    );
+
+    expect(state).toEqual({
+      ...initialTrainState,
+      phase: 'finished',
+      step: 1,
+      moves: ['g1f3', 'b8c6', 'a2a3'],
+      stepGrades: ['best', 'mistake'],
+      solved: 0,
+    });
+  });
+
+  it('should end a forcing line solved on a best move other than the solution', () => {
+    const state = run({ type: 'contextShown' }, { type: 'moved', uci: 'b1c3', grade: 'best' });
+
+    expect(state).toEqual({
+      ...initialTrainState,
+      phase: 'finished',
+      moves: ['b1c3'],
+      stepGrades: ['best'],
+      solved: 1,
+    });
+  });
+
+  it('should ignore events out of their phase', () => {
+    const awaiting = run({ type: 'contextShown' }, { type: 'moved', uci: 'g1f3', grade: 'best' }, { type: 'replied' });
+    const checking = run({ type: 'contextShown' }, { type: 'moved', uci: 'd2d4', grade: undefined });
+    const ignored: readonly [TrainState, TrainEvent][] = [
+      [checking, { type: 'contextShown' }],
+      [awaiting, { type: 'checked', grade: 'best' }],
+      [awaiting, { type: 'uncheckable' }],
+      [awaiting, { type: 'replied' }],
+      [checking, { type: 'moved', uci: 'g1f3', grade: 'best' }],
+    ];
+
+    expect(ignored.map(([state, event]) => trainReducer([line])(state, event))).toEqual(
+      ignored.map(([state]) => state),
+    );
+  });
+
+  it('should count solved positions', () => {
+    const state = run({ type: 'contextShown' }, { type: 'moved', uci: 'b1c3', grade: 'good' }, { type: 'next' });
+
+    expect(state).toEqual({ ...initialTrainState, index: 1, solved: 1 });
+  });
+});
+
+function run(...events: readonly TrainEvent[]): TrainState {
+  return events.reduce(trainReducer([line, line]), initialTrainState);
+}

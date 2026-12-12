@@ -11,6 +11,7 @@ export const paths = {
   importInto: '/repertoires/:id/import',
   practice: '/practice',
   tree: '/tree',
+  train: '/train',
   games: '/games',
   settings: '/settings',
   boardDemo: '/dev/board',
@@ -52,6 +53,7 @@ export const routes = {
     ].join('&');
     return `${paths.tree}${params ? `?${params}` : ''}`;
   },
+  train: () => paths.train,
   games: () => paths.games,
   settings: () => paths.settings,
   boardDemo: () => paths.boardDemo,

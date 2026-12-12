@@ -126,4 +126,35 @@ export const migrations: Record<string, Migration> = {
       await sql`select 1`.execute(db);
     },
   },
+  '0002_train': {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable('train_line')
+        .addColumn('epd', 'text', (c) => c.primaryKey())
+        .addColumn('moves_json', 'text', (c) => c.notNull())
+        .addColumn('scores_json', 'text', (c) => c.notNull())
+        .addColumn('computed_at', 'text', (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createTable('train_card')
+        .addColumn('epd', 'text', (c) => c.primaryKey())
+        .addColumn('state', 'integer', (c) => c.notNull())
+        .addColumn('stability', 'real', (c) => c.notNull())
+        .addColumn('difficulty', 'real', (c) => c.notNull())
+        .addColumn('due_at', 'text', (c) => c.notNull())
+        .addColumn('last_review_at', 'text')
+        .addColumn('reps', 'integer', (c) => c.notNull())
+        .addColumn('lapses', 'integer', (c) => c.notNull())
+        .addColumn('learning_steps', 'integer', (c) => c.notNull())
+        .addColumn('scheduled_days', 'real', (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createTable('train_review_log')
+        .addColumn('id', 'integer', (c) => c.primaryKey().autoIncrement())
+        .addColumn('epd', 'text', (c) => c.notNull())
+        .addColumn('grade', 'text', (c) => c.notNull())
+        .addColumn('answered_at', 'text', (c) => c.notNull())
+        .execute();
+    },
+  },
 };

@@ -6,6 +6,8 @@ import type { GameSourceName } from '@chessbook/domain/games/game-source';
 import { GameReviewItem } from '@chessbook/domain/games/game-review-item';
 import { PracticeStep } from '@chessbook/domain/practice/practice-step';
 import { RepertoireSummary } from '@chessbook/domain/repertoire/repertoire-summary';
+import { TrainOverview } from '@chessbook/domain/train/train-overview';
+import { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import type { z } from 'zod';
 import type { fakeExplorerClient } from '@chessbook/server/testing/fake-explorer-client';
 import type { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
@@ -123,6 +125,37 @@ export function practiceStep(overrides: Partial<z.input<typeof PracticeStep>> = 
     correct: 0,
     wrong: 0,
     hintLevel: 0,
+    ...overrides,
+  });
+}
+
+/** A train overview with one analysed game and nothing due. */
+export function trainOverview(overrides: Partial<z.input<typeof TrainOverview>> = {}): TrainOverview {
+  return TrainOverview.parse({ totalGames: 1, analysedGames: 1, duePuzzles: 0, streak: 0, work: [], ...overrides });
+}
+
+/** A blunder after 1.e4 e5 (2.Ke2 played, 2.Nf3 the solution) of a Lichess blitz game against `rival`. */
+export function trainPuzzle(overrides: Partial<z.input<typeof TrainPuzzle>> = {}): TrainPuzzle {
+  return TrainPuzzle.parse({
+    id: epdAfter('1.e4 e5'),
+    kind: 'blunder',
+    game: {
+      id: 'lichess:g1',
+      source: 'lichess',
+      url: 'https://lichess.org/g1',
+      playedAt: '2026-11-28T18:00:00.000Z',
+      timeClass: 'blitz',
+      opponentName: 'rival',
+      opponentRating: 1490,
+    },
+    mySide: 'white',
+    line: ['e2e4', 'e7e5'],
+    playedUci: 'e1e2',
+    playedSan: 'Ke2',
+    solution: ['g1f3'],
+    bestScores: [{ cp: 50 }],
+    repertoireUcis: [],
+    knownMoves: [{ uci: 'e1e2', score: { cp: -200 } }],
     ...overrides,
   });
 }

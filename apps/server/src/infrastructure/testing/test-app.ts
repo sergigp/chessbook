@@ -1,4 +1,8 @@
 import { composeApp, type ComposedApp } from '../../app-composition';
+import {
+  createSqliteEvaluationRepository,
+  type EvaluationRepository,
+} from '../repositories/sqlite-evaluation-repository';
 import type { GameSource } from '../repositories/game-source';
 import { fixedClock } from '../shared/clock';
 import type { Database } from '../shared/database';
@@ -48,7 +52,10 @@ export interface TestApp {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const db = await testDatabase();
   const explorer = options.explorer ?? fakeExplorerClient();
-  const evaluator = options.evaluator ?? fakeEvaluator();
+  const evaluator = storingEvaluator(
+    options.evaluator ?? fakeEvaluator(),
+    createSqliteEvaluationRepository(db, fixedClock(TEST_APP_NOW)),
+  );
   const openingBook = options.openingBook ?? fakeOpeningBook();
   const studies = options.studies ?? fakeStudyClient();
   const gameSources = options.gameSources ?? [fakeGameSource('lichess'), fakeGameSource('chesscom')];
@@ -58,4 +65,25 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 
   const { app } = composeApp({ db, explorer, evaluator, openingBook, studies, gameSources, clock, ids, random });
   return { app, db, explorer, evaluator, openingBook, studies, gameSources, clock };
+}
+
+/**
+ * A fake evaluator sharing `eval_cache` with the app, as the real one does: saved evaluations reach it, and the ones
+ * recorded in it (never the `train` ones) are answered.
+ */
+function storingEvaluator(
+  fake: ReturnType<typeof fakeEvaluator>,
+  evaluations: EvaluationRepository,
+): ReturnType<typeof fakeEvaluator> {
+  return {
+    ...fake,
+    evaluate: async (epd, options) => {
+      const stored = await evaluations.find(epd);
+      return stored && stored.source !== 'train' ? stored : fake.evaluate(epd, options);
+    },
+    save: async (epd, evaluation) => {
+      await fake.save(epd, evaluation);
+      await evaluations.save(epd, evaluation);
+    },
+  };
 }

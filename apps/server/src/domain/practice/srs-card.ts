@@ -3,9 +3,8 @@ import { z } from 'zod';
 import type { SrsGrade } from './srs-grade';
 import { createEmptyCard, fsrs, Rating, type Card, type Grade, State } from 'ts-fsrs';
 
-/** Spaced-repetition state of one own repertoire move. A move without a stored card is new and due now. */
-export const SrsCard = z.object({
-  moveId: RepertoireMoveId,
+/** FSRS schedule of anything trained with spaced repetition. */
+export const SrsSchedule = z.object({
   /** ts-fsrs State: 0 New, 1 Learning, 2 Review, 3 Relearning */
   state: z.enum(State),
   stability: z.number(),
@@ -17,6 +16,10 @@ export const SrsCard = z.object({
   learningSteps: z.number().int().min(0),
   scheduledDays: z.number().int().min(0),
 });
+export type SrsSchedule = z.infer<typeof SrsSchedule>;
+
+/** Spaced-repetition state of one own repertoire move. A move without a stored card is new and due now. */
+export const SrsCard = SrsSchedule.extend({ moveId: RepertoireMoveId });
 export type SrsCard = z.infer<typeof SrsCard>;
 
 export const DESIRED_RETENTION = 0.9;
@@ -24,8 +27,12 @@ export const DESIRED_RETENTION = 0.9;
 /** No intra-day learning steps: a failed move is re-asked within the session instead (as chessbook does). */
 const scheduler = fsrs({ request_retention: DESIRED_RETENTION, enable_short_term: false });
 
+export function newSrsSchedule(now: Date): SrsSchedule {
+  return fromFsrsCard(createEmptyCard(now));
+}
+
 export function newSrsCard(moveId: RepertoireMoveId, now: Date): SrsCard {
-  return fromFsrsCard(moveId, createEmptyCard(now));
+  return { moveId, ...newSrsSchedule(now) };
 }
 
 export function isDue(card: SrsCard | undefined, now: Date): boolean {
@@ -33,8 +40,8 @@ export function isDue(card: SrsCard | undefined, now: Date): boolean {
 }
 
 /** Schedules the next review of a card after grading it. */
-export function reviewSrsCard(card: SrsCard, grade: SrsGrade, now: Date): SrsCard {
-  return fromFsrsCard(card.moveId, scheduler.next(toFsrsCard(card), now, toRating(grade)).card);
+export function reviewSrsCard<T extends SrsSchedule>(card: T, grade: SrsGrade, now: Date): T {
+  return { ...card, ...fromFsrsCard(scheduler.next(toFsrsCard(card), now, toRating(grade)).card) };
 }
 
 /** Probability of recalling the move now, 0 for never-reviewed cards. */
@@ -55,7 +62,7 @@ export function cardMastery(card: SrsCard | undefined, _now: Date): number {
   return Math.min(1, card.stability / MASTERY_STABILITY_DAYS);
 }
 
-export function toFsrsCard(card: SrsCard): Card {
+export function toFsrsCard(card: SrsSchedule): Card {
   return {
     due: new Date(card.dueAt),
     stability: card.stability,
@@ -69,9 +76,8 @@ export function toFsrsCard(card: SrsCard): Card {
   };
 }
 
-export function fromFsrsCard(moveId: RepertoireMoveId, card: Card): SrsCard {
+export function fromFsrsCard(card: Card): SrsSchedule {
   return {
-    moveId,
     state: card.state,
     stability: card.stability,
     difficulty: card.difficulty,

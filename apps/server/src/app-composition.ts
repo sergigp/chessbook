@@ -25,6 +25,11 @@ import { createPracticeSessionStarter } from './domain/services/practice-session
 import { createRepertoireManager } from './domain/services/repertoire-manager';
 import { createRepertoireOverviewer } from './domain/services/repertoire-overviewer';
 import { createSettingsManager } from './domain/services/settings-manager';
+import { createTrainAnswerer } from './domain/services/train-answerer';
+import { createTrainCatalogLoader } from './domain/services/train-catalog-loader';
+import { createTrainLineRecorder } from './domain/services/train-line-recorder';
+import { createTrainOverviewReader } from './domain/services/train-overview-reader';
+import { createTrainSessionStarter } from './domain/services/train-session-starter';
 import { createTreeBuilder } from './domain/services/tree-builder';
 import { createTrimmer } from './domain/services/trimmer';
 import type { GameSource } from './infrastructure/repositories/game-source';
@@ -41,6 +46,10 @@ import { createSqliteRepertoireMoveRepository } from './infrastructure/repositor
 import { createSqliteRepertoireRepository } from './infrastructure/repositories/sqlite-repertoire-repository';
 import { createSqliteReviewLogRepository } from './infrastructure/repositories/sqlite-review-log-repository';
 import { createSqliteSettingsRepository } from './infrastructure/repositories/sqlite-settings-repository';
+import { createSqliteEvaluationRepository } from './infrastructure/repositories/sqlite-evaluation-repository';
+import { createSqliteTrainAnswerLogRepository } from './infrastructure/repositories/sqlite-train-answer-log-repository';
+import { createSqliteTrainCardRepository } from './infrastructure/repositories/sqlite-train-card-repository';
+import { createSqliteTrainLineRepository } from './infrastructure/repositories/sqlite-train-line-repository';
 import { createSqliteSrsCardRepository } from './infrastructure/repositories/sqlite-srs-card-repository';
 import type { OpeningBook } from './infrastructure/repositories/tsv-opening-book';
 import { createTimerBudget } from './infrastructure/shared/time-budget';
@@ -125,10 +134,20 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
       incidence: async (repertoire, epd) => (await coverage.analyse(repertoire)).analysis.positions[epd]?.incidence,
     }),
     evaluations: createEvaluationFinder(evaluator),
-    evaluationRecorder: createEvaluationRecorder(evaluator),
+    evaluationRecorder: createEvaluationRecorder(createSqliteEvaluationRepository(db, clock)),
     plans: createPlanFinder({ explorer, budget: networkBudget }),
     modelGames: createModelGameFinder({ explorer, budget: networkBudget }),
   };
+
+  const trainCatalog = createTrainCatalogLoader({
+    settings: settingsRepository,
+    games: gameRepository,
+    evaluations: createSqliteEvaluationRepository(db, clock),
+    lines: createSqliteTrainLineRepository(db, clock),
+    repertoireMoves: repertoireMoveRepository,
+  });
+  const trainCards = createSqliteTrainCardRepository(db);
+  const trainLogs = createSqliteTrainAnswerLogRepository(db);
 
   const services: AppDeps = {
     settings: createSettingsManager({ settings: settingsRepository, transactor: createSqliteTransactor(db) }),
@@ -233,6 +252,19 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
         clock,
         ids,
       }),
+    },
+    train: {
+      overview: createTrainOverviewReader({ catalog: trainCatalog, cards: trainCards, logs: trainLogs, clock }),
+      starter: createTrainSessionStarter({
+        catalog: trainCatalog,
+        cards: trainCards,
+        logs: trainLogs,
+        evaluations: createSqliteEvaluationRepository(db, clock),
+        clock,
+        random,
+      }),
+      lines: createTrainLineRecorder({ lines: createSqliteTrainLineRepository(db, clock) }),
+      answerer: createTrainAnswerer({ cards: trainCards, logs: trainLogs, clock }),
     },
   };
   return { app: createApp(services), services };

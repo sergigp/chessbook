@@ -66,5 +66,19 @@ export interface DatabaseSchema {
     deviation_kind: string | null;
     expected_uci: string | null;
   };
+  train_line: { epd: string; moves_json: string; scores_json: string; computed_at: string };
+  train_card: {
+    epd: string;
+    state: number;
+    stability: number;
+    difficulty: number;
+    due_at: string;
+    last_review_at: string | null;
+    reps: number;
+    lapses: number;
+    learning_steps: number;
+    scheduled_days: number;
+  };
+  train_review_log: { id: Generated<number>; epd: string; grade: string; answered_at: string };
   daily_activity: { date: string; moves_practiced: number };
 }

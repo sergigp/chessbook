@@ -1,5 +1,6 @@
-import type { Epd } from '@chessbook/domain/chess/epd';
+import { Epd } from '@chessbook/domain/chess/epd';
 import { Evaluation } from '@chessbook/domain/explorer/evaluation';
+import { CHUNK_SIZE, chunks } from '../shared/chunks';
 import type { Clock } from '../shared/clock';
 import type { Database } from '../shared/database';
 import type { DatabaseSchema } from '../shared/database-schema';
@@ -7,6 +8,8 @@ import type { DatabaseSchema } from '../shared/database-schema';
 /** Stored engine evaluations by position (`eval_cache`). */
 export interface EvaluationRepository {
   find(epd: Epd): Promise<Evaluation | undefined>;
+  /** The stored evaluations among these positions. */
+  findMany(epds: readonly Epd[]): Promise<ReadonlyMap<Epd, Evaluation>>;
   /** Stores the evaluation, replacing the one stored for the position. */
   save(epd: Epd, evaluation: Evaluation): Promise<void>;
 }
@@ -16,6 +19,14 @@ export function createSqliteEvaluationRepository(db: Database, clock: Clock): Ev
     find: async (epd) => {
       const row = await db.selectFrom('eval_cache').selectAll().where('epd', '=', epd).executeTakeFirst();
       return row && toEvaluation(row);
+    },
+    findMany: async (epds) => {
+      const rows = await Promise.all(
+        chunks(epds, CHUNK_SIZE).map((chunk) =>
+          db.selectFrom('eval_cache').selectAll().where('epd', 'in', chunk).execute(),
+        ),
+      );
+      return new Map(rows.flat().map((row) => [Epd.parse(row.epd), toEvaluation(row)]));
     },
     save: async (epd, evaluation) => {
       const row = toRow(epd, evaluation, clock.now());

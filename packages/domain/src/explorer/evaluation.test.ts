@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Evaluation, evaluationCp } from './evaluation';
 
 describe('Evaluation', () => {
-  it.each(['cloud', 'local', 'browser'])('should accept an evaluation from the %s engine', (source) => {
+  it.each(['cloud', 'local', 'browser', 'train'])('should accept an evaluation from the %s engine', (source) => {
     const evaluation = { cp: 25, depth: 20, bestUci: 'e2e4', source };
 
     expect(Evaluation.safeParse(evaluation)).toEqual({ success: true, data: evaluation });

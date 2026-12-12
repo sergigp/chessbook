@@ -4,17 +4,18 @@ import type { EngineScore } from './engine-score';
 /** A parsed `info … score … pv …` line, score converted to White's point of view. */
 export interface EngineInfo extends EngineScore {
   readonly depth: number;
+  readonly multipv: number;
   readonly pv: string[];
 }
 
-/** Parses a UCI `info` line with a main-line exact score. Undefined for anything else (bounds, multipv > 1, strings). */
+/** Parses a UCI `info` line with an exact score of any principal variation. Undefined for anything else. */
 export function parseInfoLine(line: string, sideToMove: Side): EngineInfo | undefined {
   if (!line.startsWith('info ')) return undefined;
   const tokens = line.split(' ');
   const depth = numberAfter(tokens, 'depth');
   const scoreIndex = tokens.indexOf('score');
   const multipv = numberAfter(tokens, 'multipv') ?? 1;
-  if (depth === undefined || scoreIndex < 0 || multipv !== 1) return undefined;
+  if (depth === undefined || scoreIndex < 0) return undefined;
   if (tokens.includes('lowerbound') || tokens.includes('upperbound')) return undefined;
   const kind = tokens[scoreIndex + 1];
   const value = Number(tokens[scoreIndex + 2]);
@@ -22,7 +23,7 @@ export function parseInfoLine(line: string, sideToMove: Side): EngineInfo | unde
   const sign = sideToMove === 'white' ? 1 : -1;
   const pvIndex = tokens.indexOf('pv');
   const pv = pvIndex < 0 ? [] : tokens.slice(pvIndex + 1).filter(Boolean);
-  return kind === 'cp' ? { depth, cp: value * sign, pv } : { depth, mate: value * sign, pv };
+  return kind === 'cp' ? { depth, multipv, cp: value * sign, pv } : { depth, multipv, mate: value * sign, pv };
 }
 
 /** Parses `bestmove e2e4 ponder e7e5` → `e2e4`; undefined for other lines or `(none)`. */

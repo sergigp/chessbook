@@ -4,18 +4,18 @@ import type { TrainGrade } from '@chessbook/domain/train/train-grade';
 import type { TrainOverview } from '@chessbook/domain/train/train-overview';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 
-export function analysisProgress({ analysedGames, totalGames }: TrainOverview): string {
-  return analysedGames < totalGames
-    ? `Analysed ${analysedGames}/${totalGames} games`
-    : `All ${totalGames} recent games analysed`;
-}
-
 const GRADE_LABELS: Readonly<Record<TrainGrade, string>> = {
   best: 'Best',
   good: 'Good',
   inaccuracy: 'Inaccuracy',
   mistake: 'Mistake',
 };
+
+export function analysisProgress({ analysedGames, totalGames }: TrainOverview): string {
+  return analysedGames < totalGames
+    ? `Analysed ${analysedGames}/${totalGames} games`
+    : `All ${totalGames} recent games analysed`;
+}
 
 export function gradeLabel(grade: TrainGrade): string {
   return GRADE_LABELS[grade];

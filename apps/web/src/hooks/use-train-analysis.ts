@@ -18,6 +18,14 @@ import { trainKeys, useRecordTrainLine, useTrainOverview } from '../queries/trai
 /** How long the analysis pauses after a result could not be stored. */
 const RETRY_MS = 30_000;
 
+interface Searcher {
+  /** resolves once a search reaches its depth, searching again when it was interrupted */
+  search(request: Pick<AnalysisRequest, 'epd' | 'depth' | 'multiPv'>): Promise<EngineEvaluation>;
+  /** stops the running search; its promise never settles */
+  cancel(): void;
+  cancelled(): boolean;
+}
+
 /** Works through the train overview's `work` with background searches while mounted (in the app shell). */
 export function useTrainAnalysis(): void {
   const client = useQueryClient();
@@ -55,14 +63,6 @@ export function useTrainAnalysis(): void {
       clearTimeout(retry);
     };
   }, [work, attempt, client, recordEvaluation, recordLine]);
-}
-
-interface Searcher {
-  /** resolves once a search reaches its depth, searching again when it was interrupted */
-  search(request: Pick<AnalysisRequest, 'epd' | 'depth' | 'multiPv'>): Promise<EngineEvaluation>;
-  /** stops the running search; its promise never settles */
-  cancel(): void;
-  cancelled(): boolean;
 }
 
 function backgroundSearcher(engine: StockfishEngine): Searcher {

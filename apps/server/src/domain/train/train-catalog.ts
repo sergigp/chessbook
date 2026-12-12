@@ -39,6 +39,14 @@ export interface TrainCatalog {
   readonly positions: readonly TrainPosition[];
 }
 
+interface GameAnalysis {
+  /** every position scored and every engine candidate has a line */
+  readonly done: boolean;
+  /** what the browser still has to compute: unscored positions first, then missing lines */
+  readonly work: readonly TrainWork[];
+  readonly positions: readonly TrainPosition[];
+}
+
 const KIND_PRIORITY: readonly TrainPuzzleKind[] = ['opening', 'missed-chance', 'blunder', 'ordinary'];
 
 export function buildTrainCatalog({ games, evaluations, lines, repertoireMoves }: TrainCatalogInput): TrainCatalog {
@@ -49,14 +57,6 @@ export function buildTrainCatalog({ games, evaluations, lines, repertoireMoves }
     work: analysed.find(({ done }) => !done)?.work ?? [],
     positions: onePerPosition(analysed.flatMap(({ positions }) => positions)),
   };
-}
-
-interface GameAnalysis {
-  /** every position scored and every engine candidate has a line */
-  readonly done: boolean;
-  /** what the browser still has to compute: unscored positions first, then missing lines */
-  readonly work: readonly TrainWork[];
-  readonly positions: readonly TrainPosition[];
 }
 
 function analyseGame(

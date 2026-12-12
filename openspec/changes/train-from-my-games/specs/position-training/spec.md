@@ -36,7 +36,8 @@ The system SHALL measure positions by win chance, 0 to 100 from my side, with th
 - **THEN** my win chance is about 97.5, the same as `cp: -1000`
 
 ### Requirement: Position scores
-The system SHALL score each position of a game from, in order: the stored engine evaluation of the position, the
+The system SHALL score each position of a game from, in order: the stored engine evaluation of the position (of any
+source, `train` included), the
 `%eval` annotation of the move reaching it in the game's PGN, or the rules for a finished position (checkmate,
 stalemate, insufficient material). A position with none of these is unscored.
 
@@ -257,12 +258,18 @@ latest answer, across sessions.
 
 ### Requirement: Background analysis in the browser
 The system SHALL, while the app is open and the browser engine can run, work through the overview's `work`: score
-each position to depth 12 and store it through `POST /api/positions/evaluation`, compute each line to depth 16 and
+each position to depth 12 and store it through `POST /api/positions/evaluation` with `source: train` (so it never
+replaces or stands in for the evaluation the builder, autofill and coverage use), compute each line to depth 16 and
 store it through `POST /api/train/lines`, then load the overview again until no work is left.
 
 #### Scenario: Analyse a game
 - **WHEN** the overview lists 2 unscored positions
-- **THEN** the browser engine searches both and posts one evaluation for each, then reloads the overview
+- **THEN** the browser engine searches both and posts one evaluation with `source: train` for each, then reloads the
+  overview
+
+#### Scenario: Train score counts for Train only
+- **WHEN** a game position has been scored by Train's analysis only
+- **THEN** the overview counts it as scored, and the builder's evaluation of that position still asks the cloud
 
 #### Scenario: Resume after reload
 - **WHEN** the app is reloaded halfway through a game

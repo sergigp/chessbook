@@ -3,15 +3,17 @@
 - A Train section trains positions of my last 100 games: open `/train`, see "Analysed 34/100 games · 12 positions ready", start, and get 10 mixed positions graded Best/Good/Inaccuracy/Mistake, the game shown after each, rescheduled by FSRS.
 - Selection is recomputed on the server from stored data (games, `eval_cache`, `train_line`, repertoire moves) on each request, not kept in a puzzle table: nothing goes stale after a sync or a repertoire edit.
 - The browser works through `work` the server hands out one game at a time, not a client-side queue: the server alone decides what is done, so a reload resumes exactly.
-- Positions are scored at depth 12 through the existing `POST /api/positions/evaluation` mutation, not through `useRecordBrowserEvaluation`, whose depth-16 rule suits one live position; forcing lines are precomputed during analysis (multi-PV 2, depth 16) and stored, not searched live between moves.
+- Positions are scored at depth 12 through `POST /api/positions/evaluation` with `source: "train"`, not through `useRecordBrowserEvaluation`, whose depth-16 rule suits one live position; forcing lines are precomputed during analysis (multi-PV 2, depth 16) and stored, not searched live between moves.
+- Train scores are a `train` source in `eval_cache`, not a separate table: Train reads every source, the `Evaluator` (builder, autofill, coverage, overview, evaluation endpoint) treats a `train`-only position as unevaluated and asks the cloud, and any other source replaces a `train` row whatever its depth (`replacesEvaluation`).
 - Grading runs in the browser, which holds the scores and the engine; the server receives only the final grade. The engine adapter gains background priority and multi-PV, not a second worker.
-- New types: shared `Score`, `TrainPuzzleKind`, `TrainGrade`, `TrainLine`, `TrainWork`, `TrainOverview`, `TrainPuzzle`, `TrainPuzzleGame`, `ScoredMove`, `TrainSession`, `TrainAnswer`, `TrainAnswerResult`, thresholds in `train-thresholds.ts`; server `SrsSchedule`, `TrainCard`, `TrainAnswerLog`, `TrainCandidate`, `TrainPosition`, `TrainCatalog`; ports `TrainLineRepository`, `TrainCardRepository`, `TrainAnswerLogRepository`, `EvaluationRepository.findMany`.
-- Storage and API: migration `0002_train` (`train_line`, `train_card`, `train_review_log`); `GET /api/train/overview`, `POST /api/train/sessions|answers|lines`; Lichess sync sends `evals=true`; additive edits to `app.ts`, `app-composition.ts`, `migrations.ts`, `database-schema.ts`, `srs-card.ts`.
-- Out of scope: re-asking a failed position in the same session, practice reset clearing train cards, server Stockfish, back-filling `%eval` into stored games.
+- New types: shared `Score`, `TrainPuzzleKind`, `TrainGrade`, `TrainLine`, `TrainWork`, `TrainOverview`, `TrainPuzzle`, `TrainPuzzleGame`, `ScoredMove`, `TrainSession`, `TrainAnswer`, `TrainAnswerResult`, thresholds in `train-thresholds.ts`, `Evaluation.source` gains `train`; server `replacesEvaluation`, `SrsSchedule`, `TrainCard`, `TrainAnswerLog`, `TrainCandidate`, `TrainPosition`, `TrainCatalog`; ports `TrainLineRepository`, `TrainCardRepository`, `TrainAnswerLogRepository`, `EvaluationRepository.findMany`; `EvaluationRecorder.record` takes the source and reads the repository, not the `Evaluator`.
+- Storage and API: migration `0002_train` (`train_line`, `train_card`, `train_review_log`); `GET /api/train/overview`, `POST /api/train/sessions|answers|lines`; `POST /api/positions/evaluation` accepts an optional `source` (`browser` default, `train`), `eval_cache.source` may hold `train` (text column, no migration); Lichess sync sends `evals=true`; additive edits to `app.ts`, `app-composition.ts`, `migrations.ts`, `database-schema.ts`, `srs-card.ts`.
+- Out of scope: re-asking a failed position in the same session, practice reset clearing train cards, server Stockfish, back-filling `%eval` into stored games, re-tagging depth-12 `browser` rows an earlier build of this branch may have stored.
 - Assumptions: thresholds blunder ≥15, missed chance +15 then −10, Best <1, Good <5, Inaccuracy <10, only move ≥10 gap, decided ≥90/≤10 on both sides, 2 ordinary per game from ply 16 spaced 10; depths 12/16; persistent streak; solved → Good, failed → Again; one position per EPD; unknown move without engine taken back; retry after 30 s.
 - Risks: analysing 100 games takes many minutes in the browser (≈8 000 positions), eased by newest-first order and `%eval`; each request re-parses up to 100 PGNs; depth-12 scores are noisy.
 - Decided while building: a delivered checkmate is scored `cp: ±CHECKMATE_CP` (win chance 100/0), not as a mate, which carries no sign for the mated side.
 - Decided in verification: `puzzleStart` returns `lastMove: undefined` for a position at ply 0, not always a move; the catalog parses `%eval` in `buildTrainCatalog` and `knownMoves` falls back to the played move's `%eval` and to a finished position's score, not only stored evaluations.
+- Decided in planning (round after verification, F2): Train's shallow scores never replace or block the cloud evaluation; a `train` source tag, not a separate store, per the human's comment.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the prose below.
 
 ## Diagrams
@@ -26,6 +28,12 @@ erDiagram
   game ||--o{ train_card : "positions of (by epd)"
   game ||--o{ train_line : "positions of (by epd)"
   train_card ||--o{ train_review_log : "answers (by epd)"
+  game ||--o{ eval_cache : "positions of (by epd)"
+  eval_cache {
+    text epd PK
+    integer depth
+    text source "cloud | local | browser | train (new value)"
+  }
   game {
     text id PK
   }
@@ -54,7 +62,9 @@ erDiagram
     text answered_at
   }
   classDef new fill:#d4f5d4,stroke:#2e7d32,color:#000
+  classDef changed fill:#fff1c2,stroke:#b58900,color:#000
   class train_line,train_card,train_review_log new
+  class eval_cache changed
 ```
 
 (Relationships are logical: positions are joined by normalised EPD, no foreign keys.)
@@ -234,6 +244,30 @@ export type TrainAnswer = z.infer<typeof TrainAnswer>;
 // packages/domain/src/train/train-answer-result.ts
 export const TrainAnswerResult = z.object({ streak: z.number().int().min(0), dueAt: z.iso.datetime() });
 export type TrainAnswerResult = z.infer<typeof TrainAnswerResult>;
+```
+
+```ts
+// packages/domain/src/explorer/evaluation.ts  (changed: `train` source)
+export const Evaluation = z.object({
+  cp: z.number().int().optional(), mate: z.number().int().optional(), depth: z.number().int().min(0), bestUci: Uci.optional(),
+  source: z.enum(['cloud', 'local', 'browser', 'train']),
+});
+export type Evaluation = z.infer<typeof Evaluation>;
+```
+
+```ts
+// apps/server/src/domain/explorer/evaluation-precedence.ts
+/** Whether `incoming` is stored over `current`: a `train` one never replaces another source, any other source replaces a `train` one, else the deeper wins. */
+export function replacesEvaluation(incoming: Evaluation, current: Evaluation | undefined): boolean;
+```
+
+```ts
+// apps/server/src/domain/services/evaluation-recorder.ts  (changed: takes the source, reads every source from the repository)
+export type RecordedSource = Extract<Evaluation['source'], 'browser' | 'train'>;
+export interface EvaluationRecorder {
+  record(epd: Epd, evaluation: Omit<Evaluation, 'source'>, source: RecordedSource): Promise<Result<Evaluation, IllegalPosition | IllegalMove>>;
+}
+export function createEvaluationRecorder(evaluations: EvaluationRepository): EvaluationRecorder;
 ```
 
 ```ts
@@ -529,8 +563,8 @@ useTrainAnalysis()
   → useTrainOverview() (queries/train.ts → api/train.ts getTrainOverview)
   → for each work item, sequentially:
       position: stockfishEngine().analyse({ epd, depth: SCREEN_DEPTH, background: true })
-                → done ∧ depth ≥ SCREEN_DEPTH ? useRecordEvaluation().mutateAsync({ epd, depth, score, bestUci })
-                                                 → POST /api/positions/evaluation (unchanged)
+                → done ∧ depth ≥ SCREEN_DEPTH ? useRecordEvaluation().mutateAsync({ epd, depth, score, bestUci, source: 'train' })
+                                                 → POST /api/positions/evaluation { …, source: "train" }
                                                : search again (interrupted)
       line:     draft = { epd, maxMoves, moves: [], scores: [] }
                 loop: analyse({ epd: lineSearchEpd(draft), depth: LINE_DEPTH, multiPv: 2, background: true })
@@ -538,6 +572,27 @@ useTrainAnalysis()
                 → useRecordTrainLine().mutateAsync(draft) → POST /api/train/lines
   → invalidate trainKeys.overview() → next work
   → on a failed POST: stop, invalidate after 30 s
+```
+
+Record a browser or train evaluation:
+
+```
+POST /api/positions/evaluation { epd, cp|mate, depth, bestUci?, source? = "browser" } → positionsRouter
+  → EvaluationRecorder.record(epd, evaluation, source)
+    → toEpd | IllegalPosition; toStandardUci(bestUci) | IllegalMove
+    → EvaluationRepository.find(position)            (every source)
+    → replacesEvaluation({ ...evaluation, source }, current) ? EvaluationRepository.save : keep current
+  ← 200 evaluation now cached | 400 { error }
+```
+
+Repertoire features never see a train score (builder, autofill, coverage, overview, `GET /api/positions/evaluation`):
+
+```
+Evaluator.evaluate(epd, { cacheOnly? })
+  → EvaluationRepository.find(epd); stored?.source === 'train' → treated as undefined
+  → cacheOnly ? undefined : computeOnce(epd) → cloud ?? local → saveIfDeeper (replacesEvaluation) → replaces the train row
+Evaluator.prefetch(epds) → drain: stored ∧ source ≠ 'train' ? skip : computeOnce(epd)
+askCloud children → saveIfDeeper (replacesEvaluation)
 ```
 
 Record a line:
@@ -609,6 +664,15 @@ Background analysis in the browser (`train-screen.test.tsx`, fake worker)
 - `should not analyse without the engine` — no worker: no search, no evaluation request.
 - `should retry thirty seconds after a failed store` — `500` on the evaluation route; no search until fake time +30 s.
 
+Train scores kept apart from the repertoire's evaluations (`apps/server/src/application/http/positions.test.ts`, then `train.test.ts`, then web)
+- `should record a train evaluation of an unevaluated position` — `POST` with `source: "train"` depth 12: `200` with `source: "train"`, stored as such.
+- `should keep a cloud evaluation over a train one` — cached cloud depth 8, `POST` train depth 20: `200` with the cloud evaluation, store unchanged.
+- `should replace a train evaluation with a browser one` — cached train depth 20, `POST` browser depth 16: stored and returned `source: "browser"`.
+- `should ask the cloud for a position with only a train evaluation` — cached train depth 12, `GET /api/positions/evaluation`: `evaluation: null`, pending; once the fake cloud answered, the depth-40 cloud evaluation is stored and returned.
+- `should fail to record an evaluation with an unknown source` — `source: "engine"`: `400` (unmigrated database).
+- (`train.test.ts`) `should count a position scored by a train evaluation` — seeded `train` evaluations: the game is analysed and its blunder is in the session.
+- (web, `train-screen.test.tsx`) `should analyse the unscored positions and store their evaluations` now asserts `source: "train"` in every `POST /api/positions/evaluation` body.
+
 Session selection (`train.test.ts`)
 - `should start a session mixing the kinds of due positions` — 5 due per kind → 3/2/3/2.
 - `should fill a short kind with other due positions` — no missed chance → still 10.
@@ -669,6 +733,8 @@ Stockfish engine (`apps/web/src/adapters/stockfish-engine.test.ts`)
 ### 3. Below the entry point
 
 - `packages/domain/src/train/win-chance.test.ts` (supports win chance in every selection behaviour): `should give an even position fifty`, `should mirror the chance for black`, `should clamp large scores`, `should count a mate as a thousand centipawns`.
+- `apps/server/src/domain/explorer/evaluation-precedence.test.ts` (supports train scores kept apart): `should let a deeper evaluation replace a shallower one`, `should keep a deeper evaluation of the same kind`, `should never let a train evaluation replace another source`, `should let any other source replace a train evaluation`, `should let a deeper train evaluation replace a train one`, `should store anything when nothing is cached`.
+- `apps/server/src/domain/services/evaluator.test.ts` (behaviour tests, existing file; supports train scores kept apart): `should prefetch a position with only a train evaluation`, `should replace a train evaluation with a shallower cloud child`, `should answer nothing from the cache for a position with only a train evaluation`.
 - `packages/domain/src/train/train-line.test.ts` (value object; supports recording a line): `should accept a line ending on my move with a score per move of mine`, `should reject an even number of moves`, `should reject scores that do not match`, `should reject more than five moves`.
 - `apps/server/src/domain/pgn/pgn-evals.test.ts` (supports analysis work): `should read centipawn and mate annotations`, `should leave unannotated moves unscored`.
 - `apps/server/src/domain/train/train-candidate.test.ts` (supports session selection; the thresholds are too many to cover from the route): `should detect a blunder`, `should ignore a small drop`, `should detect a missed chance rather than a blunder`, `should ignore a decided position`, `should keep a drop out of the decided range`, `should pick two spaced ordinary positions`, `should skip a recapture`, `should skip a position with a single legal move`, `should skip ordinary positions before ply sixteen`, `should find the opening deviation of a reviewed game`.

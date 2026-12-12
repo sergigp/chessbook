@@ -26,6 +26,9 @@ games actually ask of me.
   ones fade out.
 - New endpoints `GET /api/train/overview`, `POST /api/train/sessions`, `POST /api/train/answers`,
   `POST /api/train/lines`; one additive migration (`train_line`, `train_card`, `train_review_log`).
+- Train's depth-12 scores are stored with `source: train` (optional `source` on `POST /api/positions/evaluation`):
+  Train uses them, but the builder, autofill and coverage treat a train-only position as unevaluated and still ask
+  the Lichess cloud, and any other evaluation replaces a train one.
 - Lichess sync asks for evals (`evals=true`) so annotated games carry `%eval`.
 
 ## Capabilities
@@ -39,6 +42,8 @@ games actually ask of me.
 
 - `web-shell`: the route table gains `/train` and the top bar gains the "Train" link.
 - `game-sync`: the Lichess game export requests evals.
+- `position-explorer`: evaluations gain the `train` source, kept out of the repertoire features' lookups; the browser
+  evaluation endpoint accepts `source`.
 
 ## Complexity
 

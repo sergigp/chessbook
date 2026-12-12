@@ -9,7 +9,7 @@ export function toTrainPuzzle(
   knownMoves: readonly ScoredMove[],
 ): TrainPuzzle[] {
   const played = plies[candidate.ply];
-  const solution = line?.moves ?? repertoireUcis;
+  const solution = candidate.kind === 'opening' ? repertoireUcis : (line?.moves ?? []);
   if (!played || solution.length === 0) return [];
   const opponent = opponentOf(game);
   return [

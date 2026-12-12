@@ -337,6 +337,21 @@ describe('train routes', () => {
     ]);
   });
 
+  it('should ask my repertoire move at an opening deviation even if the position has an engine line', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await seedRepertoire(db);
+    await createSqliteGameRepository(db).insert([reviewedDeviation()]);
+    await createSqliteTrainLineRepository(db, fixedClock(NOW)).save(
+      aTrainLine({ epd: epdAfter(['e2e4', 'e7e5']), moves: ['b1c3'] }),
+    );
+    const app = trainRouterWith(db);
+
+    const [puzzle] = (await startSession(app)).puzzles;
+
+    expect(puzzle && [puzzle.kind, puzzle.solution, puzzle.repertoireUcis]).toEqual(['opening', ['g1f3'], ['g1f3']]);
+  });
+
   it('should skip an opening deviation whose repertoire move is gone', async () => {
     const db = await testDatabase();
     await connectMe(db);

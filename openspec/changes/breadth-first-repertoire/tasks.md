@@ -37,7 +37,7 @@
   - `should keep a move reached within the line depth through a transposition`
   - `should trim non-manual moves below half the threshold`
   - group 3: `trim-selection.property.test.ts` `should never select a manual move or a move played within the line depth above half the threshold`
-- [ ] Builder replies and auto-reply: auto-play only the single reply needing a move, stay on the replies otherwise, "Playing the only reply that needs a move…", replies past the depth Optional, past-depth callout.
+- [x] Builder replies and auto-reply: auto-play only the single reply needing a move, stay on the replies otherwise, "Playing the only reply that needs a move…", replies past the depth Optional, past-depth callout.
   - `should stay on the replies after saving a move when several need one`
   - `should play the only reply that needs a move`
   - `should step forward to the most likely reply that still needs a move`

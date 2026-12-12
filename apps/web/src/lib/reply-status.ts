@@ -11,7 +11,7 @@ export interface ReplyCandidate {
 
 /**
  * Prepared when answered; a gap when reaching it is likely enough to need an answer (or unknown); rare otherwise;
- * unanswered replies are `optional` once the line has ended.
+ * unanswered replies are `optional` once the line has ended or past the line depth (`lineEnded`).
  */
 export function replyStatus(
   candidate: ReplyCandidate,

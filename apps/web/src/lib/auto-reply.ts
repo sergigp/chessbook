@@ -5,7 +5,7 @@ import { replyStatus, type ReplyCandidate } from './reply-status';
 export const AUTO_REPLY_MS = 300;
 
 /**
- * The opponent reply to auto-play after one of my moves: the most likely reply still needing an answer, else the most
+ * The opponent reply stepping forward plays (→ / End): the most likely reply still needing an answer, else the most
  * likely reply. Candidates are sorted by probability. Undefined when no reply is known; undefined once the line has
  * ended.
  */
@@ -29,5 +29,7 @@ export function autoPlayedReply(
   threshold: number | undefined,
   lineEnded?: boolean,
 ): Uci | undefined {
-  return chooseAutoReply(candidates, answered, incidence, threshold, lineEnded);
+  if (lineEnded) return undefined;
+  const needed = candidates.filter((candidate) => replyStatus(candidate, answered, incidence, threshold) === 'gap');
+  return needed.length === 1 ? needed[0]?.uci : undefined;
 }

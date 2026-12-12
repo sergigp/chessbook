@@ -13,7 +13,25 @@ describe('positionNeed', () => {
   });
 });
 
+describe('positionNeed past the line depth', () => {
+  it('should say past depth at twice the depth', () => {
+    expect([positionNeed(1, 0.01, 3, 2), positionNeed(1, 0.01, 4, 2), positionNeed(0.001, 0.01, 5, 2)]).toEqual([
+      'needed',
+      'past-depth',
+      'past-depth',
+    ]);
+  });
+});
+
 describe('gapCallout', () => {
+  it('should describe a position past the line depth', () => {
+    expect(gapCallout('past-depth', 2)).toEqual({
+      title: 'No move saved here',
+      text: 'This position is past your line depth (move 2), so it is optional.',
+      autofill: false,
+    });
+  });
+
   it('should offer autofill only for a needed position', () => {
     expect([gapCallout('needed', 10), gapCallout('rare', 10)]).toEqual([
       {

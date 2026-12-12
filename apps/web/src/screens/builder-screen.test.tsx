@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epd } from '@chessbook/domain/chess/epd';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
 import type { San } from '@chessbook/domain/chess/san';
 import type { Uci } from '@chessbook/domain/chess/uci';
+import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { paths, routes } from '../routes';
 import { boardGestures, playOnBoard } from '../test-support/board';
+import { runFakeTime, useFakeTime } from '../test-support/fake-time';
 import { inProcessApi, parseMoves } from '../test-support/in-process-api';
 import { renderScreen, type RenderedScreen } from '../test-support/render';
 import { BuilderScreen } from './builder-screen';
@@ -29,6 +31,7 @@ const MOVES = '/api/repertoires/:id/moves';
 
 describe('BuilderScreen', () => {
   beforeEach(() => boardGestures());
+  afterEach(() => vi.useRealTimers());
 
   describe('position report', () => {
     it('should show the candidate moves and a gap for the first move of an empty repertoire', async () => {
@@ -260,7 +263,7 @@ describe('BuilderScreen', () => {
       expect({
         line: lineOf(view),
         saves: bodies(api.requestsTo('POST', MOVES)),
-        autoReplying: screen.queryByText('Playing the most likely reply…'),
+        autoReplying: screen.queryByText('Playing the only reply that needs a move…'),
         statuses: within(replies)
           .getAllByRole('button')
           .map((row) => /(Optional|Needs a move|Rare|Prepared)$/.exec(row.textContent)?.[1]),
@@ -290,6 +293,39 @@ describe('BuilderScreen', () => {
         callout: null,
         gap: null,
       });
+    });
+  });
+
+  describe('line depth', () => {
+    it('should label replies past the line depth optional', async () => {
+      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
+      await api.seed.settings({ lineDepth: LineDepth.parse(2) });
+      const white = await api.seed.repertoire('white');
+      const view = renderBuilder(white.id, '1.e4 e5');
+      await screen.findByRole('list', { name: 'Candidate moves' });
+      useFakeTime();
+
+      playOnBoard('g1', 'f3');
+      await runFakeTime(1000);
+
+      const replies = await screen.findByRole('list', { name: 'Opponent replies' });
+      expect({
+        line: lineOf(view),
+        nc6: within(replies).getByRole('button', { name: /Nc6/ }).textContent,
+      }).toEqual({ line: 'e2e4,e7e5,g1f3', nc6: expect.stringMatching(/Optional$/) });
+    });
+
+    it('should explain a position past the line depth', async () => {
+      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
+      await api.seed.settings({ lineDepth: LineDepth.parse(2) });
+      const white = await api.seed.repertoire('white');
+      renderBuilder(white.id, '1.e4 e5 2.Nf3 Nc6');
+
+      await screen.findByText('This position is past your line depth (move 2), so it is optional.');
+      expect({
+        title: screen.queryByText('No move saved here') !== null,
+        autofill: screen.queryByRole('button', { name: 'Autofill this gap' }),
+      }).toEqual({ title: true, autofill: null });
     });
   });
 
@@ -341,16 +377,53 @@ describe('BuilderScreen', () => {
   });
 
   describe('adding moves', () => {
-    it('should save a chosen candidate and play the most likely reply', async () => {
+    it('should stay on the replies after saving a move when several need one', async () => {
       const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
       const white = await api.seed.repertoire('white');
       const view = renderBuilder(white.id);
+      await screen.findByRole('list', { name: 'Candidate moves' });
+      useFakeTime();
 
-      await view.user.click(await candidateButton('e4'));
+      playOnBoard('e2', 'e4');
+      await runFakeTime(1000);
 
-      await screen.findByRole('heading', { name: 'Choose a response to 1…e5' });
+      expect({
+        heading: screen.getByRole('heading', { level: 2 }).textContent,
+        line: lineOf(view),
+        saves: bodies(api.requestsTo('POST', MOVES)),
+      }).toEqual({
+        heading: 'What will your opponent play after 1.e4?',
+        line: 'e2e4',
+        saves: [{ line: ['e2e4'] }],
+      });
+    });
+
+    it('should play the only reply that needs a move', async () => {
+      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
+      const white = await api.seed.repertoire('white');
+      await api.seed.line(white.id, '1.e4 e5 2.Nf3');
+      api.server.explorer.setLichess(epdAfter('1.e4'), e5AndC5Replies());
+      const view = renderBuilder(white.id);
+
+      await view.user.click(within(await savedMoveCard('1.e4')).getByRole('button', { name: /Continue/ }));
+
+      await screen.findByText('Playing the only reply that needs a move…');
+      await waitFor(() => expect(lineOf(view)).toBe('e2e4,c7c5'));
+    });
+
+    it('should save a chosen candidate and stay on the replies', async () => {
+      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
+      const white = await api.seed.repertoire('white');
+      const view = renderBuilder(white.id);
+      const candidate = await candidateButton('e4');
+      useFakeTime();
+
+      await view.user.click(candidate);
+      await runFakeTime(1000);
+
+      await screen.findByRole('list', { name: 'Opponent replies' });
       expect({ line: lineOf(view), saves: bodies(api.requestsTo('POST', MOVES)) }).toEqual({
-        line: 'e2e4,e7e5',
+        line: 'e2e4',
         saves: [{ line: ['e2e4'] }],
       });
     });
@@ -363,7 +436,9 @@ describe('BuilderScreen', () => {
       await screen.findByRole('list', { name: 'Candidate moves' });
       playOnBoard('e2', 'e4');
 
-      await waitFor(() => expect(lineOf(view)).toBe('e2e4,e7e5'));
+      await screen.findByRole('list', { name: 'Opponent replies' });
+      expect(lineOf(view)).toBe('e2e4');
+      await waitFor(() => expect(bodies(api.requestsTo('POST', MOVES))).toHaveLength(1));
       expect(bodies(api.requestsTo('POST', MOVES))).toEqual([{ line: ['e2e4'] }]);
     });
 
@@ -430,8 +505,9 @@ describe('BuilderScreen', () => {
 
       await view.user.click(within(await savedMoveCard('2.Nf3')).getByRole('button', { name: /Continue/ }));
 
-      // Nc6 is answered by 3.Bc4, so the most likely unanswered reply is played
-      await waitFor(() => expect(lineOf(view)).toBe('e2e4,e7e5,g1f3,d7d6'));
+      // several replies still need a move, so none is played
+      await screen.findByRole('list', { name: 'Opponent replies' });
+      expect(lineOf(view)).toBe('e2e4,e7e5,g1f3');
       expect(api.requestsTo('POST', MOVES)).toEqual([]);
     });
 
@@ -795,7 +871,7 @@ describe('BuilderScreen', () => {
       await savedMoveCard('2.Nf3');
       await view.user.keyboard('{ArrowRight}');
 
-      await waitFor(() => expect(lineOf(view)).toBe('e2e4,e7e5,g1f3,d7d6'));
+      await waitFor(() => expect(lineOf(view)).toBe('e2e4,e7e5,g1f3'));
     });
 
     it('should go back to the repertoire on Escape', async () => {
@@ -925,6 +1001,17 @@ function epdAfter(moves: string): Epd {
 
 /** Pawn on b7 able to capture on a8 and promote. */
 const PROMOTION_LINE = '1.e4 d5 2.exd5 c6 3.dxc6 Nf6 4.cxb7 Nbd7';
+
+function e5AndC5Replies() {
+  return {
+    results: { white: 900, draws: 100, black: 500 },
+    moves: [
+      { uci: 'e7e5' as Uci, san: 'e5' as San, results: { white: 600, draws: 50, black: 350 } },
+      { uci: 'c7c5' as Uci, san: 'c5' as San, results: { white: 300, draws: 50, black: 150 } },
+    ],
+    topGames: [],
+  };
+}
 
 function renderBuilder(repertoireId: string, moves = ''): RenderedScreen {
   return renderScreen(<BuilderScreen />, {

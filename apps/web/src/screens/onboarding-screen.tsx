@@ -134,7 +134,7 @@ function GuidedBuilder({ onFinish }: { readonly onFinish: (to: string) => void }
             {reached
               ? 'Nice start. Practise these moves now so they stick, or keep adding more.'
               : added === 0
-                ? 'Start your White repertoire. Pick a move from the list or play it on the board, we answer with your opponents’ most common reply.'
+                ? 'Start your White repertoire. Pick a move from the list or play it on the board, then choose which of your opponent’s replies to prepare.'
                 : `${plural(added, 'move')} added, ${FIRST_MOVES_TARGET - added} to go. Answer your opponent’s reply.`}
           </p>
         </div>

@@ -53,6 +53,8 @@ services:
 - Spaced-repetition practice (FSRS): individual moves or complete lines, hints, re-asked mistakes, daily goal, streak.
 - Chess.com + Lichess game sync: opening mistakes, unprepared opponent moves, performance by opening, build a
   repertoire from the moves you actually play.
+- Train: positions from your last 100 games (blunders, missed chances, ordinary positions, opening deviations),
+  analysed in the browser and drilled with spaced repetition.
 - PGN / Lichess study import, PGN export.
 
 ## Development

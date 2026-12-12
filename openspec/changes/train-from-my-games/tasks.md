@@ -80,7 +80,7 @@
 
 ## Documentation
 
-- [ ] Add a "Train" bullet to `## Features` in `README.md`: positions from your last 100 games (blunders, missed chances, ordinary positions, opening deviations) analysed in the browser and drilled with spaced repetition.
+- [x] Add a "Train" bullet to `## Features` in `README.md`: positions from your last 100 games (blunders, missed chances, ordinary positions, opening deviations) analysed in the browser and drilled with spaced repetition.
 
 ## Verification
 

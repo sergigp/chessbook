@@ -6,7 +6,8 @@ import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import { totalGames } from '@chessbook/domain/explorer/results';
 import type { ExplorerPosition } from '../explorer/explorer-position';
-import { GapCandidate } from './gap-candidate';
+import { isWithinLineDepth, type LineDepth } from '@chessbook/domain/settings/line-depth';
+import { byFillPriority, GapCandidate } from './gap-candidate';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
 import { isWinningFor } from './line-end';
 import { PositionIncidence } from './position-incidence';
@@ -42,6 +43,11 @@ export const RepertoireAnalysis = z.object({
   lineEnds: z.array(Epd).optional(),
 });
 export type RepertoireAnalysis = z.infer<typeof RepertoireAnalysis>;
+
+export interface AnalysisLimits {
+  readonly threshold: number;
+  readonly lineDepth: LineDepth;
+}
 
 export interface AnalysisResult {
   readonly analysis: RepertoireAnalysis;
@@ -82,26 +88,28 @@ export function replyProbabilities(epd: Epd, position: ExplorerPosition): ReplyP
  * cov(own) = mean cov(child); cov(gap) = 0; cov(opp) = Σ P(m)·(needed(child) ? cov(child) : 1) + P(unlisted).
  * With `lineEnds`, a position whose evaluation is winning for the repertoire side ends its line: cov = 1, and no gap
  * is recorded at or after it, where only stored opponent replies are walked.
+ * A position at ply ≥ 2 × lineDepth is walked the same way as an ended line, without an evaluation lookup.
  */
 export function analyseRepertoire(
   graph: RepertoireGraph,
-  threshold: number,
+  limits: AnalysisLimits,
   explorer: ExplorerSnapshot,
   lineEnds?: LineEndInputs,
 ): AnalysisResult {
-  const walk = createWalk(graph, threshold, explorer, lineEnds);
+  const walk = createWalk(graph, limits, explorer, lineEnds);
   const coverage = walk.visit(START_EPD, 1, [], 0, false);
   const complete = walk.missing.size === 0 && !walk.unavailable;
   const analysis: RepertoireAnalysis = {
     complete,
     coverage: complete ? clamp(coverage) : undefined,
     positions: Object.fromEntries(
-      [...walk.positions].map(([epd, { incidence, line }]) => [epd, { incidence: Math.min(1, incidence), line }]),
+      [...walk.positions].map(([epd, { incidence, line, ply }]) => [
+        epd,
+        { incidence: Math.min(1, incidence), line, ply },
+      ]),
     ),
     moveIncidence: Object.fromEntries(walk.moveIncidence),
-    gaps: [...walk.gaps]
-      .map((epd) => toGapCandidate(epd, walk.positions.get(epd)))
-      .toSorted((a, b) => b.incidence - a.incidence || a.line.length - b.line.length),
+    gaps: [...walk.gaps].map((epd) => toGapCandidate(epd, walk.positions.get(epd))).toSorted(byFillPriority),
     ...(walk.unevaluated.size > 0 ? { unevaluated: [...walk.unevaluated] } : {}),
     ...(walk.evaluated.size > 0 ? { evaluated: [...walk.evaluated] } : {}),
     ...(walk.endedAt.size > 0 ? { lineEnds: [...walk.endedAt] } : {}),
@@ -115,7 +123,7 @@ interface PathIncidence extends PositionIncidence {
 
 function createWalk(
   graph: RepertoireGraph,
-  threshold: number,
+  { threshold, lineDepth }: AnalysisLimits,
   explorer: ExplorerSnapshot,
   lineEnds: LineEndInputs | undefined,
 ) {
@@ -130,13 +138,14 @@ function createWalk(
   const replies = new Map<Epd, ReplyProbability[]>();
   const state = { unavailable: false };
 
-  const record = (epd: Epd, incidence: number, line: Line) => {
+  const record = (epd: Epd, incidence: number, line: Line, ply: number) => {
     const current = positions.get(epd);
     const better = !current || incidence > current.bestPath;
     positions.set(epd, {
       incidence: (current?.incidence ?? 0) + incidence,
       line: better ? line : current.line,
       bestPath: better ? incidence : current.bestPath,
+      ply: Math.min(ply, current?.ply ?? ply),
     });
   };
   const addEdge = (epd: Epd, uci: Uci, incidence: number) => {
@@ -220,9 +229,9 @@ function createWalk(
     });
 
   const visit = (epd: Epd, incidence: number, line: Line, ply: number, ended: boolean): number => {
-    record(epd, incidence, line);
+    record(epd, incidence, line, ply);
     if (ply >= MAX_PLIES) return 1;
-    const lineEnded = ended || endsHere(epd);
+    const lineEnded = ended || !isWithinLineDepth(ply, lineDepth) || endsHere(epd);
     const covered = isOwnTurn(graph, epd)
       ? visitOwn(epd, incidence, line, ply, lineEnded)
       : visitOpponent(epd, incidence, line, ply, lineEnded);

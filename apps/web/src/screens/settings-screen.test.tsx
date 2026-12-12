@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
+import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { routes } from '../routes';
 import { inProcessApi } from '../test-support/in-process-api';
@@ -81,6 +82,29 @@ describe('SettingsScreen', () => {
         lichessUsername: 'drnykterstein',
       },
     });
+  });
+
+  it('should save the line depth', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+    const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
+    await screen.findByDisplayValue('1500');
+
+    await view.user.click(radioIn('Line depth', '7 moves'));
+
+    await waitFor(() => expect(checkedIn('Line depth')).toEqual('7 moves'));
+    expect(api.requestsTo('PATCH', '/api/settings').map((request) => request.body)).toEqual([{ lineDepth: 7 }]);
+  });
+
+  it('should show a custom line depth as read-only', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true, lineDepth: LineDepth.parse(8) });
+    const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
+
+    await view.user.click(await screen.findByRole('radio', { name: 'Custom — 8 moves' }));
+
+    expect(checkedIn('Line depth')).toEqual('Custom — 8 moves');
+    expect(api.requestsTo('PATCH', '/api/settings')).toEqual([]);
   });
 
   it('should save the rating when the slider is released', async () => {

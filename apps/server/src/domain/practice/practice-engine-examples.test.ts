@@ -1,3 +1,4 @@
+import { NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
 import { describe, expect, it } from 'vitest';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
 import type { Epd } from '@chessbook/domain/chess/epd';
@@ -227,7 +228,7 @@ function graphOf(side: Side, lines: readonly string[], probabilities = new Map()
       });
     }
   }
-  return buildPracticeGraph({ id: REPERTOIRE, side }, [...moves.values()], probabilities);
+  return buildPracticeGraph({ id: REPERTOIRE, side }, [...moves.values()], probabilities, NO_LINE_LIMIT);
 }
 
 /** Id of the last move of a comma separated line. */

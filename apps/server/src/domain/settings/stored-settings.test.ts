@@ -17,7 +17,7 @@ describe('settingsOrDefaults', () => {
       onboarded: true,
     });
 
-    expect(settingsOrDefaults(stored)).toEqual({ ...stored, theme: 'dark', winningThreshold: 1.5 });
+    expect(settingsOrDefaults(stored)).toEqual({ ...stored, theme: 'dark', winningThreshold: 1.5, lineDepth: 10 });
   });
 
   it('should fill a missing winning threshold with the default', () => {

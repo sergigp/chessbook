@@ -10,7 +10,7 @@ import { findRepertoire } from '../repertoire/repertoire-lookup';
 import { removeMoves } from '../repertoire/move-removal';
 
 export interface Trimmer {
-  /** Removes non-manual subtrees below threshold/2 (plus orphans); a dry run only counts them. */
+  /** Removes non-manual subtrees below threshold/2 or past the line depth (plus orphans); a dry run only counts them. */
   trim(id: RepertoireId, dryRun: boolean): Promise<Result<RepertoireDelta, RepertoireNotFound>>;
 }
 
@@ -23,8 +23,8 @@ export function createTrimmer(deps: {
     trim: (id, dryRun) =>
       Result.gen(async function* () {
         const repertoire = yield* await findRepertoire(deps.repertoires, id);
-        const { graph, analysis, threshold } = await deps.coverage.analyse(repertoire);
-        const removed = selectTrimmable(graph, analysis, threshold);
+        const { graph, analysis, threshold, lineDepth } = await deps.coverage.analyse(repertoire);
+        const removed = selectTrimmable(graph, analysis, { threshold, lineDepth });
         if (!dryRun) await deps.transactor.run((scope) => removeMoves(scope, removed));
         return Result.ok({ added: 0, removed: removed.length });
       }),

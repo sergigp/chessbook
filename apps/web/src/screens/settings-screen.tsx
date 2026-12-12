@@ -7,6 +7,7 @@ import { Breadcrumb } from '../components/breadcrumb';
 import { useResetPractice } from '../queries/practice';
 import { useSettings, useUpdateSettings } from '../queries/settings';
 import { CoverageDepthPicker } from '../components/repertoire/coverage-depth-picker';
+import { LineDepthPicker } from '../components/repertoire/line-depth-picker';
 import { RadioList } from '../components/ui/radio-list';
 import { RatingFields } from '../components/repertoire/rating-fields';
 import { TextField } from '../components/ui/text-field';
@@ -52,7 +53,7 @@ const ANIMATION_OPTIONS: readonly { readonly id: AnimationSpeed; readonly label:
   { id: 'slow', label: 'Slow' },
 ];
 
-/** `/settings`: rating, coverage depth, practice, board and accounts; reset learning. */
+/** `/settings`: rating, coverage depth, line depth, practice, board and accounts; reset learning. */
 export function SettingsScreen() {
   const { settings } = useSettings();
   const update = useUpdateSettings();
@@ -88,6 +89,13 @@ export function SettingsScreen() {
           value={settings.coverageThreshold}
           onChange={(threshold) => threshold && save({ coverageThreshold: threshold })}
         />
+      </Card>
+
+      <Card title="Line depth">
+        <p className={page.muted}>
+          How many moves of each line to prepare. Positions past it are optional. Each repertoire can override this.
+        </p>
+        <LineDepthPicker value={settings.lineDepth} onChange={(lineDepth) => lineDepth && save({ lineDepth })} />
       </Card>
 
       <Card title="Winning lines">

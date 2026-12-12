@@ -77,9 +77,7 @@ that ply if the position is needed and as `none` otherwise.
 - **THEN** the review is kind `none` at that ply
 
 ### Requirement: Needed position
-The system SHALL deem a position needed when its incidence, the product of the explorer share of every opponent move
-up to and including the one reaching it, is at least the repertoire's coverage threshold (or the global one when the
-repertoire has none); explorer data is read only from cache, for the user's rating band.
+The system SHALL deem a position needed when it is reached after fewer than 2 × the repertoire's line depth plies (or the global one when the repertoire has none) and its incidence, the product of the explorer share of every opponent move up to and including the one reaching it, is at least the repertoire's coverage threshold (or the global one when the repertoire has none); explorer data is read only from cache, for the user's rating band.
 
 #### Scenario: Common unprepared reply
 - **WHEN** the repertoire has `1.e4 e5 2.Nf3`, explorer data after `1.e4` gives `c5` 40 of 91 games and the game went
@@ -90,9 +88,14 @@ repertoire has none); explorer data is read only from cache, for the user's rati
 - **WHEN** `a5` was played in 1 of 1000 explorer games and the game went `1.e4 a5`
 - **THEN** the review is `{ kind: none, ply: 1 }`
 
+#### Scenario: Novelty past the line depth
+- **WHEN** the line depth is 1, the repertoire has `1.e4 e5 2.Nf3 Nc6`, and the game went `1.e4 e5 2.Nf3 d6` with
+  `d6` common in the explorer
+- **THEN** the review is `{ kind: none, ply: 3 }`
+
 ### Requirement: Unknown incidence
 The system SHALL, when any opponent move share along the line is unknown, deem the position needed only if it is
-reached before ply 16.
+reached before ply 16 and within the line depth.
 
 #### Scenario: Early novelty without explorer data
 - **WHEN** a Black repertoire covers only `1.e4 c5`, the game started `1.d4` and nothing is cached for the start

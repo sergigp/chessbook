@@ -5,6 +5,7 @@ import BetterSqlite3 from 'better-sqlite3';
 import { Kysely, SqliteDialect, sql } from 'kysely';
 import { Migrator, type MigrationProvider } from 'kysely/migration';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createSqliteRepertoireRepository } from '../repositories/sqlite-repertoire-repository';
 import { openDatabase, type Database } from './database';
 import type { DatabaseSchema } from './database-schema';
 import { migrations } from './migrations';
@@ -28,6 +29,7 @@ const EXPECTED_SCHEMA: ExpectedSchema = {
     name: 'not null',
     side: 'not null',
     coverage_threshold: 'nullable',
+    line_depth: 'nullable',
     created_at: 'not null',
   },
   repertoire_move: {
@@ -142,10 +144,29 @@ describe('database', () => {
 
       expect(await schemaOf(db)).toEqual(EXPECTED_SCHEMA);
       expect(await appliedMigrations(db)).toEqual(MIGRATION_NAMES);
-      expect(await rowsOf(db, Object.keys(seeded))).toEqual(seeded);
+      // 0003_line_depth drops the cached analyses
+      expect(await rowsOf(db, Object.keys(seeded))).toEqual({
+        ...seeded,
+        ...(seeded.coverage_cache ? { coverage_cache: [] } : {}),
+      });
       await db.destroy();
     },
   );
+
+  it('should add the line depth column and drop cached analyses when upgrading', async () => {
+    const path = databasePath();
+    const old = await openAtVersion(path, '0002_train');
+    await seedExistingTables(old);
+    await old.destroy();
+
+    const db = await openDatabase(path);
+
+    expect(await createSqliteRepertoireRepository(db).list()).toEqual([
+      { id: 'white-1', name: 'White openings', side: 'white', coverageThreshold: 0.01, createdAt: NOW },
+    ]);
+    expect(await rowsOf(db, ['coverage_cache'])).toEqual({ coverage_cache: [] });
+    await db.destroy();
+  });
 
   it('should keep data and change nothing when migrations run again on reopen', async () => {
     const path = databasePath();
@@ -272,7 +293,7 @@ async function seedExistingTables(db: Database): Promise<Record<string, unknown[
       .insertInto(table as keyof DatabaseSchema)
       .values(row as never)
       .execute();
-    seeded[table] = [row];
+    seeded[table] = [table === 'repertoire' ? { ...row, line_depth: null } : row];
   }
   return seeded;
 }

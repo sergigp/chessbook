@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { isWithinLineDepth } from '@chessbook/domain/settings/line-depth';
 import { START_EPD } from '@chessbook/domain/chess/epd';
 import { playLine, sideToMove } from '@chessbook/domain/chess/position';
 import { opposite, type Side } from '@chessbook/domain/chess/side';
@@ -27,9 +28,9 @@ import { Icon } from '../ui/icon';
 import { PanelSection } from '../ui/panel-section';
 import { useToast } from '../../hooks/use-toast';
 import { Toggle } from '../ui/toggle';
-import { chooseAutoReply } from '../../lib/auto-reply';
+import { autoPlayedReply, chooseAutoReply } from '../../lib/auto-reply';
 import { builderArrows } from '../../lib/builder-arrows';
-import { autofillTarget, gapCallout, isPositionNeeded } from '../../lib/builder-gap';
+import { autofillTarget, gapCallout, positionNeed } from '../../lib/builder-gap';
 import { builderSubtitle, builderTitle } from '../../lib/builder-heading';
 import { builderMoves } from '../../lib/builder-moves';
 import { lichessAnalysisUrl } from '../../lib/lichess-analysis';
@@ -70,6 +71,8 @@ export interface BuilderViewProps {
   readonly onNavigate: (line: Uci[]) => void;
   /** coverage threshold of the repertoire (decides which replies need an answer) */
   readonly threshold?: number | undefined;
+  /** line depth of the repertoire (positions past it are optional) */
+  readonly lineDepth?: number | undefined;
   readonly biggestGap?: Gap | undefined;
   /** gap / autofill tools in the panel (off in onboarding) */
   readonly tools?: boolean;
@@ -86,11 +89,11 @@ export interface BuilderViewProps {
 
 /**
  * The repertoire builder: board + eval + move list on the left, the position report on the right. Own turn: choose or
- * play a move (saved optimistically, then the most likely unanswered reply is auto-played); opponent turn: pick which
- * reply to prepare against.
+ * play a move (saved optimistically; a reply is auto-played only when it is the single one needing a move); opponent
+ * turn: pick which reply to prepare against.
  */
 export function BuilderView(props: BuilderViewProps) {
-  const { repertoireId, side, line, onNavigate, threshold, biggestGap, tools = true } = props;
+  const { repertoireId, side, line, onNavigate, threshold, lineDepth, biggestGap, tools = true } = props;
   const toast = useToast();
   const { settings } = useSettings();
   const key = lineKey(line);
@@ -134,9 +137,12 @@ export function BuilderView(props: BuilderViewProps) {
   const { savedMine, enabledSaved, savedUcis, candidates } = builderMoves(report, myTurn);
   const incidence = report?.incidence;
   const lineEnded = lineEnd !== undefined;
-  const upcoming =
-    !myTurn && report ? chooseAutoReply(report.candidates, answered, incidence, threshold, lineEnded) : undefined;
-  const { autoReplying, armFor } = useAutoReply(line, upcoming, onNavigate);
+  /** the positions the opponent replies reach are past the line depth */
+  const repliesPastDepth = lineDepth !== undefined && !isWithinLineDepth(line.length + 1, lineDepth);
+  const replyTo = !myTurn ? report?.candidates : undefined;
+  const upcoming = replyTo && chooseAutoReply(replyTo, answered, incidence, threshold, lineEnded);
+  const autoPlayed = replyTo && autoPlayedReply(replyTo, answered, incidence, threshold, lineEnded || repliesPastDepth);
+  const { autoReplying, armFor } = useAutoReply(line, autoPlayed, onNavigate);
 
   const go = (next: Uci[], autoReply = false) => {
     setHovered(undefined);
@@ -223,14 +229,14 @@ export function BuilderView(props: BuilderViewProps) {
     plans: plansOn ? (plans.data ?? []) : [],
     saved: enabledSaved.map((move) => move.uci),
     hovered,
-    upcoming: autoReplying ? upcoming : undefined,
+    upcoming: autoReplying ? autoPlayed : undefined,
   });
   const useEngineScore = engineOn && engine.depth >= 10;
   const score = useEngineScore ? engine : report?.evaluation;
   const lastIndex = line.length - 1;
   const lastSan = played.at(-1)?.san;
   const isGap = myTurn && report !== undefined && enabledSaved.length === 0;
-  const callout = gapCallout(isPositionNeeded(incidence, threshold));
+  const callout = gapCallout(positionNeed(incidence, threshold, line.length, lineDepth), lineDepth);
   const atBiggestGap = biggestGap !== undefined && lineKey(biggestGap.line) === key;
   const orientation: Side = flipped ? opposite(side) : side;
 
@@ -358,12 +364,12 @@ export function BuilderView(props: BuilderViewProps) {
       ) : (
         <>
           {lineEndCallout}
-          {autoReplying && <p className={styles.streaming}>Playing the most likely reply…</p>}
+          {autoReplying && <p className={styles.streaming}>Playing the only reply that needs a move…</p>}
           <ReplyList
             key={key}
             replies={report.candidates}
-            statusOf={(reply) => replyStatus(reply, answered, incidence, threshold, lineEnded)}
-            upcoming={autoReplying ? upcoming : undefined}
+            statusOf={(reply) => replyStatus(reply, answered, incidence, threshold, lineEnded || repliesPastDepth)}
+            upcoming={autoReplying ? autoPlayed : undefined}
             currentOpening={openingName}
             onChoose={(uci) => go([...line, uci])}
             onHover={(uci) => {

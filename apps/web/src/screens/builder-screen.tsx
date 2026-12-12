@@ -67,6 +67,7 @@ export function BuilderScreen() {
           line={line}
           onNavigate={onNavigate}
           threshold={data.threshold}
+          lineDepth={data.lineDepth}
           biggestGap={data.biggestGap}
           backTo={routes.repertoire(id)}
         />

@@ -1,3 +1,4 @@
+import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
@@ -474,6 +475,83 @@ describe('games routes', () => {
     });
     expect(await games.list()).toEqual([
       { ...storedGame(game, 'black'), review: { repertoireId: BLACK_REPERTOIRE, kind: 'gap', ply: 0 } },
+    ]);
+  });
+
+  it('should not detect a gap past the line depth', async () => {
+    const db = await testDatabase();
+    const games = createSqliteGameRepository(db);
+    const settings = createSqliteSettingsRepository(db);
+    await settings.save(settingsWith({ chesscomUsername: 'me', lineDepth: LineDepth.parse(1) }));
+    await seedRepertoire(db, WHITE_REPERTOIRE, 'white', [['e2e4', 'e7e5', 'g1f3', 'b8c6']]);
+    const game = importedGame('chesscom', 'g1', { sans: ['e4', 'e5', 'Nf3', 'd6'] });
+    const reviewer = createGameReviewer({
+      games,
+      repertoires: createSqliteRepertoireRepository(db),
+      repertoireMoves: createSqliteRepertoireMoveRepository(db),
+      transactor: createSqliteTransactor(db),
+      settings,
+      explorer: fakeExplorerClient({
+        lichess: {
+          [epdAfter(['e2e4'])]: explorerPosition({ e7e5: 100 }),
+          [epdAfter(['e2e4', 'e7e5', 'g1f3'])]: explorerPosition({ b8c6: 50, d7d6: 50 }),
+        },
+      }),
+      openingBook: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+    });
+    const synchronizer = createGameSynchronizer({
+      sources: [fakeGameSource('chesscom', [game])],
+      games,
+      settings,
+      reviewer,
+    });
+    const app = gamesRouterWith(db, { synchronizer });
+
+    const response = await app.request('/sync', { method: 'POST' });
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { fetched: 1, added: 1, mistakes: 0, gaps: 0, errors: [] },
+    });
+    expect(await games.list()).toEqual([
+      { ...storedGame(game, 'white'), review: { repertoireId: WHITE_REPERTOIRE, kind: 'none', ply: 3 } },
+    ]);
+  });
+
+  it('should not treat an early novelty without explorer data past the line depth as a gap', async () => {
+    const db = await testDatabase();
+    const games = createSqliteGameRepository(db);
+    const settings = createSqliteSettingsRepository(db);
+    await settings.save(settingsWith({ chesscomUsername: 'me', lineDepth: LineDepth.parse(1) }));
+    await seedRepertoire(db, BLACK_REPERTOIRE, 'black', [['e2e4', 'e7e5']]);
+    const game = importedGame('chesscom', 'g1', { white: 'rival', black: 'me', sans: ['e4', 'e5', 'd4'] });
+    const reviewer = createGameReviewer({
+      games,
+      repertoires: createSqliteRepertoireRepository(db),
+      repertoireMoves: createSqliteRepertoireMoveRepository(db),
+      transactor: createSqliteTransactor(db),
+      settings,
+      explorer: fakeExplorerClient({}),
+      openingBook: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+    });
+    const synchronizer = createGameSynchronizer({
+      sources: [fakeGameSource('chesscom', [game])],
+      games,
+      settings,
+      reviewer,
+    });
+    const app = gamesRouterWith(db, { synchronizer });
+
+    const response = await app.request('/sync', { method: 'POST' });
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { fetched: 1, added: 1, mistakes: 0, gaps: 0, errors: [] },
+    });
+    expect(await games.list()).toEqual([
+      { ...storedGame(game, 'black'), review: { repertoireId: BLACK_REPERTOIRE, kind: 'none', ply: 2 } },
     ]);
   });
 

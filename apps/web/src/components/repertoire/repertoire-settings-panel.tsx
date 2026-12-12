@@ -5,6 +5,7 @@ import type { RepertoirePatch } from '../../api/repertoires';
 import { routes } from '../../routes';
 import { useSettings } from '../../queries/settings';
 import { CoverageDepthPicker } from './coverage-depth-picker';
+import { LineDepthPicker } from './line-depth-picker';
 import { plural } from '../../lib/plural';
 import { repertoireConfirmCopy, type RepertoireConfirm } from '../../lib/repertoire-confirm';
 import { TextField } from '../ui/text-field';
@@ -21,7 +22,7 @@ import { Card } from '../ui/card';
 import { useToast } from '../../hooks/use-toast';
 import styles from './repertoire.module.css';
 
-/** Name, coverage depth, import / export and the danger zone of one repertoire. */
+/** Name, coverage depth, line depth, import / export and the danger zone of one repertoire. */
 export function RepertoireSettingsPanel({ overview }: { readonly overview: RepertoireOverview }) {
   const id = overview.id;
   const navigate = useNavigate();
@@ -110,6 +111,15 @@ export function RepertoireSettingsPanel({ overview }: { readonly overview: Reper
           value={overview.ownThreshold}
           globalThreshold={settings.coverageThreshold}
           onChange={(threshold) => save({ coverageThreshold: threshold ?? null })}
+        />
+      </Card>
+
+      <Card title="Line depth">
+        <p className={styles.metricNote}>How many moves of each line to prepare. Positions past it are optional.</p>
+        <LineDepthPicker
+          value={overview.ownLineDepth}
+          globalLineDepth={settings.lineDepth}
+          onChange={(lineDepth) => save({ lineDepth: lineDepth ?? null })}
         />
       </Card>
 

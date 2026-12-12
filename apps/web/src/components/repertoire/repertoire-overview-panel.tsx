@@ -1,3 +1,4 @@
+import { lineDepthNote } from '../../lib/line-depth-note';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { RepertoireOverview } from '@chessbook/domain/repertoire/repertoire-overview';
@@ -58,7 +59,8 @@ export function RepertoireOverviewPanel({
           </div>
           <ProgressBar value={coverage ?? 0} hideValue label="Coverage" />
           <p className={styles.metricNote}>
-            Covers the positions you reach in at least 1 in {Math.round(1 / overview.threshold)} games.
+            Covers the positions you reach in at least 1 in {Math.round(1 / overview.threshold)} games
+            {lineDepthNote(overview.lineDepth)}.
             {overview.biggestGap && (
               <>
                 {' '}

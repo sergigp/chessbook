@@ -22,6 +22,7 @@ export interface MoveRef {
 export interface RepertoirePatch {
   readonly name?: string;
   readonly coverageThreshold?: number | null;
+  readonly lineDepth?: number | null;
 }
 
 export function listRepertoires(): Promise<RepertoireSummary[]> {

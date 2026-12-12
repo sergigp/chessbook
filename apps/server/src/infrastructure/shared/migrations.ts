@@ -157,4 +157,11 @@ export const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+  '0003_line_depth': {
+    async up(db: Kysely<unknown>) {
+      await db.schema.alterTable('repertoire').addColumn('line_depth', 'integer').execute();
+      // analyses cached before the line depth existed are recomputed
+      await sql`delete from coverage_cache`.execute(db);
+    },
+  },
 };

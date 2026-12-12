@@ -71,7 +71,7 @@ async function summaryOf(deps: RepertoireOverviewerDeps, analysed: AnalysedReper
 
 function overviewOf(
   deps: RepertoireOverviewerDeps,
-  { repertoire, analysis, threshold, updating }: AnalysedRepertoire,
+  { repertoire, analysis, threshold, lineDepth, updating }: AnalysedRepertoire,
   progress: RepertoireProgress,
   stats: RepertoireStats | undefined,
 ): RepertoireOverview {
@@ -82,6 +82,8 @@ function overviewOf(
     side: repertoire.side,
     threshold,
     ownThreshold: repertoire.coverageThreshold,
+    lineDepth,
+    ownLineDepth: repertoire.lineDepth,
     coverage: analysis.coverage,
     ...progress,
     biggestGap: biggestGap && describeGap(biggestGap, (epds) => deps.openings.nameAlong(epds)?.name),

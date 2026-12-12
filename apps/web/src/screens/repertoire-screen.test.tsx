@@ -73,7 +73,7 @@ describe('RepertoireScreen', () => {
     }).toEqual({
       subtitle: 'Playing white, 2 moves saved',
       coverage: '60',
-      note: 'Covers the positions you reach in at least 1 in 150 games. Biggest gap: 1.e4 c5 (40%).',
+      note: 'Covers the positions you reach in at least 1 in 150 games, up to move 10. Biggest gap: 1.e4 c5 (40%).',
       build: routes.build(white.id, parseMoves('1.e4 c5')),
       learn: 'Continue learning (2 due)',
       learnHref: routes.practice({ repertoireId: white.id }),
@@ -243,6 +243,28 @@ describe('RepertoireScreen', () => {
     }).toEqual({
       shownGlobal: 'Use my global setting1 in 300 gamesFollows the coverage depth in Settings.',
       sent: [{ coverageThreshold: 1 / 400 }, { coverageThreshold: null }],
+    });
+  });
+
+  it('should save a line depth override and go back to the global setting', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    const white = await api.seed.repertoire('white', 'Italian');
+    const view = renderScreen(<RepertoireScreen />, { route: routes.repertoireSettings(white.id), path: SETTINGS });
+    const depth = await screen.findByRole('radiogroup', { name: 'Line depth' });
+    const global = await within(depth).findByRole('radio', { name: /Use my global setting/ });
+    const shownGlobal = global.textContent;
+
+    await view.user.click(within(depth).getByRole('radio', { name: '7 moves' }));
+    await waitFor(() => expect(api.requestsTo('PATCH', '/api/repertoires/:id')).toHaveLength(1));
+    await view.user.click(global);
+    await waitFor(() => expect(api.requestsTo('PATCH', '/api/repertoires/:id')).toHaveLength(2));
+
+    expect({
+      shownGlobal,
+      sent: api.requestsTo('PATCH', '/api/repertoires/:id').map((request) => request.body),
+    }).toEqual({
+      shownGlobal: 'Use my global setting10 moves',
+      sent: [{ lineDepth: 7 }, { lineDepth: null }],
     });
   });
 

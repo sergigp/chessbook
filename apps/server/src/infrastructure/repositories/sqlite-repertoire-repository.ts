@@ -39,6 +39,7 @@ function toRepertoire(row: DatabaseSchema['repertoire']): Repertoire {
     name: row.name,
     side: row.side,
     coverageThreshold: row.coverage_threshold ?? undefined,
+    lineDepth: row.line_depth ?? undefined,
     createdAt: row.created_at,
   });
 }
@@ -49,6 +50,7 @@ function toRow(repertoire: Repertoire): DatabaseSchema['repertoire'] {
     name: repertoire.name,
     side: repertoire.side,
     coverage_threshold: repertoire.coverageThreshold ?? null,
+    line_depth: repertoire.lineDepth ?? null,
     created_at: repertoire.createdAt,
   };
 }

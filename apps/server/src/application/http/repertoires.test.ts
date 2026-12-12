@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { PracticeSessionId } from '@chessbook/domain/practice/practice-session-id';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
+import { LineDepth } from '@chessbook/domain/settings/line-depth';
+import { TreeNode } from '@chessbook/domain/repertoire/tree-node';
 import { CoverageThreshold } from '@chessbook/domain/settings/coverage-threshold';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
 import { RepertoireName } from '@chessbook/domain/repertoire/repertoire-name';
 import { NoteText } from '@chessbook/domain/repertoire/note-text';
 import type { Epd } from '@chessbook/domain/chess/epd';
 import type { Line } from '@chessbook/domain/chess/line';
-import { playLine, playUci } from '@chessbook/domain/chess/position';
+import { legalUcis, playLine, playUci, sideToMove } from '@chessbook/domain/chess/position';
 import type { San } from '@chessbook/domain/chess/san';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
@@ -182,6 +184,37 @@ describe('repertoire routes', () => {
       body: { id: white.id, name: white.name, side: 'white' },
     });
     expect(await repertoires.list()).toEqual([white]);
+  });
+
+  it('should set and reset the line depth of a repertoire', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert(white);
+    const manager = createRepertoireManager({ repertoires, ids: sequentialIds(), clock: fixedClock(NOW) });
+    const app = repertoiresRouterWith(db, { manager });
+
+    const set = await app.request('/white-1', json('PATCH', { lineDepth: 7 }));
+    const stored = await repertoires.list();
+    const reset = await app.request('/white-1', json('PATCH', { lineDepth: null }));
+
+    const body = { id: white.id, name: white.name, side: 'white' };
+    expect([
+      { status: set.status, body: await set.json() },
+      { status: reset.status, body: await reset.json() },
+    ]).toEqual([
+      { status: 200, body: { ...body, lineDepth: 7 } },
+      { status: 200, body },
+    ]);
+    expect([stored, await repertoires.list()]).toEqual([[{ ...white, lineDepth: 7 }], [white]]);
+  });
+
+  it('should fail to set a line depth outside 1 to 60', async () => {
+    const db = await openDatabaseUnmigrated();
+    const app = repertoiresRouterWith(db, {});
+
+    const response = await app.request('/white-1', json('PATCH', { lineDepth: 0 }));
+
+    expect(response.status).toEqual(400);
   });
 
   it('should delete a repertoire', async () => {
@@ -426,6 +459,7 @@ describe('repertoire routes', () => {
         name: 'White openings',
         side: 'white',
         threshold: 1 / 150,
+        lineDepth: 10,
         coverage: ONBOARDING_COVERAGE,
         mastery: 0,
         savedCount: 4,
@@ -484,6 +518,7 @@ describe('repertoire routes', () => {
         name: 'White openings',
         side: 'white',
         threshold: 1 / 150,
+        lineDepth: 10,
         ownThreshold: 1 / 150,
         coverage: 0,
         mastery: 0,
@@ -494,6 +529,52 @@ describe('repertoire routes', () => {
         updating: false,
       },
     });
+  });
+
+  it('should give the effective and own line depth in the overview', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(5) });
+    await repertoires.insert(black);
+    const explorer = fakeExplorerClient();
+    const overviewer = createRepertoireOverviewer({
+      repertoires,
+      cards: createSqliteSrsCardRepository(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      openings: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { overviewer });
+
+    const own = await app.request('/white-1/overview');
+    const global = await app.request('/black-1/overview');
+
+    const counts = { mastery: 0, savedCount: 0, autofilledCount: 0, dueCount: 0 };
+    expect([await own.json(), await global.json()]).toEqual([
+      {
+        id: 'white-1',
+        name: white.name,
+        side: 'white',
+        threshold: 1 / 150,
+        lineDepth: 5,
+        ownLineDepth: 5,
+        coverage: 0,
+        ...counts,
+        biggestGap: { epd: epdOf(''), line: [], sanLine: [], incidence: 1 },
+        updating: false,
+      },
+      {
+        id: 'black-1',
+        name: black.name,
+        side: 'black',
+        threshold: 1 / 150,
+        lineDepth: 10,
+        ...counts,
+        updating: true,
+      },
+    ]);
   });
 
   it('should report updating and prefetch positions missing from the explorer cache', async () => {
@@ -522,6 +603,7 @@ describe('repertoire routes', () => {
         name: 'White openings',
         side: 'white',
         threshold: 1 / 150,
+        lineDepth: 10,
         mastery: 0,
         savedCount: 1,
         autofilledCount: 0,
@@ -570,6 +652,7 @@ describe('repertoire routes', () => {
         name: 'White openings',
         side: 'white',
         threshold: 1 / 150,
+        lineDepth: 10,
         coverage: ONBOARDING_COVERAGE,
         mastery: (e4 * e4Recall + nf3 * nf3Recall) / (e4 + nf3 + bc4 + d3),
         savedCount: 4,
@@ -1241,6 +1324,175 @@ describe('repertoire routes', () => {
     });
   });
 
+  it('should list the shorter line first among equally frequent gaps', async () => {
+    const db = await testDatabase();
+    await createSqliteRepertoireRepository(db).insert(white);
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    const explorer = fakeExplorerClient({
+      lichess: {
+        [epdOf('e2e4')]: position('e2e4', [
+          ['e7e5', 500, 0.5],
+          ['c7c5', 500, 0.5],
+        ]),
+        [epdOf('e2e4,e7e5,g1f3')]: position('e2e4,e7e5,g1f3', [['b8c6', 1000, 0.5]]),
+      },
+    });
+    const app = repertoiresRouterWith(db, { coverage: coverageCalculator(db, { explorer }) });
+
+    const response = await app.request('/white-1/gaps?limit=100');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        { epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], sanLine: ['e4', 'c5'], incidence: 0.5 },
+        {
+          epd: epdOf('e2e4,e7e5,g1f3,b8c6'),
+          line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'],
+          sanLine: ['e4', 'e5', 'Nf3', 'Nc6'],
+          incidence: 0.5,
+        },
+      ],
+    });
+  });
+
+  it('should not list a gap past the line depth', async () => {
+    const db = await testDatabase();
+    await createSqliteRepertoireRepository(db).insert({ ...white, lineDepth: LineDepth.parse(2) });
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    const coverage = coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: depthPositions() }) });
+    const app = repertoiresRouterWith(db, { coverage });
+
+    const response = await app.request('/white-1/gaps?limit=100');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [{ epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], sanLine: ['e4', 'c5'], incidence: 0.4 }],
+    });
+  });
+
+  it('should list a gap at my last move within the line depth', async () => {
+    const db = await testDatabase();
+    await createSqliteRepertoireRepository(db).insert({ ...black, lineDepth: LineDepth.parse(2) });
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(black, 'e2e4,e7e5'));
+    const coverage = coverageCalculator(db, {
+      explorer: fakeExplorerClient({
+        lichess: {
+          [epdOf('')]: position('', [['e2e4', 1000, 0.5]]),
+          [epdOf('e2e4,e7e5')]: position('e2e4,e7e5', [['g1f3', 1000, 0.5]]),
+        },
+      }),
+    });
+    const app = repertoiresRouterWith(db, { coverage });
+
+    const response = await app.request('/black-1/gaps?limit=100');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        { epd: epdOf('e2e4,e7e5,g1f3'), line: ['e2e4', 'e7e5', 'g1f3'], sanLine: ['e4', 'e5', 'Nf3'], incidence: 1 },
+      ],
+    });
+  });
+
+  it('should count positions past the line depth as covered', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    await repertoires.insert({ ...white, id: black.id, lineDepth: LineDepth.parse(10) });
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await moves.insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    await moves.insert(lineMoves({ ...white, id: black.id }, 'e2e4,e7e5,g1f3'));
+    const explorer = fakeExplorerClient({ lichess: depthPositions() });
+    const overviewer = createRepertoireOverviewer({
+      repertoires,
+      cards: createSqliteSrsCardRepository(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      openings: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { overviewer });
+
+    const shallow = await app.request('/white-1/overview');
+    const deep = await app.request('/black-1/overview');
+
+    const body = {
+      name: white.name,
+      side: 'white',
+      threshold: 1 / 150,
+      mastery: 0,
+      savedCount: 2,
+      autofilledCount: 0,
+      dueCount: 2,
+      updating: true,
+    };
+    expect([await shallow.json(), await deep.json()]).toEqual([
+      {
+        ...body,
+        id: 'white-1',
+        lineDepth: 2,
+        ownLineDepth: 2,
+        coverage: expect.closeTo(0.6) as number,
+        biggestGap: { epd: epdOf('e2e4,c7c5'), line: ['e2e4', 'c7c5'], sanLine: ['e4', 'c5'], incidence: 0.4 },
+      },
+      {
+        ...body,
+        id: 'black-1',
+        lineDepth: 10,
+        ownLineDepth: 10,
+        coverage: expect.closeTo(0) as number,
+        biggestGap: {
+          epd: epdOf('e2e4,e7e5,g1f3,b8c6'),
+          line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'],
+          sanLine: ['e4', 'e5', 'Nf3', 'Nc6'],
+          incidence: 0.6,
+        },
+      },
+    ]);
+  });
+
+  it('should recompute the analysis when the line depth changes', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert(white);
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3'));
+    const positions = depthPositions();
+    const explorer = networkExplorer(positions, Object.keys(positions) as Epd[]);
+    const app = repertoiresRouterWith(db, { coverage: coverageCalculator(db, { explorer }) });
+
+    const before = await app.request('/white-1/gaps?limit=1');
+    await repertoires.save({ ...white, lineDepth: LineDepth.parse(2) });
+    const after = await app.request('/white-1/gaps?limit=1');
+
+    expect({ before: await before.json(), after: await after.json() }).toEqual({
+      before: [expect.objectContaining({ line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'] })],
+      after: [expect.objectContaining({ line: ['e2e4', 'c7c5'] })],
+    });
+    expect(explorer.networkRequests).toEqual([]);
+  });
+
+  it('should not tag a gap past the line depth in the tree', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    await createSqliteRepertoireMoveRepository(db).insert(lineMoves(white, 'e2e4,e7e5,g1f3,b8c6'));
+    const treeBuilder = createTreeBuilder({
+      repertoires,
+      cards: createSqliteSrsCardRepository(db),
+      coverage: coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: depthPositions() }) }),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { treeBuilder });
+
+    const response = await app.request('/white-1/tree');
+
+    const tree = TreeNode.array().parse(await response.json());
+    expect(tree[0]?.children[0]?.children[0]?.children[0]).toEqual(
+      expect.objectContaining({ uci: 'b8c6', gap: false }),
+    );
+  });
+
   it('should not list a gap whose position is winning', async () => {
     const db = await testDatabase();
     await createSqliteRepertoireRepository(db).insert(white);
@@ -1486,6 +1738,7 @@ describe('repertoire routes', () => {
         name: 'White openings',
         side: 'white',
         threshold: 1 / 150,
+        lineDepth: 10,
         coverage: 0,
         mastery: 0,
         savedCount: 0,
@@ -1887,6 +2140,266 @@ describe('repertoire routes', () => {
     });
   });
 
+  it('should fill the most frequent positions first when the budget runs out', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.05) });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = networkExplorer(
+      {
+        ...autofillPositions(),
+        [epdOf('e2e4,c7c5')]: position('e2e4,c7c5', [['g1f3', 1000, 0.6]]),
+      },
+      [epdOf('e2e4')],
+    );
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    // 1…e5, the replies to 2.Bc4 and 1…c5 take one lookup each
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE, maxLookups: 3 }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 6, removed: 0, remaining: true },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'e2e4'),
+      autofilled('e2e4,e7e5', 'id-1'),
+      autofilled('e2e4,e7e5,f1c4', 'id-2'),
+      autofilled('e2e4,e7e5,f1c4,g8f6', 'id-3'),
+      autofilled('e2e4,e7e5,f1c4,b8c6', 'id-4'),
+      autofilled('e2e4,c7c5', 'id-5'),
+      autofilled('e2e4,c7c5,g1f3', 'id-6'),
+    ]);
+  });
+
+  it('should stop autofilling at the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({
+      ...white,
+      coverageThreshold: CoverageThreshold.parse(0.05),
+      lineDepth: LineDepth.parse(2),
+    });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = fakeExplorerClient({ lichess: autofillPositions() });
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request(
+      '/white-1/autofill',
+      json('POST', { weights: MOST_EFFECTIVE, gapEpd: epdOf('e2e4,e7e5') }),
+    );
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 2, removed: 0, remaining: false },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'e2e4'),
+      autofilled('e2e4,e7e5', 'id-1'),
+      autofilled('e2e4,e7e5,f1c4', 'id-2'),
+    ]);
+  });
+
+  it('should not look up the replies after the last move within the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({
+      ...white,
+      coverageThreshold: CoverageThreshold.parse(0.05),
+      lineDepth: LineDepth.parse(2),
+    });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = networkExplorer(autofillPositions(), [epdOf('e2e4'), epdOf('e2e4,e7e5')]);
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request(
+      '/white-1/autofill',
+      json('POST', { weights: MOST_EFFECTIVE, gapEpd: epdOf('e2e4,e7e5') }),
+    );
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 2, removed: 0, remaining: false },
+    });
+    expect({ moves: await moves.listByRepertoire(white.id), requests: explorer.networkRequests }).toEqual({
+      moves: [...lineMoves(white, 'e2e4'), autofilled('e2e4,e7e5', 'id-1'), autofilled('e2e4,e7e5,f1c4', 'id-2')],
+      requests: [],
+    });
+  });
+
+  it('should tell to autofill again if the budget runs out on the last position to fill', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.05) });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = networkExplorer(autofillPositions(), [epdOf('e2e4')]);
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request(
+      '/white-1/autofill',
+      json('POST', { weights: MOST_EFFECTIVE, gapEpd: epdOf('e2e4,e7e5'), maxLookups: 1 }),
+    );
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 2, removed: 0, remaining: true },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'e2e4'),
+      autofilled('e2e4,e7e5', 'id-1'),
+      autofilled('e2e4,e7e5,f1c4', 'id-2'),
+    ]);
+  });
+
+  it('should autofill a position reached by two lines only once', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.05) });
+    await moves.insert(lineMoves(white, 'd2d4'));
+    const explorer = fakeExplorerClient({ lichess: transpositionPositions() });
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 7, removed: 0, remaining: false },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'd2d4'),
+      autofilled('d2d4,g8f6', 'id-1'),
+      autofilled('d2d4,g8f6,c2c4', 'id-2'),
+      autofilled('d2d4,g8f6,c2c4,e7e6', 'id-3'),
+      autofilled('d2d4,e7e6', 'id-4'),
+      autofilled('d2d4,e7e6,c2c4', 'id-5'),
+      autofilled('d2d4,e7e6,c2c4,g8f6', 'id-6'),
+      autofilled('d2d4,g8f6,c2c4,e7e6,b1c3', 'id-7'),
+    ]);
+  });
+
+  it('should autofill the gaps a transposition into a stored line makes needed', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.1) });
+    await moves.insert(lineMoves(white, 'd2d4,g8f6,c2c4,e7e6,b1c3'));
+    const explorer = fakeExplorerClient({ lichess: frequentTranspositionPositions() });
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 5, removed: 0, remaining: false },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'd2d4,g8f6,c2c4,e7e6,b1c3'),
+      autofilled('d2d4,e7e6', 'id-1'),
+      autofilled('d2d4,e7e6,c2c4', 'id-2'),
+      autofilled('d2d4,e7e6,c2c4,g8f6', 'id-3'),
+      autofilled('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4', 'id-4'),
+      autofilled('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4,e2e3', 'id-5'),
+    ]);
+  });
+
+  it('should autofill at most 200 positions per call', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.0001) });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = everyPositionExplorer();
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE }));
+
+    const saved = await moves.listByRepertoire(white.id);
+    expect({
+      status: response.status,
+      body: await response.json(),
+      autofilledOwnMoves: saved.filter((move) => move.mine && move.source === 'autofill').length,
+    }).toEqual({
+      status: 200,
+      body: { added: 1394, removed: 0, remaining: true },
+      autofilledOwnMoves: 200,
+    });
+  });
+
   it('should resume autofilling below a gap that is already answered', async () => {
     const db = await testDatabase();
     const repertoires = createSqliteRepertoireRepository(db);
@@ -1984,6 +2497,86 @@ describe('repertoire routes', () => {
       body: { added: 0, removed: 2 },
     });
     expect(await moves.listByRepertoire(white.id)).toEqual(manual);
+  });
+
+  it('should trim non-manual moves past the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    const { kept, past } = pastDepthScenario();
+    await moves.insert([...kept, past]);
+    const trimmer = createTrimmer({
+      repertoires,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: pastDepthPositions() }) }),
+    });
+    const app = repertoiresRouterWith(db, { trimmer });
+
+    const response = await app.request('/white-1/trim', json('POST', { dryRun: false }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 0, removed: 1 },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual(kept);
+  });
+
+  it('should count moves past the line depth on a dry run', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    const { kept, past } = pastDepthScenario();
+    await moves.insert([...kept, past]);
+    const trimmer = createTrimmer({
+      repertoires,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer: fakeExplorerClient({ lichess: pastDepthPositions() }) }),
+    });
+    const app = repertoiresRouterWith(db, { trimmer });
+
+    const response = await app.request('/white-1/trim', json('POST', { dryRun: true }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 0, removed: 1 },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([...kept, past]);
+  });
+
+  it('should keep a move reached within the line depth through a transposition', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, lineDepth: LineDepth.parse(2) });
+    // the position after 1.e4 e5 2.Nf3 is also reached, two plies later, by 1.e3 e6 2.e4 e5 3.Nf3
+    const direct = lineMoves(white, 'e2e4,e7e5,g1f3', 'direct');
+    const reply = lineMoves(white, 'e2e4,e7e5,g1f3,b8c6', 'auto', 'autofill').slice(3);
+    const indirect = lineMoves(white, 'e2e3,e7e6,e3e4,e6e5,g1f3', 'indirect').slice(0, 4);
+    const stored = [...direct, ...reply, ...indirect];
+    await moves.insert(stored);
+    const explorer = fakeExplorerClient({
+      lichess: {
+        ...pastDepthPositions(),
+        [epdOf('e2e3')]: position('e2e3', [['e7e6', 1000, 0.5]]),
+        [epdOf('e2e3,e7e6,e3e4')]: position('e2e3,e7e6,e3e4', [['e6e5', 1000, 0.5]]),
+      },
+    });
+    const trimmer = createTrimmer({
+      repertoires,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+    });
+    const app = repertoiresRouterWith(db, { trimmer });
+
+    const response = await app.request('/white-1/trim', json('POST', { dryRun: false }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 0, removed: 0 },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual(stored);
   });
 
   it('should count trimmable moves on a dry run', async () => {
@@ -2166,6 +2759,70 @@ function autofillPositions(): Record<string, ExplorerPosition> {
   };
 }
 
+/** After 1.e4: e5 60%, c5 40%; after 2.Nf3: Nc6 always. */
+function depthPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('e2e4')]: position('e2e4', [
+      ['e7e5', 600, 0.5],
+      ['c7c5', 400, 0.5],
+    ]),
+    [epdOf('e2e4,e7e5,g1f3')]: position('e2e4,e7e5,g1f3', [['b8c6', 1000, 0.5]]),
+  };
+}
+
+/** 1.d4 Nf6 2.c4 e6 and 1.d4 e6 2.c4 Nf6 reach the same position, where 3.Nc3 beats 3.Nf3. */
+function transpositionPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('d2d4')]: position('d2d4', [
+      ['g8f6', 500, 0.5],
+      ['e7e6', 500, 0.5],
+    ]),
+    [epdOf('d2d4,g8f6')]: position('d2d4,g8f6', [['c2c4', 1000, 0.55]]),
+    [epdOf('d2d4,e7e6')]: position('d2d4,e7e6', [['c2c4', 1000, 0.55]]),
+    [epdOf('d2d4,g8f6,c2c4')]: position('d2d4,g8f6,c2c4', [['e7e6', 1000, 0.5]]),
+    [epdOf('d2d4,e7e6,c2c4')]: position('d2d4,e7e6,c2c4', [['g8f6', 1000, 0.5]]),
+    [epdOf('d2d4,g8f6,c2c4,e7e6')]: position('d2d4,g8f6,c2c4,e7e6', [
+      ['b1c3', 1000, 0.6],
+      ['g1f3', 1000, 0.52],
+    ]),
+  };
+}
+
+/**
+ * 1.d4: Nf6 30%, e6 70%; 1.d4 e6 2.c4 Nf6 transposes into the stored 1.d4 Nf6 2.c4 e6, after which 3.Nc3 Bb4 (15%)
+ * is needed only once the transposition is in the repertoire.
+ */
+function frequentTranspositionPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('d2d4')]: position('d2d4', [
+      ['g8f6', 300, 0.5],
+      ['e7e6', 700, 0.5],
+    ]),
+    [epdOf('d2d4,e7e6')]: position('d2d4,e7e6', [['c2c4', 1000, 0.55]]),
+    [epdOf('d2d4,e7e6,c2c4')]: position('d2d4,e7e6,c2c4', [['g8f6', 1000, 0.5]]),
+    [epdOf('d2d4,g8f6,c2c4,e7e6,b1c3')]: {
+      ...position('d2d4,g8f6,c2c4,e7e6,b1c3', [['f8b4', 150, 0.5]]),
+      results: { white: 500, draws: 0, black: 500 },
+    },
+    [epdOf('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4')]: position('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4', [['e2e3', 1000, 0.55]]),
+  };
+}
+
+/** Knows every position: White's first legal move, or Black's first six legal moves played equally often. */
+function everyPositionExplorer() {
+  const generated = (epd: Epd): ExplorerPosition => {
+    const ucis = legalUcis(epd);
+    const played = sideToMove(epd) === 'white' ? ucis.slice(0, 1) : ucis.slice(0, 6);
+    const moves = played.map((uci) => ({
+      uci,
+      san: playUci(epd, uci)!.san as San,
+      results: { white: 100, draws: 0, black: 100 },
+    }));
+    return { results: { white: 100 * moves.length, draws: 0, black: 100 * moves.length }, moves, topGames: [] };
+  };
+  return { ...fakeExplorerClient(), lichess: async (epd: Epd) => generated(epd) };
+}
+
 /** `whiteScore` of each move from White's view (the mover's at White turns). */
 function position(line: string, moves: readonly [string, number, number][]): ExplorerPosition {
   const epd = epdOf(line);
@@ -2211,6 +2868,24 @@ function networkEvaluator(stored: Record<string, Evaluation>, answer: Evaluation
       return answer;
     },
   };
+}
+
+function pastDepthPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('e2e4')]: position('e2e4', [['e7e5', 1000, 0.5]]),
+    [epdOf('e2e4,e7e5,g1f3')]: position('e2e4,e7e5,g1f3', [
+      ['b8c6', 500, 0.5],
+      ['d7d6', 500, 0.5],
+    ]),
+  };
+}
+
+/** Manual 1.e4 e5 2.Nf3 d6 3.d4 and autofilled 2…Nc6 3.Bc4: at depth 2 only 3.Bc4 is past the line depth. */
+function pastDepthScenario(): { kept: RepertoireMove[]; past: RepertoireMove } {
+  const [nc6, bc4] = lineMoves(white, 'e2e4,e7e5,g1f3,b8c6,f1c4', 'c', 'autofill').slice(3);
+  const manual = lineMoves(white, 'e2e4,e7e5,g1f3');
+  const d6 = lineMoves(white, 'e2e4,e7e5,g1f3,d7d6,d2d4', 'd').slice(3);
+  return { kept: [...manual, nc6!, ...d6], past: bc4! };
 }
 
 /** Onboarding line plus autofilled 1…a6 2.Nf3 (rare, removed) and manual 1…h6 2.d4 (rare, kept). */

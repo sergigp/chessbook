@@ -1,3 +1,4 @@
+import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { PracticeSessionId } from '@chessbook/domain/practice/practice-session-id';
@@ -223,6 +224,86 @@ describe('practice routes', () => {
     expect(await sessions.findById('id-1')).toEqual(
       practiceSession(
         prompting([onboardingId(5)], { mode: 'lines-every-time', prompt: prompt(onboardingId(1), { plan: line }) }),
+      ),
+    );
+  });
+
+  it('should end a complete-lines plan at the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    const cards = createSqliteSrsCardRepository(db);
+    const sessions = createSqlitePracticeSessionRepository(db);
+    const settings = createSqliteSettingsRepository(db);
+    await repertoires.insert({ ...repertoire('white', 'white'), lineDepth: LineDepth.parse(2) });
+    await moves.insert(repertoireMoves('white', 'white', [ONBOARDING]));
+    await cards.save(dueLater(onboardingId(3), 5));
+    await cards.save(dueLater(onboardingId(5), 5));
+    await cards.save(dueLater(onboardingId(7), 5));
+    const starter = createPracticeSessionStarter({
+      scopes: practiceScopes(db, { cards }),
+      sessions,
+      activity: createSqliteDailyActivityRepository(db),
+      settings,
+      openingBook: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+      ids: sequentialIds(),
+      random: () => 0,
+    });
+    const app = practiceRouterWith(db, { starter });
+
+    const response = await post(app, '/sessions', { mode: 'lines-every-time' });
+
+    expect(response).toEqual({
+      status: 201,
+      body: { ...emptyStep('id-1'), mode: 'lines-every-time', repertoireId: 'white', dueRemaining: 1 },
+    });
+    expect(await sessions.findById('id-1')).toEqual(
+      practiceSession(
+        prompting([onboardingId(1)], {
+          mode: 'lines-every-time',
+          prompt: prompt(onboardingId(1), { plan: ONBOARDING.slice(0, 4) }),
+        }),
+      ),
+    );
+  });
+
+  it('should plan up to a pending move past the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    const cards = createSqliteSrsCardRepository(db);
+    const sessions = createSqlitePracticeSessionRepository(db);
+    const settings = createSqliteSettingsRepository(db);
+    await repertoires.insert({ ...repertoire('white', 'white'), lineDepth: LineDepth.parse(2) });
+    await moves.insert(repertoireMoves('white', 'white', [ONBOARDING]));
+    await cards.save(dueLater(onboardingId(1), 5));
+    await cards.save(dueLater(onboardingId(3), 5));
+    await cards.save(dueLater(onboardingId(7), 5));
+    const starter = createPracticeSessionStarter({
+      scopes: practiceScopes(db, { cards }),
+      sessions,
+      activity: createSqliteDailyActivityRepository(db),
+      settings,
+      openingBook: fakeOpeningBook(),
+      clock: fixedClock(NOW),
+      ids: sequentialIds(),
+      random: () => 0,
+    });
+    const app = practiceRouterWith(db, { starter });
+
+    const response = await post(app, '/sessions', { mode: 'lines-every-time' });
+
+    expect(response).toEqual({
+      status: 201,
+      body: { ...emptyStep('id-1'), mode: 'lines-every-time', repertoireId: 'white', dueRemaining: 1 },
+    });
+    expect(await sessions.findById('id-1')).toEqual(
+      practiceSession(
+        prompting([onboardingId(5)], {
+          mode: 'lines-every-time',
+          prompt: prompt(onboardingId(1), { plan: ONBOARDING.slice(0, 5) }),
+        }),
       ),
     );
   });

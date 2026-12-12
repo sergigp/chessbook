@@ -2,6 +2,7 @@ import { START_EPD, type Epd } from '@chessbook/domain/chess/epd';
 import type { Side } from '@chessbook/domain/chess/side';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
+import type { LineDepth } from '@chessbook/domain/settings/line-depth';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
 import { cardMastery, type SrsCard } from './srs-card';
 
@@ -21,6 +22,8 @@ export interface PracticeGraph {
   readonly share: ReadonlyMap<string, number>;
   /** last move of the highest-incidence route to each position */
   readonly via: ReadonlyMap<Epd, RepertoireMove>;
+  /** effective line depth of the repertoire: complete-lines plans stop at ply 2 × lineDepth */
+  readonly lineDepth: LineDepth;
 }
 
 const MAX_ROUTE_PLIES = 400;
@@ -29,6 +32,7 @@ export function buildPracticeGraph(
   repertoire: { readonly id: RepertoireId; readonly side: Side },
   moves: readonly RepertoireMove[],
   probabilities: MoveProbabilities,
+  lineDepth: LineDepth,
 ): PracticeGraph {
   const byEpd = groupByEpd(moves.filter((move) => !move.disabled));
   const share = new Map(
@@ -36,7 +40,7 @@ export function buildPracticeGraph(
   );
   const { incidence, via } = bestRoutes(byEpd, share);
   const movesAt = new Map([...byEpd].filter(([epd]) => incidence.has(epd)));
-  return { repertoireId: repertoire.id, side: repertoire.side, movesAt, incidence, share, via };
+  return { repertoireId: repertoire.id, side: repertoire.side, movesAt, incidence, share, via, lineDepth };
 }
 
 /** Every reachable own move of the repertoire. */

@@ -1,3 +1,4 @@
+import { isWithinLineDepth } from '@chessbook/domain/settings/line-depth';
 import { totalGames } from '@chessbook/domain/explorer/results';
 import type { ExplorerPosition } from '../explorer/explorer-position';
 
@@ -21,7 +22,9 @@ export function lineIncidence(probabilities: readonly (number | undefined)[]): n
   );
 }
 
-/** Whether a position reached at `ply` (0-based index of the move leading to it) needs a prepared answer. */
-export function isNeeded(incidence: number | undefined, ply: number, threshold: number): boolean {
+/** Whether a position reached at `ply` (0-based index of the move leading to it) needs a prepared answer: never past the line depth. */
+export function isNeeded(incidence: number | undefined, ply: number, threshold: number, lineDepth: number): boolean {
+  // the position is reached after `ply + 1` plies
+  if (!isWithinLineDepth(ply + 1, lineDepth)) return false;
   return incidence === undefined ? ply < UNKNOWN_NEEDED_PLIES : incidence >= threshold;
 }

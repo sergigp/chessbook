@@ -34,11 +34,13 @@ export function createPracticeScopeLoader(deps: {
     load: (repertoireId) =>
       Result.gen(async function* () {
         const repertoires = yield* await findRepertoires(deps.repertoires, repertoireId);
-        const band = ratingBandFor(settingsOrDefaults(await deps.settings.get()));
+        const settings = settingsOrDefaults(await deps.settings.get());
+        const band = ratingBandFor(settings);
         const graphs = await Promise.all(
           repertoires.map(async (repertoire) => {
             const moves = await deps.moves.listByRepertoire(repertoire.id);
-            return buildPracticeGraph(repertoire, moves, await probabilities(deps.explorer, band, moves));
+            const lineDepth = repertoire.lineDepth ?? settings.lineDepth;
+            return buildPracticeGraph(repertoire, moves, await probabilities(deps.explorer, band, moves), lineDepth);
           }),
         );
         const cards = new Map((await deps.cards.listAll()).map((card) => [card.moveId, card]));

@@ -1,4 +1,5 @@
 import { validator } from './validator';
+import type { FieldUpdate } from '../../domain/shared/field-update';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { Epd } from '@chessbook/domain/chess/epd';
@@ -24,6 +25,7 @@ import type { RemoveMoveResult } from '../../domain/repertoire/remove-move-resul
 import { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import { RepertoireName } from '@chessbook/domain/repertoire/repertoire-name';
 import { CoverageThreshold } from '@chessbook/domain/settings/coverage-threshold';
+import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import type { Autofiller } from '../../domain/services/autofiller';
 import { DEFAULT_GAP_LIMIT, type CoverageCalculator } from '../../domain/services/coverage-calculator';
 import type { MoveEditor } from '../../domain/services/move-editor';
@@ -47,6 +49,7 @@ const CreateRequest = z.object({ name: RepertoireName, side: Side });
 const UpdateRequest = z.object({
   name: RepertoireName.optional(),
   coverageThreshold: CoverageThreshold.nullable().optional(),
+  lineDepth: LineDepth.nullable().optional(),
 });
 const AddLineRequest = z.object({ line: Line });
 /** Positions are keyed by normalised EPD; an illegal one is kept as sent and simply matches nothing. */
@@ -129,8 +132,8 @@ export function repertoiresRouter(deps: RepertoiresRouterDeps) {
     });
 }
 
-function toRepertoireResponse({ id, name, side, coverageThreshold }: Repertoire): RepertoireResponse {
-  return { id, name, side, coverageThreshold };
+function toRepertoireResponse({ id, name, side, coverageThreshold, lineDepth }: Repertoire): RepertoireResponse {
+  return { id, name, side, coverageThreshold, lineDepth };
 }
 
 function toRepertoireMoveResponse(move: RepertoireMove): RepertoireMoveResponse {
@@ -159,11 +162,12 @@ function failure(c: Context, error: RepertoireError) {
   }
 }
 
-/** A `null` coverage threshold resets the repertoire to the global setting; an absent one keeps it. */
-function toRepertoirePatch({ name, coverageThreshold }: z.infer<typeof UpdateRequest>): RepertoirePatch {
-  if (coverageThreshold === undefined) return { name };
-  return {
-    name,
-    coverageThreshold: coverageThreshold === null ? { kind: 'clear' } : { kind: 'set', value: coverageThreshold },
-  };
+/** A `null` coverage threshold or line depth resets it to the global setting; an absent one keeps it. */
+function toRepertoirePatch({ name, coverageThreshold, lineDepth }: z.infer<typeof UpdateRequest>): RepertoirePatch {
+  return { name, coverageThreshold: toFieldUpdate(coverageThreshold), lineDepth: toFieldUpdate(lineDepth) };
+}
+
+function toFieldUpdate<T>(value: T | null | undefined): FieldUpdate<T> | undefined {
+  if (value === undefined) return undefined;
+  return value === null ? { kind: 'clear' } : { kind: 'set', value };
 }

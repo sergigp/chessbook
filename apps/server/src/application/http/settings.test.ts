@@ -17,7 +17,10 @@ describe('settings routes', () => {
 
     const response = await app.request('/');
 
-    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: DEFAULT_SETTINGS });
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { ...DEFAULT_SETTINGS, lineDepth: 10 },
+    });
   });
 
   it('should update settings', async () => {
@@ -58,6 +61,29 @@ describe('settings routes', () => {
     ]);
 
     expect(await repository.get()).toEqual({ ...DEFAULT_SETTINGS, sound: false, animation: 'slow' });
+  });
+
+  it('should update the line depth', async () => {
+    const db = await testDatabase();
+    const repository = createSqliteSettingsRepository(db);
+    const app = settingsRouter(createSettingsManager({ settings: repository, transactor: createSqliteTransactor(db) }));
+
+    const response = await app.request('/', jsonPatch({ lineDepth: 7 }));
+
+    const expected = { ...DEFAULT_SETTINGS, lineDepth: 7 };
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: expected });
+    expect(await repository.get()).toEqual(expected);
+  });
+
+  it('should fail to update with a line depth outside 1 to 60', async () => {
+    const db = await openDatabaseUnmigrated();
+    const app = settingsRouter(
+      createSettingsManager({ settings: createSqliteSettingsRepository(db), transactor: createSqliteTransactor(db) }),
+    );
+
+    const response = await app.request('/', jsonPatch({ lineDepth: 61 }));
+
+    expect(response.status).toEqual(400);
   });
 
   it('should update the theme', async () => {

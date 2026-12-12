@@ -2,6 +2,7 @@ import { Result } from 'better-result';
 import type { Epd } from '@chessbook/domain/chess/epd';
 import { playLine, playUci, type PlayedMove } from '@chessbook/domain/chess/position';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
+import { isWithinLineDepth, type LineDepth } from '@chessbook/domain/settings/line-depth';
 import type { AutofillWeights } from '@chessbook/domain/repertoire/autofill-weights';
 import { GapNotFound, type RepertoireNotFound } from '../repertoire/errors';
 import type { Repertoire } from '@chessbook/domain/repertoire/repertoire';
@@ -13,7 +14,7 @@ import { chooseAutofillMove, MIN_AUTOFILL_GAMES } from '../repertoire/autofill-c
 import { moveCharacteristics, type MoveCharacteristics } from '../repertoire/move-characteristics';
 import { newRepertoireMove } from '../repertoire/new-move';
 import { isWinningFor } from '../repertoire/line-end';
-import type { GapCandidate } from '../repertoire/gap-candidate';
+import { byFillPriority, type GapCandidate } from '../repertoire/gap-candidate';
 import { moveKey, replyProbabilities, type ReplyProbability } from '../repertoire/repertoire-analysis';
 import { buildRepertoireGraph, withOrphans } from '../repertoire/repertoire-graph';
 import type { Evaluator } from './evaluator';
@@ -30,7 +31,7 @@ import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-i
 
 export interface AutofillRequest {
   readonly weights: AutofillWeights;
-  /** fill only this gap; every gap (biggest first) otherwise */
+  /** fill from this gap (or the ones below it); from every gap otherwise */
   readonly gapEpd?: Epd | undefined;
   /** band explorer network requests allowed in this call */
   readonly maxLookups?: number | undefined;
@@ -40,9 +41,7 @@ export type AutofillError = RepertoireNotFound | GapNotFound;
 
 export const DEFAULT_MAX_LOOKUPS = 40;
 
-export const MAX_AUTOFILL_PLIES = 24;
-
-const MAX_GAPS_PER_REQUEST = 200;
+export const MAX_FILLS_PER_REQUEST = 200;
 
 interface Deps {
   readonly repertoires: RepertoireRepository;
@@ -60,6 +59,7 @@ interface Deps {
 interface Fill {
   readonly repertoire: Repertoire;
   readonly threshold: number;
+  readonly lineDepth: LineDepth;
   readonly band: RatingBand;
   readonly winningThreshold: number;
   readonly weights: AutofillWeights;
@@ -78,30 +78,37 @@ interface FillProgress {
   readonly added: number;
 }
 
-/** One fill-all-gaps run: which gaps to take and how to start each fill. */
-interface GapRun {
-  readonly repertoire: Repertoire;
-  readonly budget: LookupBudget;
-  readonly start: (analysed: AnalysedRepertoire) => Fill;
-  readonly include: (gap: GapCandidate) => boolean;
-}
-
 interface LookupBudget {
   readonly lookup: ExplorerLookup;
   readonly exhausted: () => boolean;
 }
 
+/** What filling one position did. */
+interface FilledPosition {
+  readonly progress: FillProgress;
+  /** a move was chosen and saved for the position */
+  readonly filled: boolean;
+  /** the positions reached by its needed replies */
+  readonly next: readonly GapCandidate[];
+}
+
 interface FillOutcome {
   readonly added: number;
   readonly remaining: boolean;
+  /** positions a move was chosen for */
+  readonly fills: number;
+  /** a queued position was answered already: the filled line transposed into one in the repertoire */
+  readonly transposed: boolean;
 }
 
 export interface Autofiller {
   /**
-   * Fills gaps (PLAN §5.3): at each own-turn gap saves the best candidate for the weights (`source: 'autofill'`),
-   * walks opponent replies ≥ threshold (saved as `mine: false`) and recurses until below threshold, 24 plies, or a
-   * position whose stored evaluation is winning for the repertoire side (the line ends there).
-   * Network lookups are capped per call; `remaining` tells the client to call again.
+   * Fills breadth-first (PLAN §5.3): one queue by `byFillPriority`, seeded with the gaps (or the one at `gapEpd` /
+   * those below it); each position gets the best candidate (`source: 'autofill'`), then its needed replies within the
+   * line depth are saved (`mine: false`) and their positions queued. A line also stops at a position whose stored
+   * evaluation is winning for the repertoire side. Stops when the queue is empty, the lookup budget runs out or
+   * `MAX_FILLS_PER_REQUEST` positions were filled. Network lookups are capped per call; `remaining` tells the client
+   * to call again.
    */
   autofill(id: RepertoireId, request: AutofillRequest): Promise<Result<RepertoireDelta, AutofillError>>;
   /** Removes autofilled moves and the moves left unreachable. */
@@ -114,11 +121,13 @@ export function createAutofiller(deps: Deps): Autofiller {
       Result.gen(async function* () {
         const repertoire = yield* await findRepertoire(deps.repertoires, id);
         const budget = lookupBudget(deps.explorer, request.maxLookups ?? DEFAULT_MAX_LOOKUPS);
-        const start = (analysed: AnalysedRepertoire) => startFill(analysed, request.weights, budget);
-        const capped = request.gapEpd
-          ? yield* await fillOneGap(deps, repertoire, request.gapEpd, budget, start)
-          : await fillAllGaps(deps, repertoire, budget, start);
-        return Result.ok({ added: capped.added, removed: 0, remaining: capped.remaining });
+        const analysed = await deps.coverage.analyse(repertoire, budget.lookup);
+        const seeds = request.gapEpd ? yield* seedsFor(analysed, request.gapEpd, budget) : analysed.analysis.gaps;
+        const fill = startFill(analysed, request.weights, budget);
+        const first = await fillQueue(deps, fill, progressOf(analysed), seeds, MAX_FILLS_PER_REQUEST);
+        const { added, remaining } =
+          first.remaining || !first.transposed ? first : await refill(deps, repertoire, request, budget, first);
+        return Result.ok({ added, removed: 0, remaining });
       }),
     removeAutofilled: (id) =>
       Result.gen(async function* () {
@@ -132,60 +141,71 @@ export function createAutofiller(deps: Deps): Autofiller {
   };
 }
 
-async function fillOneGap(
-  deps: Deps,
-  repertoire: Repertoire,
+/** The gap at `gapEpd`, else (resuming a capped fill: it is answered now) the gaps below it. */
+function seedsFor(
+  { analysis }: AnalysedRepertoire,
   gapEpd: Epd,
   budget: LookupBudget,
-  start: (analysed: AnalysedRepertoire) => Fill,
-): Promise<Result<FillOutcome, GapNotFound>> {
-  const analysed = await deps.coverage.analyse(repertoire, budget.lookup);
-  const gap = analysed.analysis.gaps.find((candidate) => candidate.epd === gapEpd);
-  if (gap) {
-    const { added } = await fillGapFromStart(deps, start(analysed), progressOf(analysed), gap);
-    return Result.ok({ added, remaining: budget.exhausted() });
-  }
-  if (budget.exhausted()) return Result.ok({ added: 0, remaining: true });
-  // Resuming a capped fill: the gap is answered now, so keep filling the gaps below it.
-  if (!analysed.analysis.positions[gapEpd]) {
+): Result<readonly GapCandidate[], GapNotFound> {
+  const gap = analysis.gaps.find((candidate) => candidate.epd === gapEpd);
+  if (gap) return Result.ok([gap]);
+  // an analysis cut short by the budget cannot tell whether the position is in the repertoire
+  if (!budget.exhausted() && !analysis.positions[gapEpd]) {
     return Result.err(new GapNotFound({ epd: gapEpd, message: `No gap at ${gapEpd}` }));
   }
-  return Result.ok(await fillAllGaps(deps, repertoire, budget, start, (candidate) => passesThrough(candidate, gapEpd)));
+  return Result.ok(analysis.gaps.filter((candidate) => passesThrough(candidate, gapEpd)));
 }
 
 function passesThrough(gap: GapCandidate, epd: Epd): boolean {
   return gap.epd === epd || (playLine(gap.line) ?? []).some((move) => move.epdBefore === epd);
 }
 
-async function fillAllGaps(
+/**
+ * A filled line can transpose into a stored one by a more frequent move order, which makes positions below it needed
+ * that the first analysis did not list: re-analyse once and fill those (the gaps below `gapEpd` when one was given).
+ */
+async function refill(
   deps: Deps,
   repertoire: Repertoire,
+  request: AutofillRequest,
   budget: LookupBudget,
-  start: (analysed: AnalysedRepertoire) => Fill,
-  include: (gap: GapCandidate) => boolean = () => true,
+  first: FillOutcome,
 ): Promise<FillOutcome> {
-  return fillNextGap(deps, { repertoire, budget, start, include }, new Set(), 0, 0);
+  const analysed = await deps.coverage.analyse(repertoire, budget.lookup);
+  const { gapEpd } = request;
+  const gaps = analysed.analysis.gaps;
+  const seeds = gapEpd ? gaps.filter((candidate) => passesThrough(candidate, gapEpd)) : gaps;
+  const fill = startFill(analysed, request.weights, budget);
+  const second = await fillQueue(deps, fill, progressOf(analysed), seeds, MAX_FILLS_PER_REQUEST - first.fills);
+  return { ...second, added: first.added + second.added, fills: first.fills + second.fills };
 }
 
-/** Fills the biggest gap not attempted yet, re-analysing after each, until none is left or a cap is hit. */
-async function fillNextGap(
+async function fillQueue(
   deps: Deps,
-  run: GapRun,
-  attempted: ReadonlySet<Epd>,
-  added: number,
-  round: number,
+  fill: Fill,
+  progress: FillProgress,
+  seeds: readonly GapCandidate[],
+  maxFills: number,
 ): Promise<FillOutcome> {
-  if (round >= MAX_GAPS_PER_REQUEST) return { added, remaining: true };
-  const analysed = await deps.coverage.analyse(run.repertoire, run.budget.lookup);
-  const gap = analysed.analysis.gaps.find((candidate) => !attempted.has(candidate.epd) && run.include(candidate));
-  if (!gap || run.budget.exhausted()) return { added, remaining: run.budget.exhausted() };
-  const filled = await fillGapFromStart(deps, run.start(analysed), progressOf(analysed), gap);
-  return fillNextGap(deps, run, new Set([...attempted, gap.epd]), added + filled.added, round + 1);
+  let queue = seeds.toSorted(byFillPriority);
+  let current = progress;
+  let fills = 0;
+  let transposed = false;
+  while (queue.length > 0 && !fill.budget.exhausted() && fills < maxFills) {
+    const [head, ...rest] = queue;
+    if (!head) break;
+    transposed ||= current.answered.has(head.epd);
+    const result = await fillPosition(deps, fill, current, head);
+    current = result.progress;
+    fills += result.filled ? 1 : 0;
+    queue = [...rest, ...result.next].toSorted(byFillPriority);
+  }
+  return { added: current.added, remaining: fill.budget.exhausted() || queue.length > 0, fills, transposed };
 }
 
 function startFill(analysed: AnalysedRepertoire, weights: AutofillWeights, budget: LookupBudget): Fill {
-  const { repertoire, threshold, band, winningThreshold } = analysed;
-  return { repertoire, threshold, band, winningThreshold, weights, budget };
+  const { repertoire, threshold, lineDepth, band, winningThreshold } = analysed;
+  return { repertoire, threshold, lineDepth, band, winningThreshold, weights, budget };
 }
 
 function progressOf({ moves }: AnalysedRepertoire): FillProgress {
@@ -196,55 +216,69 @@ function progressOf({ moves }: AnalysedRepertoire): FillProgress {
   };
 }
 
-/** Saves the moves leading to the gap (e.g. the opponent reply 1…c5) so the filled lines are reachable, then fills it. */
-async function fillGapFromStart(
+/**
+ * Saves the moves leading to the position (e.g. the opponent reply 1…c5) so the filled line is reachable, the best move
+ * at it, then the needed replies to that move.
+ */
+async function fillPosition(
   deps: Deps,
   fill: Fill,
   progress: FillProgress,
   gap: GapCandidate,
-): Promise<FillProgress> {
+): Promise<FilledPosition> {
+  const unfilled = { progress, filled: false, next: [] };
+  if (progress.answered.has(gap.epd) || !isWithinLineDepth(gap.line.length, fill.lineDepth)) return unfilled;
   const leading = await (playLine(gap.line) ?? []).reduce<Promise<FillProgress>>(
     async (saved, move) => save(deps, fill, await saved, move),
     Promise.resolve(progress),
   );
-  return fillGap(deps, fill, leading, gap);
-}
-
-/** Saves the best move at an own-turn gap, then the needed replies, recursing into the positions they reach. */
-async function fillGap(deps: Deps, fill: Fill, progress: FillProgress, gap: GapCandidate): Promise<FillProgress> {
-  if (gap.line.length >= MAX_AUTOFILL_PLIES || progress.answered.has(gap.epd)) return progress;
-  const choice = await chooseMove(deps, fill, progress, gap.epd);
+  const choice = await chooseMove(deps, fill, leading, gap.epd);
   const played = choice && playUci(gap.epd, choice.uci);
-  if (!played) return progress;
-  const saved = await save(deps, fill, progress, played);
+  if (!played) return { ...unfilled, progress: leading };
+  const saved = await save(deps, fill, leading, played);
   const answered = { ...saved, answered: saved.answered.add(gap.epd) };
-  if (await endsLine(deps.evaluator, fill, played.epdAfter)) return answered;
-  const position = await fill.budget.lookup(played.epdAfter, fill.band);
-  if (!position) return answered;
-  const needed = replyProbabilities(played.epdAfter, position).filter(
-    (reply) => gap.incidence * reply.probability >= fill.threshold,
-  );
-  return needed.reduce<Promise<FillProgress>>(
-    async (filled, reply) => fillReply(deps, fill, await filled, gap, played, reply),
-    Promise.resolve(answered),
-  );
+  return { filled: true, ...(await fillReplies(deps, fill, answered, gap, played)) };
 }
 
-/** Saves a needed opponent reply and fills the position it reaches. */
-async function fillReply(
+/** Saves the needed opponent replies to `played`; returns the positions left to fill after them. */
+async function fillReplies(
   deps: Deps,
   fill: Fill,
   progress: FillProgress,
   gap: GapCandidate,
   played: PlayedMove,
+): Promise<Omit<FilledPosition, 'filled'>> {
+  const none = { progress, next: [] };
+  // a reply is only worth saving when the position it reaches is within the depth
+  if (!isWithinLineDepth(gap.line.length + 2, fill.lineDepth)) return none;
+  if (await endsLine(deps.evaluator, fill, played.epdAfter)) return none;
+  const position = await fill.budget.lookup(played.epdAfter, fill.band);
+  if (!position) return none;
+  const needed = replyProbabilities(played.epdAfter, position).filter(
+    (reply) => gap.incidence * reply.probability >= fill.threshold,
+  );
+  return needed.reduce<Promise<Omit<FilledPosition, 'filled'>>>(
+    async (filled, reply) => fillReply(deps, fill, await filled, gap, played, reply),
+    Promise.resolve(none),
+  );
+}
+
+/** Saves a needed opponent reply and queues the position it reaches. */
+async function fillReply(
+  deps: Deps,
+  fill: Fill,
+  { progress, next }: Omit<FilledPosition, 'filled'>,
+  gap: GapCandidate,
+  played: PlayedMove,
   reply: ReplyProbability,
-): Promise<FillProgress> {
+): Promise<Omit<FilledPosition, 'filled'>> {
   const answer = playUci(played.epdAfter, reply.uci);
-  if (!answer) return progress;
+  if (!answer) return { progress, next };
   const saved = await save(deps, fill, progress, answer);
-  if (await endsLine(deps.evaluator, fill, reply.epdAfter)) return saved;
+  if (await endsLine(deps.evaluator, fill, reply.epdAfter)) return { progress: saved, next };
   const line = [...gap.line, played.uci, reply.uci];
-  return fillGap(deps, fill, saved, { epd: reply.epdAfter, line, incidence: gap.incidence * reply.probability });
+  const reached = { epd: reply.epdAfter, line, incidence: gap.incidence * reply.probability };
+  return { progress: saved, next: [...next, reached] };
 }
 
 /** The position's stored evaluation is winning for the repertoire side: the line ends there. */

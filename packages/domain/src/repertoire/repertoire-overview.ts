@@ -12,6 +12,10 @@ export const RepertoireOverview = z.object({
   threshold: z.number(),
   /** the repertoire's own threshold; absent when it follows the global setting */
   ownThreshold: z.number().optional(),
+  /** effective line depth (own, else global) */
+  lineDepth: z.number().int(),
+  /** the repertoire's own line depth; absent when it follows the global setting */
+  ownLineDepth: z.number().int().optional(),
   coverage: z.number().optional(),
   mastery: z.number(),
   savedCount: z.number().int(),

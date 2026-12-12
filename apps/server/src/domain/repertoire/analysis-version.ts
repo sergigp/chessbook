@@ -1,17 +1,19 @@
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
 
 /**
- * Identifies the inputs of a repertoire analysis: stored moves (with their disabled flag), threshold, band and winning
- * threshold.
+ * Identifies the inputs of a repertoire analysis: stored moves (with their disabled flag), threshold, line depth, band
+ * and winning threshold.
  */
 export function analysisVersion(
   moves: readonly RepertoireMove[],
   threshold: number,
+  lineDepth: number,
   bandKey: string,
   winningThreshold: number,
 ): string {
   const content = [
     `${threshold}`,
+    `depth ${lineDepth}`,
     bandKey,
     `winning ${winningThreshold}`,
     ...moves.map((move) => `${move.epd}|${move.uci}|${move.mine ? 1 : 0}|${move.disabled ? 1 : 0}`).toSorted(),

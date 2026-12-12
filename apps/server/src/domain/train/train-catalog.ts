@@ -5,6 +5,7 @@ import { FORCING_LINE_MAX_MOVES } from '@chessbook/domain/train/train-thresholds
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
+import type { TrainPuzzleKind } from '@chessbook/domain/train/train-puzzle-kind';
 import type { TrainLine } from '@chessbook/domain/train/train-line';
 import type { TrainWork } from '@chessbook/domain/train/train-work';
 import type { Game } from '../games/game';
@@ -38,13 +39,15 @@ export interface TrainCatalog {
   readonly positions: readonly TrainPosition[];
 }
 
+const KIND_PRIORITY: readonly TrainPuzzleKind[] = ['opening', 'missed-chance', 'blunder', 'ordinary'];
+
 export function buildTrainCatalog({ games, evaluations, lines }: TrainCatalogInput): TrainCatalog {
   const analysed = games.map((game) => analyseGame(game, evaluations, lines));
   return {
     totalGames: games.length,
     analysedGames: analysed.filter(({ done }) => done).length,
     work: analysed.find(({ done }) => !done)?.work ?? [],
-    positions: analysed.flatMap(({ positions }) => positions),
+    positions: onePerPosition(analysed.flatMap(({ positions }) => positions)),
   };
 }
 
@@ -75,9 +78,18 @@ function analyseGame(
       game,
       plies,
       line: lines.get(candidate.epd),
-      repertoireUcis: [],
+      repertoireUcis: candidate.kind === 'opening' && game.review?.expectedUci ? [game.review.expectedUci] : [],
     })),
   };
+}
+
+/** Keeps one position per EPD: by kind, then the most recent game (positions come newest game first). */
+function onePerPosition(positions: readonly TrainPosition[]): TrainPosition[] {
+  const preferred = positions.toSorted(
+    (a, b) => KIND_PRIORITY.indexOf(a.candidate.kind) - KIND_PRIORITY.indexOf(b.candidate.kind),
+  );
+  const byEpd = new Map(preferred.toReversed().map((position) => [position.candidate.epd, position]));
+  return [...byEpd.values()];
 }
 
 function workOf(

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { START_EPD, type Epd } from '@chessbook/domain/chess/epd';
-import { playLine } from '@chessbook/domain/chess/position';
+import { legalUcis, playLine } from '@chessbook/domain/chess/position';
+import { Repertoire } from '@chessbook/domain/repertoire/repertoire';
+import { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
+import { TrainPuzzleKind } from '@chessbook/domain/train/train-puzzle-kind';
+import { TrainSession } from '@chessbook/domain/train/train-session';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { Username } from '@chessbook/domain/settings/username';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
@@ -12,6 +16,7 @@ import { createTrainSessionStarter } from '../../domain/services/train-session-s
 import { createSqliteEvaluationRepository } from '../../infrastructure/repositories/sqlite-evaluation-repository';
 import { createSqliteGameRepository } from '../../infrastructure/repositories/sqlite-game-repository';
 import { createSqliteRepertoireMoveRepository } from '../../infrastructure/repositories/sqlite-repertoire-move-repository';
+import { createSqliteRepertoireRepository } from '../../infrastructure/repositories/sqlite-repertoire-repository';
 import { createSqliteSettingsRepository } from '../../infrastructure/repositories/sqlite-settings-repository';
 import { createSqliteTrainAnswerLogRepository } from '../../infrastructure/repositories/sqlite-train-answer-log-repository';
 import { createSqliteTrainCardRepository } from '../../infrastructure/repositories/sqlite-train-card-repository';
@@ -21,6 +26,7 @@ import type { Database } from '../../infrastructure/shared/database';
 import { openDatabaseUnmigrated } from '../../infrastructure/testing/unmigrated-database';
 import { testDatabase } from '../../infrastructure/shared/test-database';
 import { aGame } from '../../infrastructure/testing/game-builder';
+import { aTrainCard } from '../../infrastructure/testing/train-card-builder';
 import { aTrainLine } from '../../infrastructure/testing/train-line-builder';
 import { trainRouter } from './train';
 
@@ -199,7 +205,150 @@ describe('train routes', () => {
 
     expect(response.status).toEqual(400);
   });
+
+  it('should start a session mixing the kinds of due positions', async () => {
+    const db = await testDatabase();
+    await seedPositions(db, { blunder: 5, 'missed-chance': 5, ordinary: 5, opening: 5 });
+    const app = trainRouterWith(db);
+
+    const session = await startSession(app);
+
+    expect(countKinds(session)).toEqual({ blunder: 3, 'missed-chance': 2, ordinary: 3, opening: 2 });
+  });
+
+  it('should fill a short kind with other due positions', async () => {
+    const db = await testDatabase();
+    await seedPositions(db, { blunder: 5, 'missed-chance': 0, ordinary: 5, opening: 5 });
+    const app = trainRouterWith(db);
+
+    const session = await startSession(app);
+
+    expect(session.puzzles).toHaveLength(10);
+  });
+
+  it('should start an empty session when nothing is due', async () => {
+    const db = await testDatabase();
+    const [epd] = await seedPositions(db, { blunder: 1 });
+    await createSqliteTrainCardRepository(db).save(aTrainCard({ epd, dueAt: '2026-12-04T12:00:00.000Z' }));
+    const app = trainRouterWith(db);
+
+    expect(await startSession(app)).toEqual({ streak: 0, puzzles: [] });
+  });
+
+  it('should put a failed position ahead of new ones', async () => {
+    const db = await testDatabase();
+    const epds = await seedPositions(db, { blunder: 12 });
+    // the oldest game's position would come last as a new one
+    await createSqliteTrainCardRepository(db).save(aTrainCard({ epd: epds[0], dueAt: '2026-11-30T12:00:00.000Z' }));
+    const app = trainRouterWith(db);
+
+    const session = await startSession(app);
+
+    expect(session.puzzles.map(({ id }) => id)).toContain(epds[0]);
+  });
+
+  it('should keep one position per board position', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await seedRepertoire(db);
+    const deviation = { repertoireId: 'white', kind: 'mistake', ply: 2, expectedUci: 'g1f3' } as const;
+    await createSqliteGameRepository(db).insert([
+      aGame({ id: 'lichess:older', playedAt: '2026-11-01T10:00:00.000Z', pgn: '1. e4 e5 2. Bc4 *', review: deviation }),
+      aGame({ id: 'lichess:newer', playedAt: '2026-11-02T10:00:00.000Z', pgn: '1. e4 e5 2. Bc4 *', review: deviation }),
+    ]);
+    const app = trainRouterWith(db);
+
+    const session = await startSession(app);
+
+    expect(session.puzzles.map(({ kind, game }) => [kind, game.id])).toEqual([['opening', 'lichess:newer']]);
+  });
 });
+
+async function startSession(app: ReturnType<typeof trainRouterWith>): Promise<TrainSession> {
+  const response = await app.request('/sessions', { method: 'POST' });
+  return TrainSession.parse(await response.json());
+}
+
+function countKinds({ puzzles }: TrainSession) {
+  return puzzles.reduce<Record<string, number>>(
+    (counts, { kind }) => ({ ...counts, [kind]: (counts[kind] ?? 0) + 1 }),
+    {},
+  );
+}
+
+/** The repertoire playing 2.Nf3 after 1.e4 e5 (and 2.Nf3, 3.d3… after nothing else). */
+async function seedRepertoire(db: Database, extra: readonly string[][] = []): Promise<void> {
+  await createSqliteRepertoireRepository(db).insert(
+    Repertoire.parse({ id: 'white', name: 'White', side: 'white', createdAt: NOW }),
+  );
+  const lines = [['e2e4', 'e7e5', 'g1f3'], ...extra];
+  await createSqliteRepertoireMoveRepository(db).insert(
+    lines.map((line, index) => {
+      const move = (playLine(line as Uci[]) ?? []).at(-1);
+      return RepertoireMove.parse({
+        id: `move-${index}`,
+        repertoireId: 'white',
+        epd: move?.epdBefore,
+        uci: move?.uci,
+        san: move?.san,
+        epdAfter: move?.epdAfter,
+        mine: true,
+        source: 'manual',
+        disabled: false,
+        createdAt: NOW,
+      });
+    }),
+  );
+}
+
+/**
+ * Stores analysed games holding `counts` distinct training positions of each kind, oldest first: returns their EPDs
+ * in that order. Every game opens with its own two pawn moves so no two positions coincide.
+ */
+async function seedPositions(db: Database, counts: Partial<Record<TrainPuzzleKind, number>>): Promise<Epd[]> {
+  await connectMe(db);
+  await storeScores(db, [[START_EPD, 0]]);
+  const openings = ['a', 'b', 'c', 'd', 'e'].flatMap((white) =>
+    ['a', 'b', 'c', 'd', 'e'].map((black) => [`${white}2${white}3`, `${black}7${black}6`]),
+  );
+  const seeded = TrainPuzzleKind.options
+    .flatMap((kind) => Array.from({ length: counts[kind] ?? 0 }, () => kind))
+    .map((kind, index) => seededGame(kind, index, openings[index] ?? []));
+  await seedRepertoire(
+    db,
+    seeded.flatMap(({ repertoireLine }) => (repertoireLine ? [repertoireLine] : [])),
+  );
+  await createSqliteGameRepository(db).insert(seeded.map(({ game }) => game));
+  const lines = createSqliteTrainLineRepository(db, fixedClock(NOW));
+  for (const { epd } of seeded) await lines.save(aTrainLine({ epd, moves: [legalUcis(epd)[0] ?? ''] }));
+  return seeded.map(({ epd }) => epd);
+}
+
+/** A game whose only training position is of `kind`, scored by its annotations (pawns, White's view). */
+function seededGame(kind: TrainPuzzleKind, index: number, opening: readonly string[]) {
+  const shuffle = kind === 'ordinary' ? Array.from({ length: 4 }, () => ['g1f3', 'g8f6', 'f3g1', 'f6g8']).flat() : [];
+  const before = [...opening, ...shuffle.slice(0, 14)] as Uci[];
+  const epd = epdAfter(before);
+  const [mine, other] = legalUcis(epd);
+  const moves = playLine([...before, mine as Uci]) ?? [];
+  const evals = {
+    blunder: [0, 0, -3],
+    'missed-chance': [0, 4, 0],
+    ordinary: [],
+    opening: [],
+  }[kind] as number[];
+  const pgn = moves
+    .map(({ san }, ply) => `${ply % 2 === 0 ? `${ply / 2 + 1}. ` : ''}${san} { [%eval ${evals[ply] ?? 0}] }`)
+    .join(' ');
+  const game = aGame({
+    id: `lichess:${index}`,
+    playedAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+    pgn: `${pgn} *`,
+    review:
+      kind === 'opening' ? { repertoireId: 'white', kind: 'mistake', ply: 2, expectedUci: other ?? '' } : undefined,
+  });
+  return { epd, game, repertoireLine: kind === 'opening' ? [...opening, other ?? ''] : undefined };
+}
 
 function postLine(app: ReturnType<typeof trainRouterWith>, body: unknown) {
   return app.request('/lines', {
@@ -227,7 +376,14 @@ function trainRouterWith(db: Database) {
   const logs = createSqliteTrainAnswerLogRepository(db);
   return trainRouter({
     overview: createTrainOverviewReader({ catalog, cards, logs, clock }),
-    starter: createTrainSessionStarter(),
+    starter: createTrainSessionStarter({
+      catalog,
+      cards,
+      logs,
+      evaluations: createSqliteEvaluationRepository(db, clock),
+      clock,
+      random: () => 0.99,
+    }),
     lines: createTrainLineRecorder({ lines: createSqliteTrainLineRepository(db, clock) }),
     answerer: createTrainAnswerer(),
   });

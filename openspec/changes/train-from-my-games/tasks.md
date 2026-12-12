@@ -31,7 +31,7 @@
   - `should not analyse without the engine`
   - `should retry thirty seconds after a failed store`
   - group 3: `apps/web/src/lib/train-line.test.ts` (all), `uci-info.test.ts` `should parse a second principal variation`
-- [ ] Session selection (`planTrainSession`, `isTrainDue`, `TrainSessionStarter`, `POST /api/train/sessions`).
+- [x] Session selection (`planTrainSession`, `isTrainDue`, `TrainSessionStarter`, `POST /api/train/sessions`).
   - `should start a session mixing the kinds of due positions`
   - `should fill a short kind with other due positions`
   - `should start an empty session when nothing is due`

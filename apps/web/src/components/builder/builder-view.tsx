@@ -29,7 +29,7 @@ import { useToast } from '../../hooks/use-toast';
 import { Toggle } from '../ui/toggle';
 import { chooseAutoReply } from '../../lib/auto-reply';
 import { builderArrows } from '../../lib/builder-arrows';
-import { autofillTarget, gapCallout, isPositionNeeded } from '../../lib/builder-gap';
+import { autofillTarget, gapCallout, positionNeed } from '../../lib/builder-gap';
 import { builderSubtitle, builderTitle } from '../../lib/builder-heading';
 import { builderMoves } from '../../lib/builder-moves';
 import { lichessAnalysisUrl } from '../../lib/lichess-analysis';
@@ -70,6 +70,8 @@ export interface BuilderViewProps {
   readonly onNavigate: (line: Uci[]) => void;
   /** coverage threshold of the repertoire (decides which replies need an answer) */
   readonly threshold?: number | undefined;
+  /** line depth of the repertoire (positions past it are optional) */
+  readonly lineDepth?: number | undefined;
   readonly biggestGap?: Gap | undefined;
   /** gap / autofill tools in the panel (off in onboarding) */
   readonly tools?: boolean;
@@ -90,7 +92,7 @@ export interface BuilderViewProps {
  * reply to prepare against.
  */
 export function BuilderView(props: BuilderViewProps) {
-  const { repertoireId, side, line, onNavigate, threshold, biggestGap, tools = true } = props;
+  const { repertoireId, side, line, onNavigate, threshold, lineDepth, biggestGap, tools = true } = props;
   const toast = useToast();
   const { settings } = useSettings();
   const key = lineKey(line);
@@ -230,7 +232,7 @@ export function BuilderView(props: BuilderViewProps) {
   const lastIndex = line.length - 1;
   const lastSan = played.at(-1)?.san;
   const isGap = myTurn && report !== undefined && enabledSaved.length === 0;
-  const callout = gapCallout(isPositionNeeded(incidence, threshold));
+  const callout = gapCallout(positionNeed(incidence, threshold, line.length, lineDepth), lineDepth);
   const atBiggestGap = biggestGap !== undefined && lineKey(biggestGap.line) === key;
   const orientation: Side = flipped ? opposite(side) : side;
 

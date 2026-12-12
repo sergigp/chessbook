@@ -23,8 +23,8 @@ export function createTrimmer(deps: {
     trim: (id, dryRun) =>
       Result.gen(async function* () {
         const repertoire = yield* await findRepertoire(deps.repertoires, id);
-        const { graph, analysis, threshold } = await deps.coverage.analyse(repertoire);
-        const removed = selectTrimmable(graph, analysis, threshold);
+        const { graph, analysis, threshold, lineDepth } = await deps.coverage.analyse(repertoire);
+        const removed = selectTrimmable(graph, analysis, { threshold, lineDepth });
         if (!dryRun) await deps.transactor.run((scope) => removeMoves(scope, removed));
         return Result.ok({ added: 0, removed: removed.length });
       }),

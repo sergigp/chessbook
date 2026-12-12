@@ -20,3 +20,14 @@ export function chooseAutoReply(
   const needed = candidates.find((candidate) => replyStatus(candidate, answered, incidence, threshold) === 'gap');
   return (needed ?? candidates[0])?.uci;
 }
+
+/** The reply to auto-play after my move: the only reply with status `gap`; undefined with none or several. */
+export function autoPlayedReply(
+  candidates: readonly ReplyCandidate[],
+  answered: ReadonlySet<string>,
+  incidence: number | undefined,
+  threshold: number | undefined,
+  lineEnded?: boolean,
+): Uci | undefined {
+  return chooseAutoReply(candidates, answered, incidence, threshold, lineEnded);
+}

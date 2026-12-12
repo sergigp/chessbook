@@ -1,3 +1,4 @@
+import { NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
 import { describe, expect, it } from 'vitest';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
 import { START_EPD, type Epd } from '@chessbook/domain/chess/epd';
@@ -23,7 +24,7 @@ describe('practice engine', () => {
         fc.array(fc.nat(3), { maxLength: 20 }),
         fc.integer(),
         ({ side, moves }, mode, mistakes, seed) => {
-          const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map());
+          const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map(), NO_LINE_LIMIT);
           const queue = buildQueue([graph], new Map(), NOW, undefined);
           const random = seededRandom(seed);
           const trace = [startPractice({ mode, side }, queue, [graph], random)];
@@ -52,7 +53,7 @@ describe('practice engine', () => {
   it('should only ever prompt own moves at positions reached through the repertoire', () => {
     fc.assert(
       fc.property(repertoireArbitrary(), fc.constantFrom(...MODES), ({ side, moves }, mode) => {
-        const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map());
+        const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map(), NO_LINE_LIMIT);
         let state = startPractice({ mode, side }, buildQueue([graph], new Map(), NOW, undefined), [graph], () => 0);
         for (let step = 0; state.prompt && step < 1_000; step++) {
           const expected = expectedMove(state, [graph]);
@@ -68,7 +69,7 @@ describe('practice engine', () => {
   it('should order the queue by incidence', () => {
     fc.assert(
       fc.property(repertoireArbitrary(), ({ side, moves }) => {
-        const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map());
+        const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map(), NO_LINE_LIMIT);
         const queue = buildQueue([graph], new Map(), NOW, undefined);
         const incidences = queue.map(({ moveId }) => {
           const move = ownMoves(graph).find(({ id }) => id === moveId) as RepertoireMove;

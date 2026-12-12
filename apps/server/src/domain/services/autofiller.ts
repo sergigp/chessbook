@@ -42,7 +42,7 @@ export const DEFAULT_MAX_LOOKUPS = 40;
 
 export const MAX_AUTOFILL_PLIES = 24;
 
-const MAX_GAPS_PER_REQUEST = 200;
+export const MAX_FILLS_PER_REQUEST = 200;
 
 interface Deps {
   readonly repertoires: RepertoireRepository;
@@ -175,7 +175,7 @@ async function fillNextGap(
   added: number,
   round: number,
 ): Promise<FillOutcome> {
-  if (round >= MAX_GAPS_PER_REQUEST) return { added, remaining: true };
+  if (round >= MAX_FILLS_PER_REQUEST) return { added, remaining: true };
   const analysed = await deps.coverage.analyse(run.repertoire, run.budget.lookup);
   const gap = analysed.analysis.gaps.find((candidate) => !attempted.has(candidate.epd) && run.include(candidate));
   if (!gap || run.budget.exhausted()) return { added, remaining: run.budget.exhausted() };

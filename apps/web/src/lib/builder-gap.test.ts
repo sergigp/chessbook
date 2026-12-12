@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { autofillTarget, gapCallout, isPositionNeeded } from './builder-gap';
+import { autofillTarget, gapCallout, positionNeed } from './builder-gap';
 
-describe('isPositionNeeded', () => {
+describe('positionNeed', () => {
   it('should need a move when reached at least as often as the threshold or when either is unknown', () => {
     expect([
-      isPositionNeeded(0.02, 0.01),
-      isPositionNeeded(0.01, 0.01),
-      isPositionNeeded(0.005, 0.01),
-      isPositionNeeded(undefined, 0.01),
-      isPositionNeeded(0.005, undefined),
-    ]).toEqual([true, true, false, true, true]);
+      positionNeed(0.02, 0.01, 0, 10),
+      positionNeed(0.01, 0.01, 0, 10),
+      positionNeed(0.005, 0.01, 0, 10),
+      positionNeed(undefined, 0.01, 0, 10),
+      positionNeed(0.005, undefined, 0, 10),
+    ]).toEqual(['needed', 'needed', 'rare', 'needed', 'needed']);
   });
 });
 
 describe('gapCallout', () => {
   it('should offer autofill only for a needed position', () => {
-    expect([gapCallout(true), gapCallout(false)]).toEqual([
+    expect([gapCallout('needed', 10), gapCallout('rare', 10)]).toEqual([
       {
         title: 'This position is a gap',
         text: 'Choose a move below, play one on the board, or let autofill pick one for you.',

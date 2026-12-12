@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CoverageThreshold } from './coverage-threshold';
+import { DEFAULT_LINE_DEPTH, LineDepth } from './line-depth';
 import { RatingSystem } from './rating-system';
 import { TimeControl } from './time-control';
 import { AnimationSpeed } from './animation-speed';
@@ -15,6 +16,7 @@ export const Settings = z.object({
   timeControl: TimeControl,
   coverageThreshold: CoverageThreshold,
   winningThreshold: WinningThreshold,
+  lineDepth: LineDepth,
   practiceMode: PracticeMode,
   dailyGoal: z.number().int().min(1).max(500),
   pauseAfterMove: PauseAfterMove,
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = Settings.parse({
   timeControl: 'blitz',
   coverageThreshold: 1 / 150,
   winningThreshold: 1.5,
+  lineDepth: DEFAULT_LINE_DEPTH,
   practiceMode: 'individual',
   dailyGoal: 10,
   pauseAfterMove: 'never',

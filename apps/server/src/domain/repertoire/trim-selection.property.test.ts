@@ -1,3 +1,4 @@
+import { NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Line } from '@chessbook/domain/chess/line';
@@ -24,7 +25,7 @@ describe('trim selection properties', () => {
   it('should only select non-manual moves with a known incidence below half the threshold', () => {
     fc.assert(
       fc.property(randomRepertoire(), threshold(), ({ graph, analysis }, limit) => {
-        const selected = selectTrimmable(graph, analysis, limit);
+        const selected = selectTrimmable(graph, analysis, { threshold: limit, lineDepth: NO_LINE_LIMIT });
 
         const offending = selected.filter((move) => {
           const incidence = analysis.moveIncidence[moveKey(move.epd, move.uci)];
@@ -39,7 +40,9 @@ describe('trim selection properties', () => {
   it('should leave every kept move reachable from the start', () => {
     fc.assert(
       fc.property(randomRepertoire(), threshold(), ({ graph, analysis }, limit) => {
-        const selected = new Set(selectTrimmable(graph, analysis, limit).map((move) => move.id));
+        const selected = new Set(
+          selectTrimmable(graph, analysis, { threshold: limit, lineDepth: NO_LINE_LIMIT }).map((move) => move.id),
+        );
 
         const kept = graph.moves.filter((move) => !selected.has(move.id));
 
@@ -54,8 +57,8 @@ describe('trim selection properties', () => {
       fc.property(randomRepertoire(), threshold(), threshold(), ({ graph, analysis }, a, b) => {
         const [low, high] = a <= b ? [a, b] : [b, a];
 
-        const atLow = ids(selectTrimmable(graph, analysis, low));
-        const atHigh = new Set(ids(selectTrimmable(graph, analysis, high)));
+        const atLow = ids(selectTrimmable(graph, analysis, { threshold: low, lineDepth: NO_LINE_LIMIT }));
+        const atHigh = new Set(ids(selectTrimmable(graph, analysis, { threshold: high, lineDepth: NO_LINE_LIMIT })));
 
         expect(atLow.filter((id) => !atHigh.has(id))).toEqual([]);
       }),
@@ -66,7 +69,7 @@ describe('trim selection properties', () => {
   it('should select nothing when every move is manual', () => {
     fc.assert(
       fc.property(randomRepertoire('manual'), threshold(), ({ graph, analysis }, limit) => {
-        expect(selectTrimmable(graph, analysis, limit)).toEqual([]);
+        expect(selectTrimmable(graph, analysis, { threshold: limit, lineDepth: NO_LINE_LIMIT })).toEqual([]);
       }),
       PROPERTY_RUNS,
     );

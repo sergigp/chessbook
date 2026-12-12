@@ -1,3 +1,4 @@
+import { NO_LINE_LIMIT } from '@chessbook/domain/settings/line-depth';
 import { describe, expect, it } from 'vitest';
 import { RepertoireMoveId } from '@chessbook/domain/repertoire/repertoire-move-id';
 import fc from 'fast-check';
@@ -25,7 +26,7 @@ describe('analyseRepertoire', () => {
 
     const { analysis, missing } = analyseRepertoire(
       graph,
-      1 / 150,
+      { threshold: 1 / 150, lineDepth: NO_LINE_LIMIT },
       new Map(Object.entries(recordedLichess()) as [Epd, ExplorerPosition][]),
     );
 
@@ -40,7 +41,7 @@ describe('analyseRepertoire', () => {
   it('should report missing explorer positions and no coverage', () => {
     const graph = buildRepertoireGraph('white', movesOf('white', ['e2e4']));
 
-    const { analysis, missing } = analyseRepertoire(graph, 1 / 150, new Map());
+    const { analysis, missing } = analyseRepertoire(graph, { threshold: 1 / 150, lineDepth: NO_LINE_LIMIT }, new Map());
 
     expect({ missing, complete: analysis.complete, coverage: analysis.coverage }).toEqual({
       missing: [epdOf('e2e4')],
@@ -64,18 +65,18 @@ describe('analyseRepertoire', () => {
       [epdOf('e2e4,e7e5,g1f3'), explorerPosition([], 1000)],
     ]);
 
-    const { analysis, missing } = analyseRepertoire(graph, 0.3, snapshot);
+    const { analysis, missing } = analyseRepertoire(graph, { threshold: 0.3, lineDepth: NO_LINE_LIMIT }, snapshot);
 
     expect({ missing, ...analysis, coverage: round(analysis.coverage) }).toEqual({
       missing: [],
       complete: true,
       coverage: 0.7,
       positions: {
-        [START_EPD]: { incidence: 1, line: [] },
-        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'] },
-        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'] },
-        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0.6, line: ['e2e4', 'e7e5', 'g1f3'] },
-        [epdOf('e2e4,c7c5')]: { incidence: 0.3, line: ['e2e4', 'c7c5'] },
+        [START_EPD]: { incidence: 1, line: [], ply: 0 },
+        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'], ply: 1 },
+        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'], ply: 2 },
+        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0.6, line: ['e2e4', 'e7e5', 'g1f3'], ply: 3 },
+        [epdOf('e2e4,c7c5')]: { incidence: 0.3, line: ['e2e4', 'c7c5'], ply: 2 },
       },
       moveIncidence: {
         [`${START_EPD}|e2e4`]: 1,
@@ -97,10 +98,15 @@ describe('analyseRepertoire', () => {
       [epdOf('e2e4,c7c5'), cp(200)],
     ]);
 
-    const { analysis, missing, missingEvaluations } = analyseRepertoire(graph, 0.3, neededRepliesSnapshot(), {
-      evaluations,
-      winningThreshold: 1.5,
-    });
+    const { analysis, missing, missingEvaluations } = analyseRepertoire(
+      graph,
+      { threshold: 0.3, lineDepth: NO_LINE_LIMIT },
+      neededRepliesSnapshot(),
+      {
+        evaluations,
+        winningThreshold: 1.5,
+      },
+    );
 
     expect({ missing, missingEvaluations, ...analysis, coverage: round(analysis.coverage) }).toEqual({
       missing: [],
@@ -108,11 +114,11 @@ describe('analyseRepertoire', () => {
       complete: true,
       coverage: 1,
       positions: {
-        [START_EPD]: { incidence: 1, line: [] },
-        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'] },
-        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'] },
-        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0.6, line: ['e2e4', 'e7e5', 'g1f3'] },
-        [epdOf('e2e4,c7c5')]: { incidence: 0.3, line: ['e2e4', 'c7c5'] },
+        [START_EPD]: { incidence: 1, line: [], ply: 0 },
+        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'], ply: 1 },
+        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'], ply: 2 },
+        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0.6, line: ['e2e4', 'e7e5', 'g1f3'], ply: 3 },
+        [epdOf('e2e4,c7c5')]: { incidence: 0.3, line: ['e2e4', 'c7c5'], ply: 2 },
       },
       moveIncidence: {
         [`${START_EPD}|e2e4`]: 1,
@@ -134,10 +140,15 @@ describe('analyseRepertoire', () => {
       [epdOf('e2e4'), cp(200)],
     ]);
 
-    const { analysis, missing, missingEvaluations } = analyseRepertoire(graph, 0.3, neededRepliesSnapshot(), {
-      evaluations,
-      winningThreshold: 1.5,
-    });
+    const { analysis, missing, missingEvaluations } = analyseRepertoire(
+      graph,
+      { threshold: 0.3, lineDepth: NO_LINE_LIMIT },
+      neededRepliesSnapshot(),
+      {
+        evaluations,
+        winningThreshold: 1.5,
+      },
+    );
 
     expect({ missing, missingEvaluations, ...analysis }).toEqual({
       missing: [],
@@ -145,10 +156,10 @@ describe('analyseRepertoire', () => {
       complete: true,
       coverage: 1,
       positions: {
-        [START_EPD]: { incidence: 1, line: [] },
-        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'] },
-        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'] },
-        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0.6, line: ['e2e4', 'e7e5', 'g1f3'] },
+        [START_EPD]: { incidence: 1, line: [], ply: 0 },
+        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'], ply: 1 },
+        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'], ply: 2 },
+        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0.6, line: ['e2e4', 'e7e5', 'g1f3'], ply: 3 },
       },
       moveIncidence: {
         [`${START_EPD}|e2e4`]: 1,
@@ -185,10 +196,15 @@ describe('analyseRepertoire', () => {
       [epdOf('e2e4,e7e6'), cp(30)],
     ]);
 
-    const { analysis, missingEvaluations } = analyseRepertoire(graph, 0.2, snapshot, {
-      evaluations,
-      winningThreshold: 1.5,
-    });
+    const { analysis, missingEvaluations } = analyseRepertoire(
+      graph,
+      { threshold: 0.2, lineDepth: NO_LINE_LIMIT },
+      snapshot,
+      {
+        evaluations,
+        winningThreshold: 1.5,
+      },
+    );
 
     expect({ missingEvaluations, evaluated: analysis.evaluated, lineEnds: analysis.lineEnds }).toEqual({
       missingEvaluations: [],
@@ -200,11 +216,16 @@ describe('analyseRepertoire', () => {
   it('should ask for the evaluations of walked positions not in the snapshot', () => {
     const graph = buildRepertoireGraph('white', movesOf('white', ['e2e4,e7e5,g1f3']));
 
-    const withLineEnds = analyseRepertoire(graph, 0.3, neededRepliesSnapshot(), {
-      evaluations: new Map(),
-      winningThreshold: 1.5,
-    });
-    const without = analyseRepertoire(graph, 0.3, neededRepliesSnapshot());
+    const withLineEnds = analyseRepertoire(
+      graph,
+      { threshold: 0.3, lineDepth: NO_LINE_LIMIT },
+      neededRepliesSnapshot(),
+      {
+        evaluations: new Map(),
+        winningThreshold: 1.5,
+      },
+    );
+    const without = analyseRepertoire(graph, { threshold: 0.3, lineDepth: NO_LINE_LIMIT }, neededRepliesSnapshot());
 
     expect({
       withLineEnds: withLineEnds.missingEvaluations,
@@ -220,7 +241,11 @@ describe('analyseRepertoire', () => {
   it('should not record a gap at a stored reply below the threshold', () => {
     const graph = buildRepertoireGraph('white', movesOf('white', ['e2e4,d7d5']));
 
-    const { analysis, missing } = analyseRepertoire(graph, 0.3, neededRepliesSnapshot());
+    const { analysis, missing } = analyseRepertoire(
+      graph,
+      { threshold: 0.3, lineDepth: NO_LINE_LIMIT },
+      neededRepliesSnapshot(),
+    );
 
     expect({ missing, complete: analysis.complete, coverage: round(analysis.coverage), gaps: analysis.gaps }).toEqual({
       missing: [],
@@ -237,19 +262,19 @@ describe('analyseRepertoire', () => {
     const graph = buildRepertoireGraph('white', movesOf('white', ['e2e4,a7a6,g1f3']));
     const snapshot = new Map([...neededRepliesSnapshot(), [epdOf('e2e4,a7a6,g1f3'), explorerPosition([], 1000)]]);
 
-    const { analysis, missing } = analyseRepertoire(graph, 0.3, snapshot);
+    const { analysis, missing } = analyseRepertoire(graph, { threshold: 0.3, lineDepth: NO_LINE_LIMIT }, snapshot);
 
     expect({ missing, ...analysis, coverage: round(analysis.coverage) }).toEqual({
       missing: [],
       complete: true,
       coverage: 0.1,
       positions: {
-        [START_EPD]: { incidence: 1, line: [] },
-        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'] },
-        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'] },
-        [epdOf('e2e4,c7c5')]: { incidence: 0.3, line: ['e2e4', 'c7c5'] },
-        [epdOf('e2e4,a7a6')]: { incidence: 0, line: ['e2e4', 'a7a6'] },
-        [epdOf('e2e4,a7a6,g1f3')]: { incidence: 0, line: ['e2e4', 'a7a6', 'g1f3'] },
+        [START_EPD]: { incidence: 1, line: [], ply: 0 },
+        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'], ply: 1 },
+        [epdOf('e2e4,e7e5')]: { incidence: 0.6, line: ['e2e4', 'e7e5'], ply: 2 },
+        [epdOf('e2e4,c7c5')]: { incidence: 0.3, line: ['e2e4', 'c7c5'], ply: 2 },
+        [epdOf('e2e4,a7a6')]: { incidence: 0, line: ['e2e4', 'a7a6'], ply: 2 },
+        [epdOf('e2e4,a7a6,g1f3')]: { incidence: 0, line: ['e2e4', 'a7a6', 'g1f3'], ply: 3 },
       },
       moveIncidence: {
         [`${START_EPD}|e2e4`]: 1,
@@ -276,10 +301,15 @@ describe('analyseRepertoire', () => {
       [epdOf('e2e4'), cp(200)],
     ]);
 
-    const { analysis, missing, missingEvaluations } = analyseRepertoire(graph, 0.3, unavailable, {
-      evaluations,
-      winningThreshold: 1.5,
-    });
+    const { analysis, missing, missingEvaluations } = analyseRepertoire(
+      graph,
+      { threshold: 0.3, lineDepth: NO_LINE_LIMIT },
+      unavailable,
+      {
+        evaluations,
+        winningThreshold: 1.5,
+      },
+    );
 
     expect({ missing, missingEvaluations, ...analysis }).toEqual({
       missing: [],
@@ -287,10 +317,10 @@ describe('analyseRepertoire', () => {
       complete: true,
       coverage: 1,
       positions: {
-        [START_EPD]: { incidence: 1, line: [] },
-        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'] },
-        [epdOf('e2e4,e7e5')]: { incidence: 0, line: ['e2e4', 'e7e5'] },
-        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0, line: ['e2e4', 'e7e5', 'g1f3'] },
+        [START_EPD]: { incidence: 1, line: [], ply: 0 },
+        [epdOf('e2e4')]: { incidence: 1, line: ['e2e4'], ply: 1 },
+        [epdOf('e2e4,e7e5')]: { incidence: 0, line: ['e2e4', 'e7e5'], ply: 2 },
+        [epdOf('e2e4,e7e5,g1f3')]: { incidence: 0, line: ['e2e4', 'e7e5', 'g1f3'], ply: 3 },
       },
       moveIncidence: {
         [`${START_EPD}|e2e4`]: 1,
@@ -315,7 +345,10 @@ describe('analyseRepertoire', () => {
       [epdOf('g1f3,g8f6,f3g1'), explorerPosition([], 1000)],
     ]);
 
-    const results = [analyseRepertoire(graph, 0.1, listed), analyseRepertoire(graph, 0.1, unlisted)];
+    const results = [
+      analyseRepertoire(graph, { threshold: 0.1, lineDepth: NO_LINE_LIMIT }, listed),
+      analyseRepertoire(graph, { threshold: 0.1, lineDepth: NO_LINE_LIMIT }, unlisted),
+    ];
 
     expect(
       results.map(({ analysis, missing }) => ({
@@ -337,7 +370,7 @@ describe('analyseRepertoire', () => {
       [epdOf('d2d4'), explorerPosition([['d7d5', 1000]])],
     ]);
 
-    const { analysis } = analyseRepertoire(graph, 0.1, snapshot);
+    const { analysis } = analyseRepertoire(graph, { threshold: 0.1, lineDepth: NO_LINE_LIMIT }, snapshot);
 
     expect({ coverage: analysis.coverage, gaps: analysis.gaps }).toEqual({
       coverage: 0.5,
@@ -348,7 +381,11 @@ describe('analyseRepertoire', () => {
   it('should be incomplete when a position is unavailable', () => {
     const graph = buildRepertoireGraph('white', movesOf('white', ['e2e4']));
 
-    const { analysis, missing } = analyseRepertoire(graph, 0.1, new Map([[epdOf('e2e4'), undefined]]));
+    const { analysis, missing } = analyseRepertoire(
+      graph,
+      { threshold: 0.1, lineDepth: NO_LINE_LIMIT },
+      new Map([[epdOf('e2e4'), undefined]]),
+    );
 
     expect({ missing, complete: analysis.complete, coverage: analysis.coverage }).toEqual({
       missing: [],
@@ -421,7 +458,7 @@ function repertoireArbitrary() {
 function analyseFully(graph: RepertoireGraph, threshold: number, seed: number): AnalysisResult {
   const snapshot = new Map<Epd, ExplorerPosition | undefined>();
   for (;;) {
-    const result = analyseRepertoire(graph, threshold, snapshot);
+    const result = analyseRepertoire(graph, { threshold: threshold, lineDepth: NO_LINE_LIMIT }, snapshot);
     if (result.missing.length === 0) return result;
     result.missing.forEach((epd) => snapshot.set(epd, syntheticPosition(graph, epd, seed)));
   }

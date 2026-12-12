@@ -28,6 +28,7 @@ const EXPECTED_SCHEMA: ExpectedSchema = {
     name: 'not null',
     side: 'not null',
     coverage_threshold: 'nullable',
+    line_depth: 'nullable',
     created_at: 'not null',
   },
   repertoire_move: {
@@ -142,7 +143,11 @@ describe('database', () => {
 
       expect(await schemaOf(db)).toEqual(EXPECTED_SCHEMA);
       expect(await appliedMigrations(db)).toEqual(MIGRATION_NAMES);
-      expect(await rowsOf(db, Object.keys(seeded))).toEqual(seeded);
+      // 0003_line_depth drops the cached analyses
+      expect(await rowsOf(db, Object.keys(seeded))).toEqual({
+        ...seeded,
+        ...(seeded.coverage_cache ? { coverage_cache: [] } : {}),
+      });
       await db.destroy();
     },
   );
@@ -272,7 +277,7 @@ async function seedExistingTables(db: Database): Promise<Record<string, unknown[
       .insertInto(table as keyof DatabaseSchema)
       .values(row as never)
       .execute();
-    seeded[table] = [row];
+    seeded[table] = [table === 'repertoire' ? { ...row, line_depth: null } : row];
   }
   return seeded;
 }

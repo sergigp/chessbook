@@ -1,5 +1,5 @@
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
-import { moveKey, type RepertoireAnalysis } from './repertoire-analysis';
+import { moveKey, type AnalysisLimits, type RepertoireAnalysis } from './repertoire-analysis';
 import { subtreeMoves, withOrphans, type RepertoireGraph } from './repertoire-graph';
 
 /**
@@ -10,9 +10,9 @@ import { subtreeMoves, withOrphans, type RepertoireGraph } from './repertoire-gr
 export function selectTrimmable(
   graph: RepertoireGraph,
   analysis: RepertoireAnalysis,
-  threshold: number,
+  limits: AnalysisLimits,
 ): RepertoireMove[] {
-  const limit = threshold / 2;
+  const limit = limits.threshold / 2;
   const incidence = (move: RepertoireMove) => analysis.moveIncidence[moveKey(move.epd, move.uci)];
   const trimmable = (move: RepertoireMove) => {
     const value = incidence(move);

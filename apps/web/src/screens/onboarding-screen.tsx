@@ -116,6 +116,7 @@ function GuidedBuilder({ onFinish }: { readonly onFinish: (to: string) => void }
       line={line}
       onNavigate={setLine}
       threshold={overview.data?.threshold}
+      lineDepth={overview.data?.lineDepth}
       tools={false}
       title={added === 0 ? 'Let’s add your first move' : undefined}
       onSaved={() => setAdded((count) => count + 1)}

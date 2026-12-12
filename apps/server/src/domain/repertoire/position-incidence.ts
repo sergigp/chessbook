@@ -6,5 +6,7 @@ export const PositionIncidence = z.object({
   incidence: z.number().min(0),
   /** highest-incidence path reaching it */
   line: Line,
+  /** fewest plies of any walked path reaching it */
+  ply: z.number().int().min(0),
 });
 export type PositionIncidence = z.infer<typeof PositionIncidence>;

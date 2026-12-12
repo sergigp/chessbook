@@ -1,10 +1,16 @@
 import { Result } from 'better-result';
 import type { Side } from '@chessbook/domain/chess/side';
 import type { RepertoireNotFound } from '../repertoire/errors';
-import { withCoverageThreshold, withName, type Repertoire } from '@chessbook/domain/repertoire/repertoire';
+import {
+  withCoverageThreshold,
+  withLineDepth,
+  withName,
+  type Repertoire,
+} from '@chessbook/domain/repertoire/repertoire';
 import { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import { RepertoireName } from '@chessbook/domain/repertoire/repertoire-name';
 import type { CoverageThreshold } from '@chessbook/domain/settings/coverage-threshold';
+import type { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { applyFieldUpdate, type FieldUpdate } from '../shared/field-update';
 import type { RepertoireRepository } from '../../infrastructure/repositories/sqlite-repertoire-repository';
 import type { Clock } from '../../infrastructure/shared/clock';
@@ -15,6 +21,8 @@ export interface RepertoirePatch {
   readonly name?: RepertoireName | undefined;
   /** Clearing it makes the repertoire use the global setting again. */
   readonly coverageThreshold?: FieldUpdate<CoverageThreshold> | undefined;
+  /** Clearing it makes the repertoire use the global setting again. */
+  readonly lineDepth?: FieldUpdate<LineDepth> | undefined;
 }
 
 export const DEFAULT_REPERTOIRES: readonly { readonly name: RepertoireName; readonly side: Side }[] = [
@@ -70,6 +78,6 @@ export function createRepertoireManager(deps: {
 
 function applyPatch(repertoire: Repertoire, patch: RepertoirePatch): Repertoire {
   const named = patch.name === undefined ? repertoire : withName(repertoire, patch.name);
-  if (patch.coverageThreshold === undefined) return named;
-  return withCoverageThreshold(named, applyFieldUpdate(named.coverageThreshold, patch.coverageThreshold));
+  const thresholded = withCoverageThreshold(named, applyFieldUpdate(named.coverageThreshold, patch.coverageThreshold));
+  return withLineDepth(thresholded, applyFieldUpdate(thresholded.lineDepth, patch.lineDepth));
 }

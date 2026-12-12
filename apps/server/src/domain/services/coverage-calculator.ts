@@ -4,12 +4,13 @@ import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import type { RepertoireNotFound } from '../repertoire/errors';
 import type { Gap } from '@chessbook/domain/repertoire/gap';
 import type { Repertoire } from '@chessbook/domain/repertoire/repertoire';
+import type { LineDepth } from '@chessbook/domain/settings/line-depth';
 import type { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
 import type { ExplorerPosition } from '../explorer/explorer-position';
 import { ratingBandFor, type RatingBand } from '../explorer/rating-band';
 import { analysisVersion } from '../repertoire/analysis-version';
-import { analyseRepertoire, type RepertoireAnalysis } from '../repertoire/repertoire-analysis';
+import { analyseRepertoire, type AnalysisLimits, type RepertoireAnalysis } from '../repertoire/repertoire-analysis';
 import { buildRepertoireGraph, type RepertoireGraph } from '../repertoire/repertoire-graph';
 import type { CoverageCacheRepository } from '../../infrastructure/repositories/sqlite-coverage-cache-repository';
 import type { ExplorerClient } from '../../infrastructure/repositories/lichess-explorer-client';
@@ -34,6 +35,7 @@ export interface AnalysedRepertoire {
   readonly moves: readonly RepertoireMove[];
   readonly graph: RepertoireGraph;
   readonly threshold: number;
+  readonly lineDepth: LineDepth;
   readonly band: RatingBand;
   readonly winningThreshold: number;
   readonly analysis: RepertoireAnalysis;
@@ -100,24 +102,25 @@ export function createCoverageCalculator(deps: CoverageCalculatorDeps): Coverage
 async function analysisSubject(deps: CoverageCalculatorDeps, repertoire: Repertoire): Promise<AnalysisSubject> {
   const settings = settingsOrDefaults(await deps.settings.get());
   const threshold = repertoire.coverageThreshold ?? settings.coverageThreshold;
+  const lineDepth = repertoire.lineDepth ?? settings.lineDepth;
   const band = ratingBandFor(settings);
   const moves = await deps.moves.listByRepertoire(repertoire.id);
   const graph = buildRepertoireGraph(repertoire.side, moves);
   const { winningThreshold } = settings;
-  const version = analysisVersion(moves, threshold, band.key, winningThreshold);
-  return { repertoire, moves, graph, threshold, band, winningThreshold, version };
+  const version = analysisVersion(moves, threshold, lineDepth, band.key, winningThreshold);
+  return { repertoire, moves, graph, threshold, lineDepth, band, winningThreshold, version };
 }
 
 /** Analyses with `lookup`, or with cached explorer data only while prefetching what is missing. */
 async function computeAnalysis(
   deps: CoverageCalculatorDeps,
-  { graph, threshold, band, winningThreshold }: AnalysisSubject,
+  { graph, threshold, lineDepth, band, winningThreshold }: AnalysisSubject,
   lookup: ExplorerLookup | undefined,
 ): Promise<RepertoireAnalysis> {
   const cacheOnly: ExplorerLookup = (epd) => deps.explorer.lichess(epd, band, { cacheOnly: true });
   const { analysis, unavailable } = await analyseWithLookups(
     graph,
-    { threshold, winningThreshold },
+    { threshold, lineDepth, winningThreshold },
     (epd) => (lookup ?? cacheOnly)(epd, band),
     (epd) => deps.evaluator.evaluate(epd, { cacheOnly: true }),
   );
@@ -139,14 +142,14 @@ async function cacheAnalysis(
  */
 async function analyseWithLookups(
   graph: RepertoireGraph,
-  { threshold, winningThreshold }: { readonly threshold: number; readonly winningThreshold: number },
+  { threshold, lineDepth, winningThreshold }: AnalysisLimits & { readonly winningThreshold: number },
   explorerLookup: (epd: Epd) => Promise<ExplorerPosition | undefined>,
   evaluationLookup: (epd: Epd) => Promise<Evaluation | undefined>,
 ): Promise<{ analysis: RepertoireAnalysis; unavailable: Epd[] }> {
   const snapshot = new Map<Epd, ExplorerPosition | undefined>();
   const evaluations = new Map<Epd, Evaluation | undefined>();
   for (;;) {
-    const { analysis, missing, missingEvaluations } = analyseRepertoire(graph, threshold, snapshot, {
+    const { analysis, missing, missingEvaluations } = analyseRepertoire(graph, { threshold, lineDepth }, snapshot, {
       evaluations,
       winningThreshold,
     });

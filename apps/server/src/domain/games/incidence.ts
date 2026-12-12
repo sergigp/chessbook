@@ -22,6 +22,6 @@ export function lineIncidence(probabilities: readonly (number | undefined)[]): n
 }
 
 /** Whether a position reached at `ply` (0-based index of the move leading to it) needs a prepared answer. */
-export function isNeeded(incidence: number | undefined, ply: number, threshold: number): boolean {
+export function isNeeded(incidence: number | undefined, ply: number, threshold: number, lineDepth: number): boolean {
   return incidence === undefined ? ply < UNKNOWN_NEEDED_PLIES : incidence >= threshold;
 }

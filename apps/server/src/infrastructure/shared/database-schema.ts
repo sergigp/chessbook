@@ -3,7 +3,14 @@ import type { Generated } from 'kysely';
 /** Booleans are stored as 0/1, timestamps as ISO-8601 strings. */
 export interface DatabaseSchema {
   settings: { key: string; value_json: string };
-  repertoire: { id: string; name: string; side: string; coverage_threshold: number | null; created_at: string };
+  repertoire: {
+    id: string;
+    name: string;
+    side: string;
+    coverage_threshold: number | null;
+    line_depth: number | null;
+    created_at: string;
+  };
   repertoire_move: {
     id: string;
     repertoire_id: string;

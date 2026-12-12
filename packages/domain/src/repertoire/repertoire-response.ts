@@ -9,5 +9,7 @@ export const RepertoireResponse = z.object({
   side: Side,
   /** the repertoire's own coverage threshold; absent when it follows the global setting */
   coverageThreshold: z.number().optional(),
+  /** the repertoire's own line depth; absent when it follows the global setting */
+  lineDepth: z.number().int().optional(),
 });
 export type RepertoireResponse = z.infer<typeof RepertoireResponse>;

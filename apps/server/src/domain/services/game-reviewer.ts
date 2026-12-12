@@ -116,7 +116,8 @@ async function reviewGame(deps: GameReviewerDeps, context: ReviewContext, game: 
     case 'novelty': {
       const incidence = await incidenceAt(deps.explorer, context.band, plies, deviation.ply, game.mySide);
       const threshold = repertoire.coverageThreshold ?? context.settings.coverageThreshold;
-      const kind = isNeeded(incidence, deviation.ply, threshold) ? 'gap' : 'none';
+      const lineDepth = repertoire.lineDepth ?? context.settings.lineDepth;
+      const kind = isNeeded(incidence, deviation.ply, threshold, lineDepth) ? 'gap' : 'none';
       return { repertoireId: repertoire.id, kind, ply: deviation.ply };
     }
     default: {

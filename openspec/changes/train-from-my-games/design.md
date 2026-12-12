@@ -11,6 +11,7 @@
 - Assumptions: thresholds blunder ≥15, missed chance +15 then −10, Best <1, Good <5, Inaccuracy <10, only move ≥10 gap, decided ≥90/≤10 on both sides, 2 ordinary per game from ply 16 spaced 10; depths 12/16; persistent streak; solved → Good, failed → Again; one position per EPD; unknown move without engine taken back; retry after 30 s.
 - Risks: analysing 100 games takes many minutes in the browser (≈8 000 positions), eased by newest-first order and `%eval`; each request re-parses up to 100 PGNs; depth-12 scores are noisy.
 - Decided while building: a delivered checkmate is scored `cp: ±CHECKMATE_CP` (win chance 100/0), not as a mate, which carries no sign for the mated side.
+- Decided in verification: `puzzleStart` returns `lastMove: undefined` for a position at ply 0, not always a move; the catalog parses `%eval` in `buildTrainCatalog` and `knownMoves` falls back to the played move's `%eval` and to a finished position's score, not only stored evaluations.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the prose below.
 
 ## Diagrams
@@ -489,7 +490,7 @@ export function playedInGame(puzzle: TrainPuzzle, now: Date): string;
 ```ts
 // apps/web/src/lib/puzzle-start.ts
 /** Position one ply before the puzzle, the opponent's last move and the puzzle position. */
-export function puzzleStart(puzzle: TrainPuzzle): { readonly contextEpd: string; readonly lastMove: string; readonly epd: string };
+export function puzzleStart(puzzle: TrainPuzzle): { readonly contextEpd: Epd; readonly lastMove: string | undefined; readonly epd: Epd };
 ```
 
 ```ts
@@ -507,12 +508,12 @@ GET /api/train/overview → trainRouter
   → TrainOverviewReader.read()
     → TrainCatalogLoader.load()
       → SettingsRepository.get(); GameRepository.list() → filter isMyGame → take RECENT_GAMES
-      → pliesOf(game.pgn), pgnEvals(game.pgn) per game
+      → pliesOf(game.pgn) per game
       → EvaluationRepository.findMany(every position epd)
       → TrainLineRepository.findMany(every position epd)
       → RepertoireMoveRepository.listByRepertoire(review.repertoireId) per reviewed repertoire
       → buildTrainCatalog({ games, evaluations, lines, repertoireMoves })
-          → positionScores(plies, annotations, evaluations) per game
+          → pgnEvals(game.pgn) → positionScores(plies, annotations, evaluations) per game
           → engineCandidates(game, plies, scores) + openingCandidate(game, plies)
           → analysed = all scored ∧ every engine candidate has a line; work = first unanalysed game
           → positions deduped by EPD (opening > missed-chance > blunder > ordinary, newest game)
@@ -555,7 +556,8 @@ Start a session:
 POST /api/train/sessions → TrainSessionStarter.start()
   → TrainCatalogLoader.load() → catalog.positions
   → TrainCardRepository.list() → planTrainSession(positions, cards, clock.now(), random)
-  → EvaluationRepository.findMany(epd after each legal move of each planned position) → knownMoves
+  → EvaluationRepository.findMany(epd after each legal move of each planned position)
+      ?? the played move's %eval (pgnEvals) ?? terminalScore(epd after) → knownMoves
   → toTrainPuzzle(position, knownMoves) per position; TrainAnswerLogRepository.list() → trainStreak
   ← 200 TrainSession
 ```

@@ -16,5 +16,5 @@ export const LINE_DEPTH_PRESETS: readonly { readonly name: string; readonly move
 
 /** Whether a position reached after `ply` plies is within the depth (`ply < 2 × depth`). */
 export function isWithinLineDepth(ply: number, depth: number): boolean {
-  return true;
+  return ply < 2 * depth;
 }

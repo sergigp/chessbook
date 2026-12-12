@@ -6,7 +6,7 @@
 
 ## Behaviour
 
-- [ ] Line depth setting: `PATCH /api/settings` accepts `lineDepth`; Settings screen "Line depth" card with `LineDepthPicker`.
+- [x] Line depth setting: `PATCH /api/settings` accepts `lineDepth`; Settings screen "Line depth" card with `LineDepthPicker`.
   - `should return defaults` (expects `lineDepth: 10`)
   - `should update the line depth`
   - `should fail to update with a line depth outside 1 to 60`

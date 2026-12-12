@@ -256,7 +256,7 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
     train: {
       overview: createTrainOverviewReader({ catalog: trainCatalog, cards: trainCards, logs: trainLogs, clock }),
       starter: createTrainSessionStarter(),
-      lines: createTrainLineRecorder(),
+      lines: createTrainLineRecorder({ lines: createSqliteTrainLineRepository(db, clock) }),
       answerer: createTrainAnswerer(),
     },
   };

@@ -18,6 +18,7 @@ import { createSqliteTrainCardRepository } from '../../infrastructure/repositori
 import { createSqliteTrainLineRepository } from '../../infrastructure/repositories/sqlite-train-line-repository';
 import { fixedClock } from '../../infrastructure/shared/clock';
 import type { Database } from '../../infrastructure/shared/database';
+import { openDatabaseUnmigrated } from '../../infrastructure/testing/unmigrated-database';
 import { testDatabase } from '../../infrastructure/shared/test-database';
 import { aGame } from '../../infrastructure/testing/game-builder';
 import { aTrainLine } from '../../infrastructure/testing/train-line-builder';
@@ -143,7 +144,70 @@ describe('train routes', () => {
 
     expect(await workOf(app)).toEqual([]);
   });
+
+  it('should record a line', async () => {
+    const db = await testDatabase();
+    await connectMe(db);
+    await createSqliteGameRepository(db).insert([aGame({ pgn: '1. e4 *' })]);
+    await storeScores(db, [
+      [START_EPD, 20],
+      [epdAfter(['e2e4']), -300],
+    ]);
+    const app = trainRouterWith(db);
+
+    const response = await postLine(app, { epd: START_EPD, moves: ['d2d4'], scores: [{ cp: 30 }] });
+
+    expect(response.status).toEqual(204);
+    expect(await (await app.request('/overview')).json()).toEqual({
+      totalGames: 1,
+      analysedGames: 1,
+      duePuzzles: 1,
+      streak: 0,
+      work: [],
+    });
+  });
+
+  it('should replace the line of a position', async () => {
+    const db = await testDatabase();
+    const app = trainRouterWith(db);
+    await postLine(app, { epd: START_EPD, moves: ['d2d4'], scores: [{ cp: 30 }] });
+
+    const response = await postLine(app, { epd: START_EPD, moves: ['e2e4'], scores: [{ cp: 40 }] });
+
+    expect(response.status).toEqual(204);
+    const lines = await createSqliteTrainLineRepository(db, fixedClock(NOW)).findMany([START_EPD]);
+    expect([...lines.values()]).toEqual([aTrainLine({ moves: ['e2e4'], scores: [{ cp: 40 }] })]);
+  });
+
+  it('should fail to record a line with an illegal move', async () => {
+    const db = await testDatabase();
+    const app = trainRouterWith(db);
+
+    const response = await postLine(app, { epd: START_EPD, moves: ['e2e5'], scores: [{ cp: 30 }] });
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 400,
+      body: { error: 'Illegal move' },
+    });
+    expect([...(await createSqliteTrainLineRepository(db, fixedClock(NOW)).findMany([START_EPD]))]).toEqual([]);
+  });
+
+  it('should fail to record a line whose scores do not match its moves', async () => {
+    const app = trainRouterWith(await openDatabaseUnmigrated());
+
+    const response = await postLine(app, { epd: START_EPD, moves: ['e2e4', 'e7e5', 'g1f3'], scores: [{ cp: 30 }] });
+
+    expect(response.status).toEqual(400);
+  });
 });
+
+function postLine(app: ReturnType<typeof trainRouterWith>, body: unknown) {
+  return app.request('/lines', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
 
 async function workOf(app: ReturnType<typeof trainRouterWith>): Promise<unknown> {
   const body = (await (await app.request('/overview')).json()) as { work: unknown };
@@ -164,7 +228,7 @@ function trainRouterWith(db: Database) {
   return trainRouter({
     overview: createTrainOverviewReader({ catalog, cards, logs, clock }),
     starter: createTrainSessionStarter(),
-    lines: createTrainLineRecorder(),
+    lines: createTrainLineRecorder({ lines: createSqliteTrainLineRepository(db, clock) }),
     answerer: createTrainAnswerer(),
   });
 }

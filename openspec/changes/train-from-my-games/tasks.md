@@ -18,7 +18,7 @@
   - `should list the missing lines once every position is scored`
   - `should list no work once every recent game is analysed`
   - group 3: `pgn-evals.test.ts` (all)
-- [ ] Recording a line (`TrainLineRecorder`, `POST /api/train/lines`).
+- [x] Recording a line (`TrainLineRecorder`, `POST /api/train/lines`).
   - `should record a line`
   - `should replace the line of a position`
   - `should fail to record a line with an illegal move`

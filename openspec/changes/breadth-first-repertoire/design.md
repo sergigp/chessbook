@@ -11,6 +11,7 @@
 - Out of scope: a depth for the home summaries' stats, re-scheduling practice cards of moves past the depth (individual mode keeps them due), a hard cap on autofill other than the depth.
 - Assumptions: depth counts full moves (ply < 2 × depth needed); presets 5/7/10/12/15/No limit; custom values read-only; the 7→10 default and "applies to existing repertoires" follow the answer "configurable in settings, default 10" (no migration of the setting); unknown-incidence novelties also need to be within the depth; the replies after my last move within the depth are not saved by autofill.
 - Risks: coverage and gaps change for every existing repertoire on upgrade (coverage only rises); with the depth breadth-first autofill saves fewer deep moves per call, so a full fill takes more calls (the client already loops on `remaining`).
+- Decided while building: the onboarding intro no longer says "we answer with your opponents’ most common reply" (now false); it says to choose which reply to prepare.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the prose below.
 
 ## Diagrams

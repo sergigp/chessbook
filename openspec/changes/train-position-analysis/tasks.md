@@ -65,8 +65,8 @@ train` passes.
 
 ## Verification
 
-- [ ] Run `pnpm build`, `scripts/run-tests.sh --lint` and `scripts/run-tests.sh --coverage --e2e`; all green.
-- [ ] Run the real app isolated (CLAUDE.md "Running the real app isolated"); `PATCH /api/settings
+- [x] Run `pnpm build`, `scripts/run-tests.sh --lint` and `scripts/run-tests.sh --coverage --e2e`; all green.
+- [x] Run the real app isolated (CLAUDE.md "Running the real app isolated"); `PATCH /api/settings
 {"onboarded":true,"lichessUsername":"hero-check","chesscomUsername":"hero-check"}`, sync games from `/games` in a
       headless browser, wait on `/train` for "All 6 recent games analysed", start training. Fail the first blunder or
       missed chance with its `playedUci` (from the `POST /api/train/sessions` response): screenshot shows the grade,

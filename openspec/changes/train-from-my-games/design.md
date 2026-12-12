@@ -10,6 +10,7 @@
 - Out of scope: re-asking a failed position in the same session, practice reset clearing train cards, server Stockfish, back-filling `%eval` into stored games.
 - Assumptions: thresholds blunder ≥15, missed chance +15 then −10, Best <1, Good <5, Inaccuracy <10, only move ≥10 gap, decided ≥90/≤10 on both sides, 2 ordinary per game from ply 16 spaced 10; depths 12/16; persistent streak; solved → Good, failed → Again; one position per EPD; unknown move without engine taken back; retry after 30 s.
 - Risks: analysing 100 games takes many minutes in the browser (≈8 000 positions), eased by newest-first order and `%eval`; each request re-parses up to 100 PGNs; depth-12 scores are noisy.
+- Decided while building: a delivered checkmate is scored `cp: ±CHECKMATE_CP` (win chance 100/0), not as a mate, which carries no sign for the mated side.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the prose below.
 
 ## Diagrams

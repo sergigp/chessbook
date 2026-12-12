@@ -6,10 +6,26 @@ describe('LineDepth', () => {
     expect(LineDepth.safeParse(value)).toEqual({ success: true, data: value });
   });
 
+  it('should offer 5, 7, 10, 12 and 15 moves and no limit as presets', () => {
+    expect(LINE_DEPTH_PRESETS).toEqual([
+      { name: '5 moves', moves: 5 },
+      { name: '7 moves', moves: 7 },
+      { name: '10 moves', moves: 10 },
+      { name: '12 moves', moves: 12 },
+      { name: '15 moves', moves: 15 },
+      { name: 'No limit', moves: 60 },
+    ]);
+  });
+
   it('should accept every preset', () => {
-    expect(LINE_DEPTH_PRESETS.map((preset) => LineDepth.safeParse(preset.moves).success)).toEqual(
-      LINE_DEPTH_PRESETS.map(() => true),
-    );
+    expect(LINE_DEPTH_PRESETS.map((preset) => LineDepth.safeParse(preset.moves).success)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it.each([

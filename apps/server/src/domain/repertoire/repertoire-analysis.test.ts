@@ -7,13 +7,13 @@ import type { Line } from '@chessbook/domain/chess/line';
 import { legalUcis, playLine, playUci, sideToMove, type PlayedMove } from '@chessbook/domain/chess/position';
 import type { San } from '@chessbook/domain/chess/san';
 import type { Side } from '@chessbook/domain/chess/side';
-import type { Uci } from '@chessbook/domain/chess/uci';
+import { Uci } from '@chessbook/domain/chess/uci';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import type { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
 import type { ExplorerPosition } from '../explorer/explorer-position';
 import { epdOf, recordedLichess } from './__fixtures__/explorer-fixtures';
-import { analyseRepertoire, type AnalysisResult } from './repertoire-analysis';
+import { analyseRepertoire, moveKey, type AnalysisResult } from './repertoire-analysis';
 import { buildRepertoireGraph, isOwnTurn, movesAt, type RepertoireGraph } from './repertoire-graph';
 
 // Each run analyses a random repertoire to completion (~6ms, far more under coverage or mutation testing): 30 runs
@@ -120,9 +120,16 @@ describe('analyseRepertoire', () => {
       { evaluations, winningThreshold: 1.5 },
     );
 
-    expect({ missingEvaluations, walked: Object.keys(analysis.moveIncidence).length }).toEqual({
+    expect({ missingEvaluations, walked: Object.keys(analysis.moveIncidence).toSorted() }).toEqual({
       missingEvaluations: [],
-      walked: 6,
+      walked: [
+        moveKey(START_EPD, Uci.parse('e2e4')),
+        moveKey(epdOf('e2e4'), Uci.parse('e7e5')),
+        moveKey(epdOf('e2e4'), Uci.parse('c7c5')),
+        moveKey(epdOf('e2e4,e7e5'), Uci.parse('g1f3')),
+        moveKey(epdOf('e2e4,e7e5,g1f3'), Uci.parse('b8c6')),
+        moveKey(epdOf('e2e4,e7e5,g1f3,b8c6'), Uci.parse('f1c4')),
+      ].toSorted(),
     });
   });
 
@@ -132,7 +139,21 @@ describe('analyseRepertoire', () => {
 
     const { analysis } = analyseFully(graph, 0.3, 1);
 
-    expect(analysis.positions[epdOf('e2e4,e7e5')]?.ply).toEqual(2);
+    expect(
+      Object.fromEntries(
+        ['e2e3', 'e2e3,e7e6', 'e2e3,e7e6,e3e4', 'e2e4', 'e2e4,e7e5', 'e2e4,e7e5,g1f3'].map((line) => [
+          line,
+          analysis.positions[epdOf(line)]?.ply,
+        ]),
+      ),
+    ).toEqual({
+      e2e3: 1,
+      'e2e3,e7e6': 2,
+      'e2e3,e7e6,e3e4': 3,
+      e2e4: 1,
+      'e2e4,e7e5': 2,
+      'e2e4,e7e5,g1f3': 3,
+    });
   });
 
   it('should count a winning position as covered and record no gap after it', () => {

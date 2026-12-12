@@ -64,7 +64,7 @@
   - `should summarise the session and train again`
   - `should show an error if the session fails to start`
   - group 3: `train-copy.test.ts` `should describe the game a move was played in`, `should label the repertoire move for opening positions`
-- [ ] Navigation: "Train" link in the top bar between Practice and Tree, breadcrumb "Home › Train".
+- [x] Navigation: "Train" link in the top bar between Practice and Tree, breadcrumb "Home › Train".
   - `should open train from the top bar`
 
 ## Adapters

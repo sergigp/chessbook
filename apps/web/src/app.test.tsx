@@ -89,7 +89,7 @@ describe('App', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Practice', 'Tree', 'My games', 'Settings']);
+    ).toEqual(['Practice', 'Train', 'Tree', 'My games', 'Settings']);
 
     await view.user.click(within(nav).getByRole('link', { name: 'My games' }));
     await waitFor(() => expect(view.location().pathname).toBe(routes.games()));
@@ -107,6 +107,24 @@ describe('App', () => {
         ['My games', 'page'],
       ],
     });
+  });
+
+  it('should open train from the top bar', async () => {
+    await inProcessApi();
+    const view = renderApp();
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+
+    await view.user.click(within(nav).getByRole('link', { name: 'Train' }));
+
+    const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    await within(breadcrumb).findByText('Train');
+    expect({
+      location: view.location().pathname,
+      active: within(nav).getByRole('link', { name: 'Train' }).getAttribute('aria-current'),
+      crumbs: within(breadcrumb)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent?.replace(/[^A-Za-z ]/g, '')),
+    }).toEqual({ location: routes.train(), active: 'page', crumbs: ['Home', 'Train'] });
   });
 
   it('should open the tree from the top bar', async () => {
@@ -129,7 +147,7 @@ describe('App', () => {
         .getAllByText(/./)
         .map((crumb) => [crumb.textContent, crumb.getAttribute('aria-current')]),
     }).toEqual({
-      nav: ['Practice', 'Tree', 'My games', 'Settings'],
+      nav: ['Practice', 'Train', 'Tree', 'My games', 'Settings'],
       active: 'page',
       crumbs: [
         ['Home', null],

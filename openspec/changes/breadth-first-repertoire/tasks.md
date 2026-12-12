@@ -25,7 +25,7 @@
   - `should recompute the analysis when the line depth changes`
   - `should not tag a gap past the line depth in the tree`
   - group 3: `repertoire-analysis.test.ts` `should record no gap past the line depth`, `should walk stored moves past the line depth without looking up their evaluations`, `should record the fewest plies of any path to a position`
-- [ ] Breadth-first autofill: one priority queue seeded from the gaps, replies within the depth, 200-fill cap; the 24-ply cap removed.
+- [x] Breadth-first autofill: one priority queue seeded from the gaps, replies within the depth, 200-fill cap; the 24-ply cap removed.
   - `should autofill a gap with the most effective move and its needed replies`
   - `should fill the most frequent positions first when the budget runs out`
   - `should stop autofilling at the line depth`

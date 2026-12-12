@@ -2111,6 +2111,88 @@ describe('repertoire routes', () => {
     });
   });
 
+  it('should fill the most frequent positions first when the budget runs out', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.05) });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = networkExplorer(
+      {
+        ...autofillPositions(),
+        [epdOf('e2e4,c7c5')]: position('e2e4,c7c5', [['g1f3', 1000, 0.6]]),
+      },
+      [epdOf('e2e4')],
+    );
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    // 1…e5, the replies to 2.Bc4 and 1…c5 take one lookup each
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE, maxLookups: 3 }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 6, removed: 0, remaining: true },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'e2e4'),
+      autofilled('e2e4,e7e5', 'id-1'),
+      autofilled('e2e4,e7e5,f1c4', 'id-2'),
+      autofilled('e2e4,e7e5,f1c4,g8f6', 'id-3'),
+      autofilled('e2e4,e7e5,f1c4,b8c6', 'id-4'),
+      autofilled('e2e4,c7c5', 'id-5'),
+      autofilled('e2e4,c7c5,g1f3', 'id-6'),
+    ]);
+  });
+
+  it('should stop autofilling at the line depth', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({
+      ...white,
+      coverageThreshold: CoverageThreshold.parse(0.05),
+      lineDepth: LineDepth.parse(2),
+    });
+    await moves.insert(lineMoves(white, 'e2e4'));
+    const explorer = fakeExplorerClient({ lichess: autofillPositions() });
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request(
+      '/white-1/autofill',
+      json('POST', { weights: MOST_EFFECTIVE, gapEpd: epdOf('e2e4,e7e5') }),
+    );
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 2, removed: 0, remaining: false },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'e2e4'),
+      autofilled('e2e4,e7e5', 'id-1'),
+      autofilled('e2e4,e7e5,f1c4', 'id-2'),
+    ]);
+  });
+
   it('should resume autofilling below a gap that is already answered', async () => {
     const db = await testDatabase();
     const repertoires = createSqliteRepertoireRepository(db);

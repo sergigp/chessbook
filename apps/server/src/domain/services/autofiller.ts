@@ -95,6 +95,10 @@ interface FilledPosition {
 interface FillOutcome {
   readonly added: number;
   readonly remaining: boolean;
+  /** positions a move was chosen for */
+  readonly fills: number;
+  /** a queued position was answered already: the filled line transposed into one in the repertoire */
+  readonly transposed: boolean;
 }
 
 export interface Autofiller {
@@ -120,7 +124,9 @@ export function createAutofiller(deps: Deps): Autofiller {
         const analysed = await deps.coverage.analyse(repertoire, budget.lookup);
         const seeds = request.gapEpd ? yield* seedsFor(analysed, request.gapEpd, budget) : analysed.analysis.gaps;
         const fill = startFill(analysed, request.weights, budget);
-        const { added, remaining } = await fillQueue(deps, fill, progressOf(analysed), seeds);
+        const first = await fillQueue(deps, fill, progressOf(analysed), seeds, MAX_FILLS_PER_REQUEST);
+        const { added, remaining } =
+          first.remaining || !first.transposed ? first : await refill(deps, repertoire, request, budget, first);
         return Result.ok({ added, removed: 0, remaining });
       }),
     removeAutofilled: (id) =>
@@ -154,24 +160,47 @@ function passesThrough(gap: GapCandidate, epd: Epd): boolean {
   return gap.epd === epd || (playLine(gap.line) ?? []).some((move) => move.epdBefore === epd);
 }
 
+/**
+ * A filled line can transpose into a stored one by a more frequent move order, which makes positions below it needed
+ * that the first analysis did not list: re-analyse once and fill those (the gaps below `gapEpd` when one was given).
+ */
+async function refill(
+  deps: Deps,
+  repertoire: Repertoire,
+  request: AutofillRequest,
+  budget: LookupBudget,
+  first: FillOutcome,
+): Promise<FillOutcome> {
+  const analysed = await deps.coverage.analyse(repertoire, budget.lookup);
+  const { gapEpd } = request;
+  const gaps = analysed.analysis.gaps;
+  const seeds = gapEpd ? gaps.filter((candidate) => passesThrough(candidate, gapEpd)) : gaps;
+  const fill = startFill(analysed, request.weights, budget);
+  const second = await fillQueue(deps, fill, progressOf(analysed), seeds, MAX_FILLS_PER_REQUEST - first.fills);
+  return { ...second, added: first.added + second.added, fills: first.fills + second.fills };
+}
+
 async function fillQueue(
   deps: Deps,
   fill: Fill,
   progress: FillProgress,
   seeds: readonly GapCandidate[],
+  maxFills: number,
 ): Promise<FillOutcome> {
   let queue = seeds.toSorted(byFillPriority);
   let current = progress;
   let fills = 0;
-  while (queue.length > 0 && !fill.budget.exhausted() && fills < MAX_FILLS_PER_REQUEST) {
+  let transposed = false;
+  while (queue.length > 0 && !fill.budget.exhausted() && fills < maxFills) {
     const [head, ...rest] = queue;
     if (!head) break;
+    transposed ||= current.answered.has(head.epd);
     const result = await fillPosition(deps, fill, current, head);
     current = result.progress;
     fills += result.filled ? 1 : 0;
     queue = [...rest, ...result.next].toSorted(byFillPriority);
   }
-  return { added: current.added, remaining: fill.budget.exhausted() || queue.length > 0 };
+  return { added: current.added, remaining: fill.budget.exhausted() || queue.length > 0, fills, transposed };
 }
 
 function startFill(analysed: AnalysedRepertoire, weights: AutofillWeights, budget: LookupBudget): Fill {

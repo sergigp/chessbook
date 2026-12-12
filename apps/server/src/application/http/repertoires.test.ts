@@ -2332,6 +2332,41 @@ describe('repertoire routes', () => {
     ]);
   });
 
+  it('should autofill the gaps a transposition into a stored line makes needed', async () => {
+    const db = await testDatabase();
+    const repertoires = createSqliteRepertoireRepository(db);
+    const moves = createSqliteRepertoireMoveRepository(db);
+    await repertoires.insert({ ...white, coverageThreshold: CoverageThreshold.parse(0.1) });
+    await moves.insert(lineMoves(white, 'd2d4,g8f6,c2c4,e7e6,b1c3'));
+    const explorer = fakeExplorerClient({ lichess: frequentTranspositionPositions() });
+    const autofiller = createAutofiller({
+      repertoires,
+      moves,
+      transactor: createSqliteTransactor(db),
+      coverage: coverageCalculator(db, { explorer }),
+      explorer,
+      evaluator: fakeEvaluator(),
+      ids: sequentialIds(),
+      clock: fixedClock(NOW),
+    });
+    const app = repertoiresRouterWith(db, { autofiller });
+
+    const response = await app.request('/white-1/autofill', json('POST', { weights: MOST_EFFECTIVE }));
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { added: 5, removed: 0, remaining: false },
+    });
+    expect(await moves.listByRepertoire(white.id)).toEqual([
+      ...lineMoves(white, 'd2d4,g8f6,c2c4,e7e6,b1c3'),
+      autofilled('d2d4,e7e6', 'id-1'),
+      autofilled('d2d4,e7e6,c2c4', 'id-2'),
+      autofilled('d2d4,e7e6,c2c4,g8f6', 'id-3'),
+      autofilled('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4', 'id-4'),
+      autofilled('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4,e2e3', 'id-5'),
+    ]);
+  });
+
   it('should autofill at most 200 positions per call', async () => {
     const db = await testDatabase();
     const repertoires = createSqliteRepertoireRepository(db);
@@ -2750,6 +2785,26 @@ function transpositionPositions(): Record<string, ExplorerPosition> {
       ['b1c3', 1000, 0.6],
       ['g1f3', 1000, 0.52],
     ]),
+  };
+}
+
+/**
+ * 1.d4: Nf6 30%, e6 70%; 1.d4 e6 2.c4 Nf6 transposes into the stored 1.d4 Nf6 2.c4 e6, after which 3.Nc3 Bb4 (15%)
+ * is needed only once the transposition is in the repertoire.
+ */
+function frequentTranspositionPositions(): Record<string, ExplorerPosition> {
+  return {
+    [epdOf('d2d4')]: position('d2d4', [
+      ['g8f6', 300, 0.5],
+      ['e7e6', 700, 0.5],
+    ]),
+    [epdOf('d2d4,e7e6')]: position('d2d4,e7e6', [['c2c4', 1000, 0.55]]),
+    [epdOf('d2d4,e7e6,c2c4')]: position('d2d4,e7e6,c2c4', [['g8f6', 1000, 0.5]]),
+    [epdOf('d2d4,g8f6,c2c4,e7e6,b1c3')]: {
+      ...position('d2d4,g8f6,c2c4,e7e6,b1c3', [['f8b4', 150, 0.5]]),
+      results: { white: 500, draws: 0, black: 500 },
+    },
+    [epdOf('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4')]: position('d2d4,g8f6,c2c4,e7e6,b1c3,f8b4', [['e2e3', 1000, 0.55]]),
   };
 }
 

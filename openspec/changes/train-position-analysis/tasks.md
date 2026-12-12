@@ -25,7 +25,7 @@
   White`, `should number a line from Black`, `should stop after the plies asked`, `should stop at an illegal move`;
   `apps/web/src/lib/train-copy.test.ts` › `should label my move and the best move scores`, `should label an unknown
   score`; `apps/web/src/lib/train-reducer.test.ts` › `should keep the score of each graded move`.
-- [ ] Reason of a failed move — `apps/web/src/screens/train-screen.test.tsx` › `should say a failed move loses a
+- [x] Reason of a failed move — `apps/web/src/screens/train-screen.test.tsx` › `should say a failed move loses a
   piece`, `should say a failed move allows mate`, `should say a failed move missed a mate`, `should say a failed move
   missed winning material`, `should give no reason if the lines prove none`. Supported by
   `apps/web/src/lib/material-balance.test.ts` › `should count the pieces of each side`, `should measure material at

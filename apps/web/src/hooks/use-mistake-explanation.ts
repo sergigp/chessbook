@@ -4,6 +4,8 @@ import type { Uci } from '@chessbook/domain/chess/uci';
 import { isSolved } from '@chessbook/domain/train/train-grade';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import { formatEngineLine } from '../lib/engine-line';
+import { mistakeReason, mistakeReasonText } from '../lib/mistake-reason';
+import { toScore } from '../lib/to-score';
 import { mistakeScoresLabel } from '../lib/train-copy';
 import { positionGrade } from '../lib/train-grade';
 import { LINE_DEPTH } from '../lib/train-line';
@@ -39,6 +41,18 @@ export function useMistakeExplanation(puzzle: TrainPuzzle, state: TrainState): M
   const pv = refutationDone ? (refutation.pv ?? []) : [];
   // plies played before the position after my move
   const startPly = puzzle.line.length + moves.length;
+  const reason =
+    refutationDone && !best.thinking
+      ? mistakeReason({
+          side: puzzle.mySide,
+          epd,
+          moveUci,
+          refutationScore: toScore(refutation),
+          refutation: pv,
+          bestScore: puzzle.bestScores[step],
+          bestLine: best.pv ?? [],
+        })
+      : undefined;
   return {
     scores: mistakeScoresLabel(
       sanOf(epd, moveUci),
@@ -47,6 +61,7 @@ export function useMistakeExplanation(puzzle: TrainPuzzle, state: TrainState): M
       puzzle.bestScores[step],
     ),
     searching,
+    ...(reason && { reason: mistakeReasonText(reason) }),
     ...(pv.length > 0 && {
       refutationMoves: [moveUci, ...pv] as Uci[],
       refutationText: formatEngineLine(epdAfterMove, pv, startPly),

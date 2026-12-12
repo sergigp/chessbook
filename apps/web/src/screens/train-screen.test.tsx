@@ -458,6 +458,64 @@ describe('TrainScreen', () => {
     });
   });
 
+  describe('mistake reason', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should say a failed move loses a piece', async () => {
+      stubEngine(explaining('cp 300 pv b8a6 g1f3'));
+      await startTraining([trainPuzzle({ knownMoves: [{ uci: 'f1a6', score: { cp: -300 } }] })]);
+
+      await play('f1', 'a6');
+
+      expect(await screen.findByText('Loses a bishop')).toBeDefined();
+    });
+
+    it('should say a failed move allows mate', async () => {
+      stubEngine(explaining('mate 2 pv d8h4'));
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Allows mate in 2')).toBeDefined();
+    });
+
+    it('should say a failed move missed a mate', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle({ bestScores: [{ mate: 3 }] })]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Missed mate in 3')).toBeDefined();
+    });
+
+    it('should say a failed move missed winning material', async () => {
+      const epd = epdAfter('1.e4 d5');
+      stubEngine((searched) => ({
+        info: [`info depth 16 score ${searched === epd ? 'cp 100 pv e4d5' : 'cp 200 pv g8f6'}`],
+        bestMove: searched === epd ? 'e4d5' : 'g8f6',
+      }));
+      await startTraining([
+        trainPuzzle({ id: epd, line: parseMoves('1.e4 d5'), solution: ['e4d5'], bestScores: [{ cp: 100 }] }),
+      ]);
+
+      await play('e1', 'e2');
+
+      expect(await screen.findByText('Missed winning a pawn')).toBeDefined();
+    });
+
+    it('should give no reason if the lines prove none', async () => {
+      stubEngine(explaining());
+      await startTraining([trainPuzzle()]);
+
+      await play('e1', 'e2');
+
+      await screen.findByText('Refutation: 2…d5 3.exd5 Qxd5');
+      await waitFor(() => expect(screen.queryByText('Analysing your move…')).toBeNull());
+      expect(screen.queryByText(/^(Allows|Missed|Loses) /)).toBeNull();
+    });
+  });
+
   describe('background analysis', () => {
     beforeEach(() => vi.stubGlobal('Worker', class extends FakeWorker {}));
     afterEach(() => FakeWorker.reset());

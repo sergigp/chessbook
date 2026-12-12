@@ -530,6 +530,20 @@ describe('positions routes', () => {
     expect(await evaluations.find(START_EPD)).toEqual(browser);
   });
 
+  it('should record a browser evaluation if its source is given', async () => {
+    const evaluations = await evaluationsWith();
+    const app = positionsRouterWith({ evaluationRecorder: createEvaluationRecorder(evaluations) });
+
+    const response = await app.request(
+      '/evaluation',
+      jsonPost({ epd: START_EPD, cp: 25, depth: 16, source: 'browser' }),
+    );
+
+    const browser = { cp: 25, depth: 16, source: 'browser' };
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: browser });
+    expect(await evaluations.find(START_EPD)).toEqual(browser);
+  });
+
   it('should ask the cloud for a position with only a train evaluation', async () => {
     const evaluations = await evaluationsWith([[AFTER_E4, { cp: 20, depth: 12, source: 'train' }]]);
     const deep: Evaluation = { cp: 31, depth: 40, source: 'cloud' };

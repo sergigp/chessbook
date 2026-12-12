@@ -23,6 +23,10 @@ describe('replacesEvaluation', () => {
     expect(replacesEvaluation(evaluation('train', 16), evaluation('train', 12))).toEqual(true);
   });
 
+  it('should keep a deeper train evaluation over a shallower train one', () => {
+    expect(replacesEvaluation(evaluation('train', 12), evaluation('train', 16))).toEqual(false);
+  });
+
   it('should store anything when nothing is cached', () => {
     expect(replacesEvaluation(evaluation('train', 12), undefined)).toEqual(true);
   });

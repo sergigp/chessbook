@@ -13,4 +13,13 @@ describe('sqlite train card repository', () => {
 
     expect(await cards.find(START_EPD)).toEqual(card);
   });
+
+  it('should read back a card with its last review', async () => {
+    const cards = createSqliteTrainCardRepository(await testDatabase());
+    const card = aTrainCard({ state: 2, reps: 1, lastReviewAt: '2026-11-29T12:00:00.000Z' });
+
+    await cards.save(card);
+
+    expect(await cards.list()).toEqual([card]);
+  });
 });

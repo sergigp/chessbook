@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { winChance } from './win-chance';
+import { CHECKMATE_CP, winChance } from './win-chance';
 
 describe('winChance', () => {
   it('should give an even position fifty', () => {
@@ -16,6 +16,18 @@ describe('winChance', () => {
   });
 
   it('should count a mate as a thousand centipawns', () => {
-    expect(winChance({ mate: -3 }, 'black')).toEqual(winChance({ cp: -1000 }, 'black'));
+    expect([winChance({ mate: -3 }, 'black'), winChance({ mate: 2 }, 'white')]).toEqual([
+      winChance({ cp: -1000 }, 'black'),
+      winChance({ cp: 1000 }, 'white'),
+    ]);
+  });
+
+  it('should give a checkmated side nothing', () => {
+    expect([
+      winChance({ cp: -CHECKMATE_CP }, 'white'),
+      winChance({ cp: -CHECKMATE_CP }, 'black'),
+      winChance({ cp: CHECKMATE_CP }, 'white'),
+      winChance({ cp: CHECKMATE_CP }, 'black'),
+    ]).toEqual([0, 100, 100, 0]);
   });
 });

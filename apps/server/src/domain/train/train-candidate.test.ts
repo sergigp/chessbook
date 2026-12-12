@@ -30,10 +30,53 @@ describe('engineCandidates', () => {
     expect(kinds('1. e4 *', [800, 110])).toEqual([['blunder', 0]]);
   });
 
+  it('should ignore ordinary positions of a decided game', () => {
+    expect([kinds(SHUFFLE, flat(41, 1000)), kinds(SHUFFLE, flat(41, -1000))]).toEqual([[], []]);
+  });
+
+  it('should keep an ordinary position entering or leaving the decided range', () => {
+    // win chance 87.9 -> 91.6, 12.1 -> 8.4 and 8.4 -> 12.1
+    const crossing = (before: number, after: number) => flat(41).with(16, before).with(17, after);
+
+    expect([
+      kinds(SHUFFLE, crossing(540, 650)),
+      kinds(SHUFFLE, crossing(-540, -650)),
+      kinds(SHUFFLE, crossing(-650, -540)),
+    ]).toEqual(
+      Array.from({ length: 3 }, () => [
+        ['ordinary', 16],
+        ['ordinary', 26],
+      ]),
+    );
+  });
+
+  it('should not count a punished blunder as a missed chance', () => {
+    expect(kinds('1. e4 e5 2. Nf3 *', [0, 0, 400, 380])).toEqual([]);
+  });
+
+  it("should ignore the opponent's moves", () => {
+    expect(kinds('1. e4 e5 *', [0, 0, -200])).toEqual([]);
+  });
+
+  it('should list the positions in game order', () => {
+    expect(kinds(SHUFFLE, flat(41).with(31, -300))).toEqual([
+      ['ordinary', 16],
+      ['ordinary', 26],
+      ['blunder', 30],
+    ]);
+  });
+
   it('should pick two spaced ordinary positions', () => {
     expect(kinds(SHUFFLE, flat(41))).toEqual([
       ['ordinary', 16],
       ['ordinary', 26],
+    ]);
+  });
+
+  it('should not pick a move that lost win chance as ordinary', () => {
+    expect(kinds(SHUFFLE, flat(41).with(17, -100))).toEqual([
+      ['ordinary', 18],
+      ['ordinary', 28],
     ]);
   });
 
@@ -42,6 +85,18 @@ describe('engineCandidates', () => {
     const pgn = `${quiet} 7. Nc3 d5 8. e4 dxe4 9. Nxe4 *`;
 
     expect(kinds(pgn, flat(18))).toEqual([]);
+  });
+
+  it("should keep a capture on another square than the opponent's capture", () => {
+    const quiet = Array.from({ length: 3 }, (_, n) => `${2 * n + 1}. Nf3 Nf6 ${2 * n + 2}. Ng1 Ng8`).join(' ');
+
+    expect(kinds(`${quiet} 7. e4 d5 8. Qh5 dxe4 9. Qxh7 *`, flat(18))).toEqual([['ordinary', 16]]);
+  });
+
+  it('should keep a capture of a piece that just moved', () => {
+    const quiet = Array.from({ length: 3 }, (_, n) => `${2 * n + 1}. Nf3 Nf6 ${2 * n + 2}. Ng1 Ng8`).join(' ');
+
+    expect(kinds(`${quiet} 7. e4 Nc6 8. Nf3 Nd4 9. Nxd4 *`, flat(18))).toEqual([['ordinary', 16]]);
   });
 
   it('should skip a position with a single legal move', () => {
@@ -77,8 +132,8 @@ describe('openingCandidate', () => {
   });
 });
 
-function flat(length: number): number[] {
-  return Array.from({ length }, () => 0);
+function flat(length: number, cp = 0): number[] {
+  return Array.from({ length }, () => cp);
 }
 
 function kinds(pgn: string, cps: readonly number[]) {

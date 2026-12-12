@@ -26,7 +26,10 @@ export interface AnalysisBoardOptions {
  * Line, engine (depth 18, 3 lines, while `engineEnabled`) and ←/→/Home/End of the training analysis board, from `start`
  * (and `initialMoves` shown at ply 1) while `open`.
  */
-export function useAnalysisBoard(start: Epd, { open, initialMoves }: AnalysisBoardOptions): AnalysisBoard {
+export function useAnalysisBoard(
+  start: Epd,
+  { open, engineEnabled, initialMoves }: AnalysisBoardOptions,
+): AnalysisBoard {
   const [state, setState] = useState<BoardState>({ open, initialMoves, line: undefined });
   // opening, closing or showing other moves starts over (state adjusted during render)
   if (state.open !== open || state.initialMoves !== initialMoves) {
@@ -34,7 +37,7 @@ export function useAnalysisBoard(start: Epd, { open, initialMoves }: AnalysisBoa
   }
   const line = state.line ?? analysisLine(start, initialMoves, initialMoves ? 1 : 0);
   const epd = analysisEpd(line);
-  const engine = useStockfish(epd, { enabled: false, multiPv: 3 });
+  const engine = useStockfish(epd, { enabled: open && engineEnabled, multiPv: 3 });
   const show = (next: AnalysisLine) => setState((current) => ({ ...current, line: next }));
   const goTo = (ply: number) => show(goToAnalysisPly(line, ply));
   useBoardNavigation({ ply: line.ply, maxPly: line.moves.length, enabled: open, onNavigate: goTo });

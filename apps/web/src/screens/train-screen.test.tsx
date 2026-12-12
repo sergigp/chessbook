@@ -613,11 +613,8 @@ describe('TrainScreen', () => {
       const played = listedMoves();
       await view.user.keyboard('{ArrowLeft}');
 
-      await waitFor(() => expect(currentMove()).toEqual('Nc3'));
-      expect({ played, pieces: squaresHeld('b1', 'c3', 'b8', 'c6') }).toEqual({
-        played: ['Nc3', 'Nc6'],
-        pieces: ['b8', 'c3'],
-      });
+      await waitFor(() => expect(squaresHeld('b1', 'c3', 'b8', 'c6')).toEqual(['b8', 'c3']));
+      expect({ played, current: currentMove() }).toEqual({ played: ['Nc3', 'Nc6'], current: 'Nc3' });
     });
 
     it('should step through the analysis moves with the arrow keys', async () => {
@@ -659,6 +656,72 @@ describe('TrainScreen', () => {
 
       await waitFor(() => expect(squaresHeld('b1', 'c3')).toEqual(['b1']));
       expect(screen.getByText('Starting position')).toBeDefined();
+    });
+  });
+
+  describe('analysis board engine', () => {
+    beforeEach(() => boardGestures());
+    afterEach(() => FakeWorker.reset());
+
+    it('should show the evaluation and three engine lines', async () => {
+      stubEngine(threeLines);
+      await analyseSolved();
+
+      await screen.findByRole('button', { name: '+0.50 2.Nf3 Nc6 3.Bb5' });
+
+      expect({
+        lines: engineLines(),
+        evaluation: screen.getByRole('meter', { name: 'Engine evaluation' }).getAttribute('aria-valuetext'),
+        options: sent().filter((command) => command.startsWith('setoption') || command.startsWith('go')),
+      }).toEqual({
+        lines: ['+0.50 2.Nf3 Nc6 3.Bb5', '+0.20 2.Nc3 Nf6', '-0.10 2.d4 exd4'],
+        evaluation: '+0.50',
+        options: ['setoption name MultiPV value 3', 'go depth 18'],
+      });
+    });
+
+    it('should play an engine line when clicked', async () => {
+      stubEngine(threeLines);
+      const { view } = await analyseSolved();
+
+      await view.user.click(await screen.findByRole('button', { name: '+0.50 2.Nf3 Nc6 3.Bb5' }));
+
+      await waitFor(() => expect(currentMove()).toEqual('Nf3'));
+      expect({ moves: listedMoves(), pieces: squaresHeld('g1', 'f3', 'b8', 'c6') }).toEqual({
+        moves: ['Nf3', 'Nc6', 'Bb5'],
+        pieces: ['b8', 'f3'],
+      });
+    });
+
+    it('should wait for the explanation before analysing', async () => {
+      stubEngine();
+      const { view } = await startTraining([trainPuzzle()]);
+      await play('e1', 'e2');
+
+      await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+      const searches = () => sent().filter((command) => command.startsWith('go') || command === 'stop');
+      const early = searches();
+      act(() => emit('bestmove d7d5'));
+      await waitFor(() => expect(searches()).toHaveLength(2));
+      act(() => emit('bestmove g1f3'));
+
+      await waitFor(() => expect(searches()).toHaveLength(3));
+      expect({ early, all: searches() }).toEqual({
+        early: ['go depth 16'],
+        all: ['go depth 16', 'go depth 16', 'go depth 18'],
+      });
+    });
+
+    it('should analyse without the engine', async () => {
+      await analyseSolved();
+
+      await analysisMove('b1', 'c3', 'Nc3');
+
+      expect({
+        evaluation: screen.queryByRole('meter'),
+        note: screen.getByText("The engine can't run in this browser").textContent,
+        moves: listedMoves(),
+      }).toEqual({ evaluation: null, note: "The engine can't run in this browser", moves: ['Nc3'] });
     });
   });
 
@@ -841,6 +904,23 @@ function explaining(refutation = 'cp 200 pv d7d5 e4d5 d8d5', best = 'cp 50 pv g1
     const bestMove = line.split(' pv ')[1]?.split(' ')[0] ?? '(none)';
     return { info: [`info depth 16 score ${line}`], bestMove };
   };
+}
+
+/** Answers every search with three lines of the position after 1.e4 e5. */
+function threeLines() {
+  return {
+    info: ['cp 50 pv g1f3 b8c6 f1b5', 'cp 20 pv b1c3 g8f6', 'cp -10 pv d2d4 e5d4'].map(
+      (line, index) => `info depth 18 multipv ${index + 1} score ${line}`,
+    ),
+    bestMove: 'g1f3',
+  };
+}
+
+/** The engine lines listed, as read by their buttons. */
+function engineLines(): (string | null)[] {
+  return within(screen.getByRole('list', { name: 'Engine lines' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent);
 }
 
 function explanationShown() {

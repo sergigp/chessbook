@@ -1,6 +1,6 @@
 import type { Epd } from '@chessbook/domain/chess/epd';
 import { playUci } from '@chessbook/domain/chess/position';
-import type { Uci } from '@chessbook/domain/chess/uci';
+import { Uci } from '@chessbook/domain/chess/uci';
 import { isSolved } from '@chessbook/domain/train/train-grade';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import { formatEngineLine } from '../lib/engine-line';
@@ -63,7 +63,7 @@ export function useMistakeExplanation(puzzle: TrainPuzzle, state: TrainState): M
     searching,
     ...(reason && { reason: mistakeReasonText(reason) }),
     ...(pv.length > 0 && {
-      refutationMoves: [moveUci, ...pv] as Uci[],
+      refutationMoves: [moveUci, ...pv].map((uci) => Uci.parse(uci)),
       refutationText: formatEngineLine(epdAfterMove, pv, startPly),
     }),
   };

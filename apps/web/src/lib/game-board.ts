@@ -94,12 +94,16 @@ export function boardPath(
   board: GameBoardState,
   gameLength: number,
 ): { readonly ply: number; readonly maxPly: number } {
-  return { ply: board.ply, maxPly: gameLength };
+  const { variation, variationPly } = board;
+  if (!variation || variationPly === 0) return { ply: board.ply, maxPly: gameLength };
+  return { ply: variation.fromPly + variationPly, maxPly: variation.fromPly + variation.moves.length };
 }
 
 /** The board at `pathPly` of `boardPath`: at or before `fromPly` on the game, after it in the variation. */
 export function boardAtPathPly(board: GameBoardState, pathPly: number): GameBoardState {
-  return board;
+  const { variation, variationPly } = board;
+  if (!variation || variationPly === 0 || pathPly <= variation.fromPly) return showGamePly(board, pathPly);
+  return showVariationPly(board, pathPly - variation.fromPly);
 }
 
 /**

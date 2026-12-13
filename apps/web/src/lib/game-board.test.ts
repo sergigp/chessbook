@@ -10,6 +10,8 @@ import {
   refutationLine,
   playOnBoard,
   backToGame,
+  boardPath,
+  boardAtPathPly,
 } from './game-board';
 
 const MOVES = ['e2e4', 'e7e5', 'f1c4'] as Uci[];
@@ -117,6 +119,25 @@ describe('game board', () => {
     const variation = { fromPly: 1, moves: uci('c7c5', 'g1f3') };
 
     expect(backToGame({ ply: 1, variation, variationPly: 2 })).toEqual({ ply: 1, variation, variationPly: 0 });
+  });
+
+  it('should walk the path through the game into the variation', () => {
+    const variation = { fromPly: 1, moves: uci('c7c5', 'g1f3') };
+    const board = { ply: 1, variation, variationPly: 1 };
+
+    expect([
+      boardPath(board, 3),
+      boardPath(boardAtPly(2), 3),
+      boardAtPathPly(board, 3),
+      boardAtPathPly(board, 1),
+      boardAtPathPly({ ...board, variationPly: 0 }, 2),
+    ]).toEqual([
+      { ply: 2, maxPly: 3 },
+      { ply: 2, maxPly: 3 },
+      { ply: 1, variation, variationPly: 2 },
+      { ply: 1, variation, variationPly: 0 },
+      { ply: 2, variation, variationPly: 0 },
+    ]);
   });
 });
 

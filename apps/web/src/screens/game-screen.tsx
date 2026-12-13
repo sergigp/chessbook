@@ -69,7 +69,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const request = useRequestGameAnalysis(game.gameId);
   const requestCoach = useRequestCoach(game.gameId);
   const requested = useRef(false);
-  const { board, line, animating, show, play } = useGameAnalysisBoard(game.moves, view.startPly);
+  const { board, line, animating, path, show, goTo, play } = useGameAnalysisBoard(game.moves, view.startPly);
   const showPly = (ply: number) => show(showGamePly(board, ply));
 
   const status = analysis.data?.status;
@@ -113,7 +113,11 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
       }
       underBoard={
         <>
-          <GameMoveControls onBackToGame={board.variationPly > 0 ? () => show(backToGame(board)) : undefined} />
+          <GameMoveControls
+            {...path}
+            onNavigate={goTo}
+            onBackToGame={board.variationPly > 0 ? () => show(backToGame(board)) : undefined}
+          />
           {result && (
             <EvalGraph positions={result.positions} flagged={flagged} currentPly={board.ply} onSelectPly={showPly} />
           )}

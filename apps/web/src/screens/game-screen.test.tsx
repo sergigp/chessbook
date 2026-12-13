@@ -243,6 +243,70 @@ describe('GameScreen variation list', () => {
   });
 });
 
+describe('GameScreen navigation', () => {
+  beforeEach(() => boardGestures());
+
+  it('should step through the game with the arrow keys and the move buttons', async () => {
+    await openAt('e4');
+    const seen: (string | null | undefined)[] = [];
+    const after = async (act: () => Promise<void>) => {
+      await act();
+      seen.push(currentMove());
+    };
+
+    await after(() => current!.user.keyboard('{ArrowRight}'));
+    await after(() => current!.user.keyboard('{ArrowLeft}'));
+    await after(() => press('Next move'));
+    await after(() => press('Previous move'));
+    await after(() => press('Last move'));
+    await after(() => press('First move'));
+    await after(() => current!.user.keyboard('{End}'));
+
+    expect(seen).toEqual(['e5', 'e4', 'e5', 'e4', 'Bc4??', undefined, 'Bc4??']);
+  });
+
+  it('should step out of the variation to the game', async () => {
+    await openAt('e4');
+    await playInTurn(['c7', 'c5']);
+
+    await current!.user.keyboard('{ArrowLeft}');
+    const back = currentMove();
+    await current!.user.keyboard('{ArrowRight}');
+
+    expect([back, currentMove()]).toEqual(['e4', 'e5']);
+  });
+
+  it("should jump to the game's start and the variation's end with Home and End", async () => {
+    await openAt('e4');
+    await playInTurn(['c7', 'c5'], ['g1', 'f3']);
+    await current!.user.keyboard('{ArrowLeft}');
+
+    await current!.user.keyboard('{End}');
+    const end = currentMove();
+    await current!.user.keyboard('{Home}');
+
+    expect([end, currentMove()]).toEqual(['2.Nf3', undefined]);
+    await waitFor(() => expect(squaresHeld('e2', 'e4')).toEqual(['e2']));
+  });
+
+  it('should disable the move buttons at the ends', async () => {
+    await openAt('e4');
+    const disabled = () =>
+      ['First move', 'Previous move', 'Next move', 'Last move'].map((name) =>
+        screen.getByRole('button', { name }).hasAttribute('disabled'),
+      );
+
+    await press('First move');
+    const atStart = disabled();
+    await press('Last move');
+
+    expect([atStart, disabled()]).toEqual([
+      [true, true, false, false],
+      [false, false, true, true],
+    ]);
+  });
+});
+
 describe('GameScreen coach', () => {
   const coach = (overrides: object = {}) =>
     aGameAnalysis({
@@ -409,6 +473,10 @@ async function playInTurn(...moves: [string, string][]) {
 /** The board takes moves again on the tick after it shows one. */
 async function boardSettled() {
   await act(() => new Promise((resolve) => setTimeout(resolve)));
+}
+
+async function press(name: string) {
+  await current!.user.click(screen.getByRole('button', { name }));
 }
 
 function variationMoves(): (string | null)[] {

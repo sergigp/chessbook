@@ -111,3 +111,14 @@ button.move:hover {
 .glyph[data-classification='blunder'] {
   color: var(--danger);
 }
+
+/* a line of its own between the rows of the game */
+.variation {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding-left: var(--space-10);
+  border-left: 2px solid var(--border);
+  font-size: var(--text-sm);
+}

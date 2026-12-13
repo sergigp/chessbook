@@ -43,17 +43,20 @@ export function boardAtPly(ply: number): GameBoardState {
 
 /** The game at `ply`, keeping the variation listed, nothing selected. */
 export function showGamePly(board: GameBoardState, ply: number): GameBoardState {
-  return boardAtPly(ply);
+  return { ply, variation: board.variation, variationPly: 0 };
 }
 
 /** The variation after `variationPly` of its moves (clamped to 1..length). */
 export function showVariationPly(board: GameBoardState, variationPly: number): GameBoardState {
-  return board;
+  const { variation } = board;
+  if (!variation) return board;
+  const clamped = Math.min(Math.max(variationPly, 1), variation.moves.length);
+  return { ply: variation.fromPly, variation, variationPly: clamped };
 }
 
 /** The game at the variation's `fromPly`. */
 export function backToGame(board: GameBoardState): GameBoardState {
-  return board;
+  return board.variation ? showGamePly(board, board.variation.fromPly) : board;
 }
 
 /** Before the flagged move, selected, keeping the variation. */
@@ -72,9 +75,13 @@ export function boardWithRefutation(moves: readonly Uci[], flag: FlaggedMove): G
   };
 }
 
-/** Plays `played` from the position shown, showing its first move. */
+/**
+ * Plays `played` from the position shown, showing its first move: on the game, moves equal to the game's next follow
+ * it and the rest starts a new variation; in the variation, the same next move keeps it, another replaces its rest.
+ */
 export function playOnBoard(moves: readonly Uci[], board: GameBoardState, played: readonly Uci[]): GameBoardState {
-  return board;
+  if (played.length === 0) return board;
+  return board.variationPly === 0 ? playOnGame(moves, board, played) : playInVariation(board, played);
 }
 
 /** The moves on the board: the game's up to `ply`, then the variation's shown moves. */
@@ -135,6 +142,28 @@ export function boardBadge(
 export function refutationLine(moves: readonly Uci[], flag: FlaggedMove): Uci[] {
   const epd = epdAfterLine(moves.slice(0, flag.ply + 1));
   return epd ? playedSans(epd, flag.facts.refutation) : [];
+}
+
+function playOnGame(moves: readonly Uci[], board: GameBoardState, played: readonly Uci[]): GameBoardState {
+  const shared = sharedPlies(played, moves.slice(board.ply));
+  const rest = played.slice(shared);
+  const ply = shared === 0 ? board.ply : board.ply + 1;
+  if (rest.length === 0) return showGamePly(board, ply);
+  return { ply, variation: { fromPly: board.ply + shared, moves: rest }, variationPly: shared === 0 ? 1 : 0 };
+}
+
+function playInVariation(board: GameBoardState, played: readonly Uci[]): GameBoardState {
+  const { variation, variationPly } = board;
+  if (!variation) return board;
+  const keeps = played.length === 1 && variation.moves[variationPly] === played[0];
+  const moves = keeps ? variation.moves : [...variation.moves.slice(0, variationPly), ...played];
+  return { ply: variation.fromPly, variation: { ...variation, moves }, variationPly: variationPly + 1 };
+}
+
+/** How many leading moves of `line` are those of `other`. */
+function sharedPlies(line: readonly Uci[], other: readonly Uci[]): number {
+  const differs = line.findIndex((move, index) => other[index] !== move);
+  return differs === -1 ? line.length : differs;
 }
 
 function arrow(uci: string, brush: GameBoardArrow['brush']): GameBoardArrow {

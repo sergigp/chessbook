@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { routes } from '../routes';
+import { boardGestures, playOnBoard } from '../test-support/board';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { aGameAnalysis, aGameListItem, gameDay, playedGame } from '../test-support/factories';
 import { inProcessApi } from '../test-support/in-process-api';
@@ -158,6 +159,90 @@ describe('GameScreen analysis', () => {
   });
 });
 
+describe('GameScreen moves', () => {
+  beforeEach(() => boardGestures());
+
+  it('should follow the game when the game move is played', async () => {
+    await openAt('e4');
+
+    playOnBoard('e7', 'e5');
+
+    await waitFor(() => expect(currentMove()).toBe('e5'));
+    expect(screen.queryByRole('listitem', { name: 'Variation' })).toBeNull();
+  });
+
+  it('should start a variation from a game position', async () => {
+    await openAt('e4');
+
+    playOnBoard('c7', 'c5');
+
+    await waitFor(() => expect(squaresHeld('c5', 'c7')).toEqual(['c5']));
+    expect(variationMoves()).toEqual(['1…c5']);
+  });
+
+  it('should replace the variation when another one is started', async () => {
+    await openAt('e4');
+    playOnBoard('c7', 'c5');
+    await waitFor(() => expect(squaresHeld('c5')).toEqual(['c5']));
+    await current!.user.click(screen.getByRole('button', { name: /^Bc4/ }));
+    await waitFor(() => expect(squaresHeld('c4', 'e5')).toEqual(['c4', 'e5']));
+
+    playOnBoard('d7', 'd6');
+
+    await waitFor(() => expect(variationMoves()).toEqual(['2…d6']));
+  });
+
+  it('should play on and change moves inside the variation', async () => {
+    await openAt('e4');
+    await playInTurn(['c7', 'c5'], ['g1', 'f3'], ['d7', 'd6']);
+    const playedOn = variationMoves();
+    await current!.user.click(screen.getByRole('button', { name: '1…c5' }));
+    await waitFor(() => expect(squaresHeld('d6', 'f3')).toEqual([]));
+
+    playOnBoard('c2', 'c3');
+
+    await waitFor(() => expect(variationMoves()).toEqual(['1…c5', '2.c3']));
+    expect(playedOn).toEqual(['1…c5', '2.Nf3', 'd6']);
+  });
+});
+
+describe('GameScreen variation list', () => {
+  beforeEach(() => boardGestures());
+
+  it('should show the variation after the move it replaces', async () => {
+    await openAt('e4');
+
+    await playInTurn(['c7', 'c5']);
+
+    expect(
+      within(screen.getByRole('list', { name: 'Moves' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['1.e4e5', '1…c5', '2.Bc4??']);
+  });
+
+  it('should show a variation move when clicked', async () => {
+    await openAt('e4');
+    await playInTurn(['c7', 'c5'], ['g1', 'f3'], ['d7', 'd6']);
+
+    await current!.user.click(screen.getByRole('button', { name: '2.Nf3' }));
+
+    await waitFor(() => expect(squaresHeld('d6', 'd7', 'f3')).toEqual(['d7', 'f3']));
+    expect(currentMove()).toBe('2.Nf3');
+  });
+
+  it('should go back to the game and keep the variation listed', async () => {
+    await openAt('e4');
+    await playInTurn(['c7', 'c5'], ['g1', 'f3']);
+
+    await current!.user.click(screen.getByRole('button', { name: 'Back to game' }));
+
+    await waitFor(() => expect(squaresHeld('c5', 'c7', 'f3', 'g1')).toEqual(['c7', 'g1']));
+    expect([currentMove(), variationMoves()]).toEqual(['e4', ['1…c5', '2.Nf3']]);
+    expect(screen.queryByRole('button', { name: 'Back to game' })).toBeNull();
+  });
+});
+
 describe('GameScreen coach', () => {
   const coach = (overrides: object = {}) =>
     aGameAnalysis({
@@ -302,6 +387,34 @@ async function mistake(name: RegExp) {
 function currentMove(): string | null | undefined {
   const moves = screen.getByRole('list', { name: 'Moves' });
   return moves.querySelector('[aria-current="step"]')?.textContent;
+}
+
+/** Opens `aGameListItem()` with its analysis and shows the game position after `san`. */
+async function openAt(san: string, analysis = aGameAnalysis()) {
+  const api = await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), analysis);
+  await current!.user.click(await screen.findByRole('button', { name: san }));
+  await waitFor(() => expect(currentMove()?.startsWith(san)).toBe(true));
+  return api;
+}
+
+/** Plays each move on the board once the one before is in the variation. */
+async function playInTurn(...moves: [string, string][]) {
+  for (const [index, [from, to]] of moves.entries()) {
+    playOnBoard(from, to);
+    await waitFor(() => expect(variationMoves()).toHaveLength(index + 1));
+    await boardSettled();
+  }
+}
+
+/** The board takes moves again on the tick after it shows one. */
+async function boardSettled() {
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+}
+
+function variationMoves(): (string | null)[] {
+  return within(screen.getByRole('listitem', { name: 'Variation' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent);
 }
 
 /** Of `squares`, those holding a piece, sorted. */

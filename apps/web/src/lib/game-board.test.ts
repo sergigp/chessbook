@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { aGameAnalysis } from '../test-support/factories';
-import { boardArrows, boardAtFlag, boardAtPly, boardLine, boardWithRefutation, refutationLine } from './game-board';
+import {
+  boardArrows,
+  boardAtFlag,
+  boardAtPly,
+  boardLine,
+  boardWithRefutation,
+  refutationLine,
+  playOnBoard,
+  backToGame,
+} from './game-board';
 
 const MOVES = ['e2e4', 'e7e5', 'f1c4'] as Uci[];
 const FLAG = aGameAnalysis().result!.flagged[0]!;
@@ -62,4 +71,55 @@ describe('game board', () => {
       boardArrows({ ply: 2, variation: { fromPly: 2, moves: ['g1f3'] as Uci[] }, variationPly: 1 }, [FLAG], VIEW),
     ]).toEqual([[], [], [], []]);
   });
+
+  it("should follow the game while the moves played are the game's", () => {
+    expect([
+      playOnBoard(MOVES, boardAtPly(1), uci('e7e5')),
+      playOnBoard(MOVES, boardAtPly(0), uci('e2e4', 'e7e5')),
+    ]).toEqual([boardAtPly(2), boardAtPly(1)]);
+  });
+
+  it('should start a variation at the first move off the game', () => {
+    expect([
+      playOnBoard(MOVES, boardAtPly(1), uci('c7c5')),
+      playOnBoard(MOVES, boardAtPly(1), uci('e7e5', 'g1f3')),
+    ]).toEqual([
+      { ply: 1, variation: { fromPly: 1, moves: ['c7c5'] }, variationPly: 1 },
+      { ply: 2, variation: { fromPly: 2, moves: ['g1f3'] }, variationPly: 0 },
+    ]);
+  });
+
+  it('should keep the variation when its next move is played', () => {
+    const board = { ply: 1, variation: { fromPly: 1, moves: uci('c7c5', 'g1f3') }, variationPly: 1 };
+
+    expect(playOnBoard(MOVES, board, uci('g1f3'))).toEqual({ ...board, variationPly: 2 });
+  });
+
+  it('should replace the rest of the variation with another move', () => {
+    const board = { ply: 1, variation: { fromPly: 1, moves: uci('c7c5', 'g1f3', 'd7d6') }, variationPly: 1 };
+
+    expect(playOnBoard(MOVES, board, uci('c2c3'))).toEqual({
+      ply: 1,
+      variation: { fromPly: 1, moves: ['c7c5', 'c2c3'] },
+      variationPly: 2,
+    });
+  });
+
+  it('should show the first move of a line played', () => {
+    expect(playOnBoard(MOVES, boardAtPly(1), uci('c7c5', 'g1f3', 'd7d6'))).toEqual({
+      ply: 1,
+      variation: { fromPly: 1, moves: ['c7c5', 'g1f3', 'd7d6'] },
+      variationPly: 1,
+    });
+  });
+
+  it("should go back to the game at the variation's start", () => {
+    const variation = { fromPly: 1, moves: uci('c7c5', 'g1f3') };
+
+    expect(backToGame({ ply: 1, variation, variationPly: 2 })).toEqual({ ply: 1, variation, variationPly: 0 });
+  });
 });
+
+function uci(...moves: string[]): Uci[] {
+  return moves as Uci[];
+}

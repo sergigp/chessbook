@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
+import { START_EPD } from '@chessbook/domain/chess/epd';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
+import { sanLine } from '@chessbook/domain/chess/san-line';
 import { BoardLayout } from '../components/board/board-layout';
 import { Chessboard } from '../components/board/chessboard';
 import { MoveList } from '../components/board/move-list';
@@ -13,13 +15,22 @@ import { EvalGraph } from '../components/games/eval-graph';
 import { MistakesList } from '../components/games/mistakes-list';
 import { CoachSummary } from '../components/games/coach-summary';
 import { CoachChat } from '../components/games/coach-chat';
+import { GameMoveControls } from '../components/games/game-move-controls';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { PanelSection } from '../components/ui/panel-section';
 import { Skeleton } from '../components/ui/skeleton';
 import { useGameAnalysisBoard } from '../hooks/use-game-analysis-board';
 import { formatGameDate, gameSiteName, RESULT_LABELS } from '../lib/game-labels';
-import { boardArrows, boardAtFlag, boardWithRefutation, moveAnnotations, showGamePly } from '../lib/game-board';
+import {
+  backToGame,
+  boardArrows,
+  boardAtFlag,
+  boardWithRefutation,
+  moveAnnotations,
+  showGamePly,
+  showVariationPly,
+} from '../lib/game-board';
 import { gameView } from '../lib/game-view';
 import { offBookText } from '../lib/off-book';
 import { useGameAnalysis, useGames, useRequestCoach, useRequestGameAnalysis } from '../queries/games';
@@ -58,7 +69,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const request = useRequestGameAnalysis(game.gameId);
   const requestCoach = useRequestCoach(game.gameId);
   const requested = useRef(false);
-  const { board, line, show } = useGameAnalysisBoard(game.moves, view.startPly);
+  const { board, line, animating, show, play } = useGameAnalysisBoard(game.moves, view.startPly);
   const showPly = (ply: number) => show(showGamePly(board, ply));
 
   const status = analysis.data?.status;
@@ -72,6 +83,10 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const coach = analysis.data?.coach;
   const explanations = new Map(coach?.explanations.map((text) => [text.ply, text]));
   const flagged = result?.flagged ?? [];
+  const { variation } = board;
+  const variationSans = variation
+    ? sanLine(epdAfterLine(game.moves.slice(0, variation.fromPly)) ?? START_EPD, variation.moves)
+    : [];
   const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
   const back = BackState.safeParse(state).data?.from ?? routes.games();
   const { repertoireId, practiceLine, buildLine } = view;
@@ -88,7 +103,8 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
         <Chessboard
           epd={epdAfterLine([...line]) ?? ''}
           orientation={game.mySide}
-          movableColor="none"
+          movableColor={animating ? 'none' : undefined}
+          onMove={(uci) => play([uci])}
           lastMove={line.at(-1)}
           arrows={arrows}
           animation={settings.animation}
@@ -97,6 +113,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
       }
       underBoard={
         <>
+          <GameMoveControls onBackToGame={board.variationPly > 0 ? () => show(backToGame(board)) : undefined} />
           {result && (
             <EvalGraph positions={result.positions} flagged={flagged} currentPly={board.ply} onSelectPly={showPly} />
           )}
@@ -106,6 +123,14 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             onSelectPly={showPly}
             openingName={game.openingName ?? ''}
             annotations={annotations}
+            variation={
+              variation && {
+                fromPly: variation.fromPly,
+                sans: variationSans,
+                currentPly: board.variationPly,
+                onSelectPly: (variationPly) => show(showVariationPly(board, variationPly)),
+              }
+            }
           />
         </>
       }

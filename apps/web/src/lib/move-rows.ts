@@ -1,3 +1,5 @@
+import { moveNumberLabel } from '@chessbook/domain/chess/move-number';
+
 /** A half-move cell in the move list. `ply` is the ply count *after* the move (1 = after White's first move). */
 export interface MoveCell {
   readonly san: string;
@@ -51,10 +53,16 @@ export function toMoveRows(
 
 /** The moves of a variation starting after `fromPly` game plies. */
 export function variationCells(sans: readonly string[], fromPly: number): VariationCell[] {
-  return [];
+  return sans.map((san, index) => {
+    const ply = fromPly + index;
+    const numbered = index === 0 || ply % 2 === 0;
+    return { san, ply: index + 1, label: numbered ? `${moveNumberLabel(ply)}${san}` : san };
+  });
 }
 
 /** Index of the row the variation follows: the row of the move it replaces, else the last. */
 export function variationRowIndex(rows: readonly MoveRow[], fromPly: number): number {
-  return 0;
+  const replaced = fromPly + 1;
+  const index = rows.findIndex((row) => row.white?.ply === replaced || row.black?.ply === replaced);
+  return index === -1 ? rows.length - 1 : index;
 }

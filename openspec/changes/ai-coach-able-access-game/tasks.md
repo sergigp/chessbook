@@ -6,7 +6,7 @@
 
 ## Behaviour
 
-- [ ] The chat is told my think time (`apps/server/src/application/http/game-analysis.test.ts`, `describe('game chat endpoints')`):
+- [x] The chat is told my think time (`apps/server/src/application/http/game-analysis.test.ts`, `describe('game chat endpoints')`):
   - `should tell the chat my think time on each move, my longest thinks and my average`
   - `should tell the chat my think time as Black`
   - `should leave out the time spent on my first move if the time control is unknown`

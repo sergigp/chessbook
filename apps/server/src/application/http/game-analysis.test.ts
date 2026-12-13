@@ -46,6 +46,8 @@ const MY_MOVES_AND_THEIRS = [
   { san: 'Nf3', uci: 'g1f3', classification: 'best', accuracy: 100 },
   { san: 'Nc6', uci: 'b8c6' },
 ] as const;
+const THINK_TIME_HEADER =
+  "The user's think time on each of their moves (time spent, then clock left after the move); use it for questions about time or the clock:";
 const SUMMARISED = { availability: 'available', status: 'done', summary: 'Coach answer 1', explanations: [] };
 
 describe('game analysis endpoints', () => {
@@ -548,6 +550,57 @@ describe('game chat endpoints', () => {
       ]),
     });
   });
+
+  it('should tell the chat my think time on each move, my longest thinks and my average', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [clockedGame()]);
+
+    await app.request('/api/games/chesscom:clocked/chat', ask('where did I spend most of my time?', 6));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([
+      THINK_TIME_HEADER,
+      '1.e4 2s (2m58s left), 2.Nf3 13s (2m45s left), 3.Bc4 1m20s (1m25s left)',
+      'Longest thinks: 3.Bc4 1m20s, 2.Nf3 13s, 1.e4 2s.',
+      'Average 32s per move; 1m25s left after the last move.',
+    ]);
+  });
+
+  it('should tell the chat my think time as Black', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [clockedGame({ white: 'rival', black: 'me', mySide: 'black' })]);
+
+    await app.request('/api/games/chesscom:clocked/chat', ask('where did I spend most of my time?', 6));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([
+      THINK_TIME_HEADER,
+      '1...e5 5s (2m55s left), 2...Nc6 25s (2m30s left), 3...Bc5 10s (2m20s left)',
+      'Longest thinks: 2...Nc6 25s, 3...Bc5 10s, 1...e5 5s.',
+      'Average 13s per move; 2m20s left after the last move.',
+    ]);
+  });
+
+  it('should leave out the time spent on my first move if the time control is unknown', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [clockedGame({ pgn: clockedPgn('-') })]);
+
+    await app.request('/api/games/chesscom:clocked/chat', ask('where did I spend most of my time?', 6));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([
+      THINK_TIME_HEADER,
+      '1.e4 (2m58s left), 2.Nf3 13s (2m45s left), 3.Bc4 1m20s (1m25s left)',
+      'Longest thinks: 3.Bc4 1m20s, 2.Nf3 13s.',
+      'Average 47s per move; 1m25s left after the last move.',
+    ]);
+  });
+
+  it('should not tell the chat any think time if the game has no clocks', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [myGame('recent', 10)]);
+
+    await app.request('/api/games/lichess:recent/chat', ask('where did I spend most of my time?', 3));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([]);
+  });
 });
 
 /** Stores a done analysis of game `id` with White winning chances `wins` before each move and at the end. */
@@ -591,6 +644,33 @@ function myGame(id: string, days: number, overrides: Partial<z.input<typeof Game
     pgn: '1. e4 e5 2. Nf3 1-0',
     ...overrides,
   });
+}
+
+/** A Chess.com 3+0 game with a clock reading after every move, mine with White by default. */
+function clockedGame(overrides: Partial<z.input<typeof Game>> = {}): Game {
+  return myGame('clocked', 10, {
+    id: 'chesscom:clocked',
+    source: 'chesscom',
+    url: 'https://www.chess.com/game/live/clocked',
+    pgn: clockedPgn('180'),
+    ...overrides,
+  });
+}
+
+function clockedPgn(timeControl: string): string {
+  return (
+    `[TimeControl "${timeControl}"]\n\n` +
+    '1. e4 {[%clk 0:02:58]} e5 {[%clk 0:02:55]} 2. Nf3 {[%clk 0:02:45]} Nc6 {[%clk 0:02:30]} ' +
+    '3. Bc4 {[%clk 0:01:25]} Bc5 {[%clk 0:02:20]} 1-0'
+  );
+}
+
+/** The prompt's think-time block: its header and the lines of moves and totals. */
+function thinkTimeOf(prompt: string | undefined): string[] {
+  const lines = (prompt ?? '').split('\n');
+  const start = lines.findIndex((line) => line.startsWith("The user's think time"));
+  const end = lines.findIndex((line) => line.startsWith('Current position'));
+  return start < 0 ? [] : lines.slice(start, end);
 }
 
 /** Stores `games` as mine, with `me` as my Lichess username. */

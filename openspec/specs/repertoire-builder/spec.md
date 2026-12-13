@@ -110,7 +110,7 @@ The system SHALL, at an own-turn gap, choose among band explorer moves not alrea
 - **THEN** the next best candidate is saved instead
 
 ### Requirement: Autofill expansion
-The system SHALL fill breadth-first: it keeps the positions to fill in one queue ordered by incidence (highest first, shorter line on ties). For each position taken from the queue it saves the moves leading to it that are not yet stored and the chosen move, then every opponent reply whose incidence (position incidence × reply share) is at least the threshold and whose resulting position is within the line depth (reached after fewer than 2 × line depth plies), all with source `autofill`, and adds the positions those replies reach to the queue. A position is skipped when it already has an enabled own move or lies past the line depth; a line stops at a position whose stored evaluation is winning for the repertoire side.
+The system SHALL fill breadth-first: it keeps the positions to fill in one queue ordered by incidence (highest first, shorter line on ties). For each position taken from the queue it saves the moves leading to it that are not yet stored and the chosen move, then every opponent reply whose incidence (position incidence × reply share) is at least the threshold and whose resulting position is within the line depth (reached after fewer than 2 × line depth plies), all with source `autofill`, and adds the positions those replies reach to the queue. A position is skipped when it already has an enabled own move or lies past the line depth; a line stops at a position whose stored evaluation is winning for the repertoire side. When the chosen move reaches a position that ends the line, no reply after it is saved; when a saved reply reaches such a position, no move is chosen there.
 
 #### Scenario: Fill one gap
 - **WHEN** a white repertoire with 1.e4 and threshold 0.05 is autofilled at the gap after 1.e4 e5
@@ -123,6 +123,10 @@ The system SHALL fill breadth-first: it keeps the positions to fill in one queue
 #### Scenario: Stops at the line depth
 - **WHEN** a white repertoire with line depth 2 and 1.e4 is autofilled
 - **THEN** moves are saved up to White's 2nd move, no opponent reply after White's 2nd move is saved, and nothing past it
+
+#### Scenario: Stop at a winning move
+- **WHEN** the same gap is autofilled and the position after 2.Bc4 has a stored evaluation of +2.0 for White with winning threshold 1.5
+- **THEN** only 1…e5 and 2.Bc4 are saved (`added: 2`, `remaining: false`)
 
 ### Requirement: Autofill scope
 The system SHALL seed the queue with the gap at `gapEpd` when given, otherwise with every current gap; at most 200 positions are filled per call, after which it answers `remaining: true`. When `gapEpd` is not a current gap but is a position of the repertoire, it SHALL seed the queue with the gaps whose line passes through it; when it is not in the repertoire it SHALL answer 404.
@@ -200,6 +204,10 @@ The web builder SHALL, on the opponent's turn, title the panel "Which first move
 - **WHEN** the line depth is 2, the builder shows 1.e4 e5 2.Nf3 and the frequent reply 2…Nc6 is unanswered
 - **THEN** 2…Nc6 is labelled Optional
 
+#### Scenario: Reply after the line ended
+- **WHEN** the line has ended at this position and a likely reply is unanswered
+- **THEN** it is labelled Optional, not Needs a move
+
 ### Requirement: Saving an own move
 The web builder SHALL, when I choose or play a move on my turn where no own move is saved, save the whole line from the start (opponent replies on it included), show it as saved immediately and navigate to it, then follow the automatic opponent reply rule; choosing an already-saved move only navigates (also followed by that rule). A failed save shows "Could not save the move: <reason>".
 
@@ -212,7 +220,7 @@ The web builder SHALL, when I choose or play a move on my turn where no own move
 - **THEN** the builder only navigates; nothing is saved until my next own move
 
 ### Requirement: Automatic opponent reply
-The web builder SHALL, after saving or continuing an own move, auto-play a reply after 300 ms only when exactly one reply is labelled Needs a move, highlighting it with an amber arrow and "Playing the only reply that needs a move…"; with none or several it stays on the opponent-turn panel.
+The web builder SHALL, after saving or continuing an own move, auto-play a reply after 300 ms only when exactly one reply is labelled Needs a move, highlighting it with an amber arrow and "Playing the only reply that needs a move…"; with none or several it stays on the opponent-turn panel. When the line has ended at the position reached, no reply is auto-played.
 
 #### Scenario: Prepared replies skipped
 - **WHEN** the most likely reply is already prepared and the second is the only one that needs a move
@@ -225,6 +233,10 @@ The web builder SHALL, after saving or continuing an own move, auto-play a reply
 #### Scenario: No reply needs a move
 - **WHEN** every reply is prepared, rare or optional
 - **THEN** no reply is played
+
+#### Scenario: Line ended by my move
+- **WHEN** I save a move that reaches a position winning for me by at least the winning threshold
+- **THEN** the builder stays on that position and shows the line-end callout instead of playing a reply
 
 ### Requirement: Replace or add alternative confirmation
 The web builder SHALL, when I choose a new own move where own moves are already saved, ask "Replace your move with <move>?" listing each saved move with its main continuation (up to 10 plies) and how many saved moves would be removed; "Replace" removes the old move and its orphaned continuation then saves the new move (toast "Replaced X with Y"), "Keep both" saves it as an alternative, Cancel does nothing.
@@ -256,7 +268,7 @@ The web builder SHALL keep a trail of the moves I stepped back from: previous/ne
 - **THEN** → plays 1…c5
 
 ### Requirement: Gap callout and biggest gap
-The web builder SHALL, on my turn with no enabled own move, show "This position is a gap" with an "Autofill this gap" button when the position is needed, "No move saved here" with "This position is past your line depth (move N), so it is optional." when it is reached after 2 × line depth plies or more, or "No move saved here" (optional) when it is rare; outside the biggest gap it SHALL offer "Go to your biggest gap" with its incidence.
+The web builder SHALL, on my turn with no enabled own move, show "This position is a gap" with an "Autofill this gap" button when the position is needed, "No move saved here" with "This position is past your line depth (move N), so it is optional." when it is reached after 2 × line depth plies or more, or "No move saved here" (optional) when it is rare. When the line has ended at this position or before it, none of these is shown. Outside the biggest gap it SHALL offer "Go to your biggest gap" with its incidence.
 
 #### Scenario: Rare position
 - **WHEN** the position's incidence is below the threshold and no own move is saved
@@ -265,6 +277,10 @@ The web builder SHALL, on my turn with no enabled own move, show "This position 
 #### Scenario: Position past the line depth
 - **WHEN** the line depth is 2 and the builder shows White's 3rd move with no own move saved
 - **THEN** "No move saved here" and "This position is past your line depth (move 2), so it is optional." are shown without an autofill button
+
+#### Scenario: Winning position
+- **WHEN** the position is needed, no own move is saved and its evaluation is winning for me
+- **THEN** no gap callout and no autofill button are shown; the line-end callout is shown instead
 
 ### Requirement: Autofill weights dialog
 The web app SHALL offer an autofill dialog where exactly 6 points are distributed between Effectiveness, Soundness and Learnability (default 2/2/2); Autofill is enabled only when all 6 are assigned.
@@ -294,3 +310,18 @@ The web app SHALL confirm "Remove autofilled moves?" (disabled when there are no
 #### Scenario: Nothing to trim
 - **WHEN** the dry run reports 0
 - **THEN** no confirmation dialog opens
+
+### Requirement: Line-end callout
+The web builder SHALL, at the position where the line ends (the first position of the line whose evaluation gives me at least the winning threshold), on either turn, show a callout titled "You're winning (<eval>): this line can end here", the evaluation from my point of view with one decimal (`+1.8`, or `#3` for a mate), containing: "Engine's best move: <SAN>" when the evaluation has a best move; the material sentence; the typical plans from master games for my side (or the existing "No typical plans" message); and the lists "Your strengths", "Your weaknesses", "Their strengths" and "Their weaknesses" from the position assessment, each omitted when empty. At a position after the one where the line ended it SHALL instead show "This line ended after <move> (<eval>). Moves from here are optional." Moves can still be chosen and saved everywhere.
+
+#### Scenario: At the winning position
+- **WHEN** I open the builder at a position whose evaluation is +1.8 for me with winning threshold 1.5
+- **THEN** the callout "You're winning (+1.8): this line can end here" is shown with the best move, material, plans and assessment lists
+
+#### Scenario: After the winning position
+- **WHEN** I continue one move past that position
+- **THEN** the note "This line ended after <move> (+1.8). Moves from here are optional." is shown and no gap callout
+
+#### Scenario: Below the threshold
+- **WHEN** the position's evaluation is +1.2 for me with winning threshold 1.5
+- **THEN** no line-end callout is shown and the panel behaves as before

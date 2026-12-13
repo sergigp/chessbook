@@ -1,14 +1,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: Coverage memoisation
-The system SHALL cache a complete analysis per repertoire keyed by a version derived from the stored moves (position, move, own/opponent flag, disabled flag), the effective threshold, the rating band and the winning threshold, and reuse it while that version is unchanged, without consulting the explorer. A cached analysis SHALL be recomputed when an engine evaluation has since been stored for a position it walked without one, or when the stored evaluation of a position it walked has since been replaced so that the position now ends its line where it did not, or no longer does where it did.
+The system SHALL cache a complete analysis per repertoire keyed by a version derived from the stored moves (position, move, own/opponent flag, disabled flag), the effective threshold, the effective line depth, the rating band and the winning threshold, and reuse it while that version is unchanged, without consulting the explorer. A cached analysis SHALL be recomputed when an engine evaluation has since been stored for a position it walked without one, or when the stored evaluation of a position it walked has since been replaced so that the position now ends its line where it did not, or no longer does where it did. Analyses cached before the line depth existed are discarded on upgrade.
 
 #### Scenario: Reuse
 - **WHEN** summaries are computed once with explorer data and then again with an empty explorer cache and no change to the repertoire
 - **THEN** the second call returns the same coverage
 
 #### Scenario: Invalidation
-- **WHEN** a move is added, removed, enabled/disabled, or the threshold, rating band or winning threshold changes
+- **WHEN** a move is added, removed, enabled/disabled, or the threshold, line depth, rating band or winning threshold changes
 - **THEN** the analysis is recomputed
 
 #### Scenario: Evaluation arrives

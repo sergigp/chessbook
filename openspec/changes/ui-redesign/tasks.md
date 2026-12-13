@@ -22,7 +22,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
 
 ## Behaviour
 
-- [ ] List every synced game (`GET /api/games`): `should list every game of the configured usernames newest first`,
+- [x] List every synced game (`GET /api/games`): `should list every game of the configured usernames newest first`,
   `should describe a mistake game with where it left the repertoire`, `should describe a gap game with the opponent
   move it met`, `should describe a game that left the repertoire without a mistake or gap`, `should describe a game
   that stayed in the repertoire`, `should list a game no repertoire reviewed without where it left`, `should ignore

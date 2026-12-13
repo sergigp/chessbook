@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { epdAfter } from '../test-support/factories';
-import { formatEngineLine } from './engine-line';
+import { formatEngineLine, formatFigurineLine } from './engine-line';
 
 const afterE5 = epdAfter('1.e4 e5');
 
@@ -19,5 +19,13 @@ describe('engine line', () => {
 
   it('should stop at an illegal move', () => {
     expect(formatEngineLine(afterE5, ['g1f3', 'e2e4', 'b1c3'], 2)).toEqual('2.Nf3');
+  });
+
+  it('should number a line with piece icons', () => {
+    expect(formatFigurineLine(epdAfter('1.e4 e5'), ['g1f3', 'b8c6', 'f1b5'], 2)).toEqual('2.♘f3 ♞c6 3.♗b5');
+  });
+
+  it('should stop a line with piece icons after the plies asked', () => {
+    expect(formatFigurineLine(afterE5, ['g1f3', 'b8c6', 'f1b5'], 2, 2)).toEqual('2.♘f3 ♞c6');
   });
 });

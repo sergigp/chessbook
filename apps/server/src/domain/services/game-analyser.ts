@@ -15,7 +15,7 @@ import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import type { Settings } from '@chessbook/domain/settings/settings';
 import { moveAccuracy, sideAccuracy } from '../analysis/accuracy';
 import { ANALYSIS_VERSION } from '../analysis/analysis-version';
-import { classify, skillElo, speedOf, thresholdsFor, type Thresholds } from '../analysis/classification';
+import { classify, thresholdsBySide, type Thresholds } from '../analysis/classification';
 import type { EngineAnalysis, EngineLine } from '../analysis/engine-analysis';
 import { EngineFailure } from '../analysis/errors';
 import { mistakeFacts } from '../analysis/mistake-facts';
@@ -293,13 +293,6 @@ async function search(
   } catch (error) {
     return Result.err(new EngineFailure({ message: error instanceof Error ? error.message : String(error) }));
   }
-}
-
-function thresholdsBySide(game: Game, settings: Settings): Readonly<Record<Side, Thresholds>> {
-  const speed = speedOf(game.timeClass);
-  const rating = (side: Side) => (side === 'white' ? game.whiteRating : game.blackRating);
-  const of = (side: Side) => thresholdsFor(skillElo(game.source, rating(side), settings), speed);
-  return { white: of('white'), black: of('black') };
 }
 
 function countsOf(plies: readonly PlayedMove[], verdicts: readonly MoveVerdict[], side: Side): ErrorCounts {

@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
+import { START_EPD } from '@chessbook/domain/chess/epd';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
+import { sanLine } from '@chessbook/domain/chess/san-line';
 import { BoardLayout } from '../components/board/board-layout';
+import { EvalBar } from '../components/board/eval-bar';
 import { Chessboard } from '../components/board/chessboard';
 import { MoveList } from '../components/board/move-list';
 import { SidePanel } from '../components/board/side-panel';
@@ -13,25 +16,31 @@ import { EvalGraph } from '../components/games/eval-graph';
 import { MistakesList } from '../components/games/mistakes-list';
 import { CoachSummary } from '../components/games/coach-summary';
 import { CoachChat } from '../components/games/coach-chat';
+import { GameEnginePanel } from '../components/games/game-engine-panel';
+import { GameMoveControls } from '../components/games/game-move-controls';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { PanelSection } from '../components/ui/panel-section';
 import { Skeleton } from '../components/ui/skeleton';
-import { useSteppedLine } from '../hooks/use-stepped-line';
+import { useGameAnalysisBoard } from '../hooks/use-game-analysis-board';
 import { formatGameDate, gameSiteName, RESULT_LABELS } from '../lib/game-labels';
 import {
+  backToGame,
   boardArrows,
+  boardBadge,
   boardAtFlag,
-  boardAtPly,
-  boardLine,
   boardWithRefutation,
   moveAnnotations,
-  type GameBoardState,
+  showGamePly,
+  showVariationPly,
 } from '../lib/game-board';
 import { gameView } from '../lib/game-view';
 import { offBookText } from '../lib/off-book';
+import { moveVerdict } from '../lib/move-verdict';
 import { useGameAnalysis, useGames, useRequestCoach, useRequestGameAnalysis } from '../queries/games';
 import { useSettings } from '../queries/settings';
+import { useStockfish } from '../hooks/use-stockfish';
+import { useStoredFlag } from '../hooks/use-stored-flag';
 import { routes } from '../routes';
 import styles from '../components/games/games.module.css';
 
@@ -66,8 +75,8 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const request = useRequestGameAnalysis(game.gameId);
   const requestCoach = useRequestCoach(game.gameId);
   const requested = useRef(false);
-  const [board, setBoard] = useState<GameBoardState>(boardAtPly(view.startPly));
-  const showPly = (ply: number) => setBoard(boardAtPly(ply));
+  const { board, line, animating, path, show, goTo, play } = useGameAnalysisBoard(game.moves, view.startPly);
+  const showPly = (ply: number) => show(showGamePly(board, ply));
 
   const status = analysis.data?.status;
   useEffect(() => {
@@ -80,42 +89,74 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const coach = analysis.data?.coach;
   const explanations = new Map(coach?.explanations.map((text) => [text.ply, text]));
   const flagged = result?.flagged ?? [];
-  const target = useMemo(() => boardLine(game.moves, board), [game.moves, board]);
-  const { line } = useSteppedLine(target);
+  const { variation } = board;
+  const variationSans = variation
+    ? sanLine(epdAfterLine(game.moves.slice(0, variation.fromPly)) ?? START_EPD, variation.moves)
+    : [];
+  const epd = epdAfterLine([...line]) ?? START_EPD;
+  const [engineEnabled, setEngineEnabled] = useStoredFlag('games.engine', true);
+  const engine = useStockfish(epd, { enabled: engineEnabled, multiPv: 5 });
   const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
   const back = BackState.safeParse(state).data?.from ?? routes.games();
   const { repertoireId, practiceLine, buildLine } = view;
 
   const arrows = boardArrows(board, flagged, view);
-  const annotations = moveAnnotations(flagged);
+  const annotations = moveAnnotations(result?.moves ?? []);
 
-  const select = (flag: FlaggedMove) => setBoard(boardAtFlag(flag));
-  const showRefutation = (flag: FlaggedMove) => setBoard(boardWithRefutation(game.moves, flag));
+  const select = (flag: FlaggedMove) => show(boardAtFlag(board, flag));
+  const showRefutation = (flag: FlaggedMove) => show(boardWithRefutation(game.moves, flag), true);
 
   return (
     <BoardLayout
       board={
         <Chessboard
-          epd={epdAfterLine([...line]) ?? ''}
+          epd={epd}
           orientation={game.mySide}
-          movableColor="none"
+          movableColor={animating ? 'none' : undefined}
+          onMove={(uci) => play([uci])}
           lastMove={line.at(-1)}
           arrows={arrows}
+          badge={result && !animating ? boardBadge(board, game.moves, result.moves) : undefined}
           animation={settings.animation}
           sound={false}
         />
       }
+      evalBar={
+        engineEnabled &&
+        engine.available && (
+          <EvalBar
+            cp={engine.cp}
+            mate={engine.mate}
+            depth={engine.depth}
+            thinking={engine.thinking}
+            orientation={game.mySide}
+          />
+        )
+      }
       underBoard={
         <>
+          <GameMoveControls
+            {...path}
+            onNavigate={goTo}
+            onBackToGame={board.variationPly > 0 ? () => show(backToGame(board)) : undefined}
+          />
           {result && (
             <EvalGraph positions={result.positions} flagged={flagged} currentPly={board.ply} onSelectPly={showPly} />
           )}
           <MoveList
             sans={game.sanMoves}
-            currentPly={board.preview.length === 0 ? board.ply : -1}
+            currentPly={board.variationPly === 0 ? board.ply : -1}
             onSelectPly={showPly}
             openingName={game.openingName ?? ''}
             annotations={annotations}
+            variation={
+              variation && {
+                fromPly: variation.fromPly,
+                sans: variationSans,
+                currentPly: board.variationPly,
+                onSelectPly: (variationPly) => show(showVariationPly(board, variationPly)),
+              }
+            }
           />
         </>
       }
@@ -129,6 +170,15 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             </Link>
           }
         >
+          <GameEnginePanel
+            enabled={engineEnabled}
+            onToggle={setEngineEnabled}
+            engine={engine}
+            verdict={result && board.variationPly === 0 ? moveVerdict(result, game.moves, board.ply) : undefined}
+            epd={epd}
+            startPly={line.length}
+            onPlay={play}
+          />
           <div className={styles.details}>
             <AnalysisHeader analysis={analysis.data} mySide={game.mySide} />
             <p>{offBookText(game)}</p>
@@ -157,7 +207,12 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
           )}
           {coach?.availability === 'available' && (
             <PanelSection title="Ask your coach">
-              <CoachChat gameId={game.gameId} ply={board.ply} sans={game.sanMoves} />
+              <CoachChat
+                gameId={game.gameId}
+                ply={board.ply}
+                inVariation={board.variationPly > 0}
+                sans={game.sanMoves}
+              />
             </PanelSection>
           )}
           {result && (

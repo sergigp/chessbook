@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import type { MoveClassification } from '@chessbook/domain/games/move-classification';
 import { CLASSIFICATION_GLYPHS } from '../../lib/analysis-labels';
-import { toMoveRows, type MoveCell } from '../../lib/move-rows';
+import { toMoveRows, variationCells, variationRowIndex, type MoveCell } from '../../lib/move-rows';
 import styles from './move-list.module.css';
 
 export interface MoveListProps {
@@ -20,6 +21,17 @@ export interface MoveListProps {
   readonly startPly?: number;
   /** classification of moves by the ply after them (1 = White's first move): flagged ones get `?!`, `?`, `??` */
   readonly annotations?: ReadonlyMap<number, MoveClassification>;
+  /** moves played off the line, shown after the move they replace */
+  readonly variation?: MoveListVariation | undefined;
+}
+
+export interface MoveListVariation {
+  /** plies of the line before its first move */
+  readonly fromPly: number;
+  readonly sans: readonly string[];
+  /** variation plies on the board (0 = none of them) */
+  readonly currentPly: number;
+  readonly onSelectPly: (ply: number) => void;
 }
 
 /**
@@ -36,6 +48,7 @@ export function MoveList({
   eco,
   startPly,
   annotations,
+  variation,
 }: MoveListProps) {
   const rows = toMoveRows(sans, { placeholder, startPly });
   const cell = (move: MoveCell | undefined) => {
@@ -75,6 +88,22 @@ export function MoveList({
       </span>
     );
   };
+  const variationAt = variation && variationRowIndex(rows, variation.fromPly);
+  const line = variation && (
+    <li className={styles.variation} aria-label="Variation">
+      {variationCells(variation.sans, variation.fromPly).map((move) => (
+        <button
+          key={move.ply}
+          type="button"
+          className={styles.move}
+          aria-current={move.ply === variation.currentPly ? 'step' : undefined}
+          onClick={() => variation.onSelectPly(move.ply)}
+        >
+          {move.label}
+        </button>
+      ))}
+    </li>
+  );
   return (
     <div className={styles.root}>
       {openingName && (
@@ -87,12 +116,15 @@ export function MoveList({
         <p className={styles.empty}>Starting position</p>
       ) : (
         <ol className={styles.moves} aria-label="Moves">
-          {rows.map((row) => (
-            <li key={row.moveNumber} className={styles.row}>
-              <span className={styles.number}>{row.moveNumber}.</span>
-              {cell(row.white)}
-              {row.black && cell(row.black)}
-            </li>
+          {rows.map((row, index) => (
+            <Fragment key={row.moveNumber}>
+              <li className={styles.row}>
+                <span className={styles.number}>{row.moveNumber}.</span>
+                {cell(row.white)}
+                {row.black && cell(row.black)}
+              </li>
+              {index === variationAt && line}
+            </Fragment>
           ))}
         </ol>
       )}

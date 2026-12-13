@@ -58,7 +58,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   selects shared with global Settings): `should save an own coverage depth from the select`, `should reset the coverage
   depth to the global setting`, `should select the own preset if it equals the global setting`, `should override and
   reset the line depth`.
-- [ ] Tree tab (board left, single status dot, "Needs an answer", legend, selected-move panel; drop the repertoire
+- [x] Tree tab (board left, single status dot, "Needs an answer", legend, selected-move panel; drop the repertoire
   picker): `should show one status dot per own move and needs an answer for gaps`, `should describe a selected own
   move with its replies`, `should describe a selected opponent move`, `should link the selected move to practise its
   line and build from it`, `should not offer to practise a line without moves of mine`; logic:

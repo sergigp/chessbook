@@ -26,6 +26,15 @@ export function findTreeNode(
   );
 }
 
+/** The nodes played along `line`, the last one with the children of its position even where it is a transposition. */
+export function nodePath(roots: readonly TreeNode[], line: readonly string[]): TreeNode[] {
+  return line.flatMap((uci, ply) => {
+    const node = findTreeNode(roots, line.slice(0, ply))?.children.find((child) => child.uci === uci);
+    const children = findTreeNode(roots, line.slice(0, ply + 1))?.children;
+    return node ? [{ ...node, children: [...(children ?? node.children)] }] : [];
+  });
+}
+
 /** Opponent replies at `line` that already have an enabled own answer saved after them. */
 export function answeredReplies(roots: readonly TreeNode[], line: readonly string[]): Set<string> {
   const node = findTreeNode(roots, line);

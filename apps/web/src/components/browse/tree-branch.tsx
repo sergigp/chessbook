@@ -3,7 +3,7 @@ import type { TreeNode } from '@chessbook/domain/repertoire/tree-node';
 import { lineKey } from '../../lib/line-param';
 import { moveLabel } from '../../lib/move-notation';
 import { formatIncidence } from '../../lib/percent';
-import { chainFrom, masteryLevel } from '../../lib/tree-filter';
+import { chainFrom, masteryLevel, moveStatus } from '../../lib/tree-filter';
 import { Icon } from '../ui/icon';
 import styles from './tree.module.css';
 
@@ -67,12 +67,17 @@ export function TreeBranch({ nodes, path, indent, selected, onSelect, expansion 
                     node.incidence !== undefined ? `Reached in ${formatIncidence(node.incidence)} of games` : undefined
                   }
                 >
-                  {level !== 'none' && <i className={styles.dot} data-level={level} title={masteryTitle(node)} />}
-                  <span className={styles.san}>{chainLabel(ply, node.san, index === 0)}</span>
-                  {node.due && node.mine && (
-                    <span className={styles.dueMark} title="Due for practice" aria-label="due" />
+                  {node.mine && (
+                    <i
+                      className={styles.dot}
+                      data-level={level}
+                      role="img"
+                      aria-label={moveStatus(node)}
+                      title={masteryTitle(node)}
+                    />
                   )}
-                  {node.gap && <span className={styles.gapTag}>Gap</span>}
+                  <span className={styles.san}>{chainLabel(ply, node.san, index === 0)}</span>
+                  {node.gap && <span className={styles.gapTag}>Needs an answer</span>}
                 </button>
               );
             })}

@@ -1,6 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
+import { START_EPD } from '@chessbook/domain/chess/epd';
+import { fakeExplorerClient } from '@chessbook/server/testing/fake-explorer-client';
+import { epdAfter, explorerPosition } from '../test-support/factories';
 import { paths, routes } from '../routes';
 import { inProcessApi, parseMoves } from '../test-support/in-process-api';
 import { renderScreen } from '../test-support/render';
@@ -9,72 +12,62 @@ import { TreeScreen } from './tree-screen';
 const ENDPOINTS = ['GET /api/repertoires', 'GET /api/repertoires/:id/tree'];
 
 describe('TreeScreen', () => {
-  it('should show the first White repertoire when none is chosen', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    const black = await api.seed.repertoire('black', 'Sicilian');
-    await api.seed.line(black.id, '1.e4 c5');
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    renderScreen(<TreeScreen />, { route: routes.tree('nope'), path: paths.tree });
-
-    const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
-    const picker = screen.getByRole('combobox', { name: 'Repertoire' });
-
-    expect({ rows: rowLabels(tree), picked: selectedLabel(picker) }).toEqual({ rows: ['1.e4'], picked: 'Italian' });
-  });
-
-  it('should switch repertoire from the picker', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    const black = await api.seed.repertoire('black', 'Sicilian');
-    await api.seed.line(black.id, '1.e4 c5 2.Nf3 d6');
-    const view = renderScreen(<TreeScreen />, {
-      route: routes.tree(white.id, parseMoves('1.e4')),
-      path: paths.tree,
-    });
-    await screen.findByRole('tree', { name: 'Repertoire tree' });
-
-    await view.user.selectOptions(screen.getByRole('combobox', { name: 'Repertoire' }), 'Sicilian');
-    await screen.findByRole('button', { name: /^d6/ });
-
-    expect({
-      location: `${view.location().pathname}${view.location().search}`,
-      moves: moveButtons(screen.getByRole('tree')).map((button) => button.textContent),
-      current: screen.queryAllByRole('button', { current: true }),
-    }).toEqual({
-      location: routes.tree(black.id),
-      moves: ['1.e4', 'c5', '2.Nf3', 'd6'],
-      current: [],
-    });
-  });
-
-  it('should fall back to the first repertoire if the chosen one is gone', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    renderScreen(<TreeScreen />, { route: routes.tree('nope'), path: paths.tree });
+  it('should show one status dot per own move and needs an answer for gaps', async () => {
+    const { white } = await gapTree();
+    renderScreen(<TreeScreen />, { route: routes.tree(white), path: paths.tree });
 
     const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
 
     expect({
-      rows: rowLabels(tree),
-      picked: selectedLabel(screen.getByRole('combobox', { name: 'Repertoire' })),
-    }).toEqual({ rows: ['1.e4'], picked: 'Italian' });
+      dots: within(tree)
+        .getAllByRole('img')
+        .map((dot) => dot.getAttribute('aria-label')),
+      gap: within(tree).getByText('Needs an answer').closest('button')?.textContent,
+    }).toEqual({ dots: ['new', 'new'], gap: '1…c5Needs an answer' });
   });
 
-  it('should say there are no repertoires', async () => {
-    await inProcessApi({ endpoints: ENDPOINTS });
-    const view = renderScreen(<TreeScreen />, {
-      route: routes.tree('nope'),
-      path: paths.tree,
-      routes: { [paths.home]: <p>Home</p> },
-    });
+  it('should describe a selected own move with its replies', async () => {
+    const { white } = await gapTree();
 
-    await screen.findByText('No repertoires yet');
-    await view.user.click(screen.getByRole('button', { name: 'Back to home' }));
+    renderScreen(<TreeScreen />, { route: routes.tree(white, parseMoves('1.e4')), path: paths.tree });
 
-    expect(view.location().pathname).toBe(routes.home());
+    const panel = await screen.findByRole('region', { name: 'Selected move' });
+    expect([within(panel).getByRole('heading').textContent, within(panel).getByText(/covered/).textContent]).toEqual([
+      '1.e4 · new · reached in 100% of games',
+      '1 reply covered, 1 without an answer',
+    ]);
+  });
+
+  it('should describe a selected opponent move', async () => {
+    const { white } = await gapTree();
+
+    renderScreen(<TreeScreen />, { route: routes.tree(white, parseMoves('1.e4 c5')), path: paths.tree });
+
+    const panel = await screen.findByRole('region', { name: 'Selected move' });
+    expect(within(panel).getByRole('heading').textContent).toBe('1…c5 · needs an answer · reached in 40% of games');
+  });
+
+  it('should link the selected move to practise its line and build from it', async () => {
+    const { white } = await gapTree();
+    const line = parseMoves('1.e4 c5');
+
+    renderScreen(<TreeScreen />, { route: routes.tree(white, line), path: paths.tree });
+
+    expect([
+      (await screen.findByRole('link', { name: 'Practice line' })).getAttribute('href'),
+      screen.getByRole('link', { name: 'Build from here' }).getAttribute('href'),
+    ]).toEqual([routes.practice(white, { all: true, line }), routes.build(white, line)]);
+  });
+
+  it('should not offer to practise a line without moves of mine', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    const black = await api.seed.repertoire('black', 'Sicilian');
+    await api.seed.line(black.id, '1.e4');
+
+    renderScreen(<TreeScreen />, { route: routes.tree(black.id, parseMoves('1.e4')), path: paths.tree });
+
+    await screen.findByRole('link', { name: 'Build from here' });
+    expect(screen.queryByRole('link', { name: 'Practice line' })).toBeNull();
   });
 
   it('should say the repertoire could not be loaded instead of showing it empty', async () => {
@@ -112,7 +105,7 @@ describe('TreeScreen', () => {
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
     const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
     const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
-    const hint = screen.getByText('Select a move to see its position and trim it.').textContent;
+    const hint = screen.getByText('Select a move to see its position, practise it or trim it.').textContent;
 
     await view.user.click(within(tree).getByRole('button', { name: '1…c5' }));
 
@@ -120,11 +113,11 @@ describe('TreeScreen', () => {
       hint,
       location: `${view.location().pathname}${view.location().search}`,
       current: screen.getAllByRole('button', { current: true }).map((button) => button.textContent),
-      builder: screen.getByRole('link', { name: 'Open in builder' }).getAttribute('href'),
+      builder: screen.getByRole('link', { name: 'Build from here' }).getAttribute('href'),
       trim: screen.queryByRole('button', { name: 'Trim branch…' }) !== null,
-      hintAfter: screen.queryByText('Select a move to see its position and trim it.'),
+      hintAfter: screen.queryByText('Select a move to see its position, practise it or trim it.'),
     }).toEqual({
-      hint: 'Select a move to see its position and trim it.',
+      hint: 'Select a move to see its position, practise it or trim it.',
       location: routes.tree(white.id, parseMoves('1.e4 c5')),
       current: ['1…c5'],
       builder: routes.build(white.id, parseMoves('1.e4 c5')),
@@ -162,7 +155,7 @@ describe('TreeScreen', () => {
     await screen.findByRole('tree', { name: 'Repertoire tree' });
 
     expect({
-      hint: screen.queryByText('Select a move to see its position and trim it.') !== null,
+      hint: screen.queryByText('Select a move to see its position, practise it or trim it.') !== null,
       current: screen.queryAllByRole('button', { current: true }),
       trim: screen.queryByRole('button', { name: 'Trim branch…' }),
     }).toEqual({ hint: true, current: [], trim: null });
@@ -260,32 +253,6 @@ describe('TreeScreen', () => {
     });
   });
 
-  it('should undo a trim in its repertoire after switching repertoire', async () => {
-    const api = await inProcessApi({
-      endpoints: [...ENDPOINTS, 'DELETE /api/repertoires/:id/moves', 'POST /api/repertoires/:id/moves/restore'],
-    });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    const black = await api.seed.repertoire('black', 'Sicilian');
-    await api.seed.line(black.id, '1.e4 c5 2.Nf3 d6');
-    const view = renderScreen(<TreeScreen />, {
-      route: routes.tree(white.id, parseMoves('1.e4 e5 2.Nf3')),
-      path: paths.tree,
-    });
-
-    await view.user.click(await screen.findByRole('button', { name: 'Trim branch…' }));
-    await view.user.click(screen.getByRole('button', { name: 'Trim' }));
-    await screen.findByText('Removed Nf3');
-    await view.user.selectOptions(screen.getByRole('combobox', { name: 'Repertoire' }), 'Sicilian');
-    await screen.findByRole('button', { name: /^d6/ });
-    await view.user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect(await api.read.exportPgn(white.id)).toContain('Nf3'));
-
-    expect(api.requestsTo('POST', '/api/repertoires/:id/moves/restore').map((request) => request.path)).toEqual([
-      `/api/repertoires/${white.id}/moves/restore`,
-    ]);
-  });
-
   it('should fail to undo a trim if the server refuses', async () => {
     const api = await inProcessApi({ endpoints: [...ENDPOINTS, 'DELETE /api/repertoires/:id/moves'] });
     const white = await api.seed.repertoire('white');
@@ -365,27 +332,6 @@ describe('TreeScreen', () => {
     expect({ collapsed, expanded: screen.getAllByRole('treeitem').length }).toEqual({ collapsed: 1, expanded: 3 });
   });
 
-  it('should open the forks again after switching repertoire from the picker', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    await api.seed.line(white.id, '1.e4 c5 2.Nc3');
-    const black = await api.seed.repertoire('black', 'Sicilian');
-    await api.seed.line(black.id, '1.e4 c5');
-    await api.seed.line(black.id, '1.e4 e6');
-    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
-
-    await view.user.click(await screen.findByRole('button', { name: 'Collapse' }));
-    await view.user.selectOptions(screen.getByRole('combobox', { name: 'Repertoire' }), 'Sicilian');
-    await screen.findByRole('button', { name: /^1…e6/ });
-
-    expect(screen.getAllByRole('treeitem').map((item) => item.getAttribute('aria-expanded'))).toEqual([
-      'true',
-      null,
-      null,
-    ]);
-  });
-
   it('should keep every fork open while a filter is on', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     const white = await api.seed.repertoire('white');
@@ -410,7 +356,7 @@ describe('TreeScreen', () => {
 
     await screen.findByRole('tree');
     await view.user.click(screen.getByRole('radio', { name: 'Due (2)' }));
-    const due = within(screen.getByRole('tree')).getAllByLabelText('due').length;
+    const due = within(screen.getByRole('tree')).getAllByRole('img').length;
     await view.user.click(screen.getByRole('radio', { name: 'Gaps (0)' }));
 
     expect({
@@ -442,6 +388,22 @@ describe('TreeScreen', () => {
 });
 
 /** The first move of every row of the tree. */
+/** 1.e4 e5 2.Nf3 saved; 1…c5 (40%) has no answer. */
+async function gapTree() {
+  const explorer = fakeExplorerClient({
+    lichess: {
+      [START_EPD]: explorerPosition({ e2e4: 1000 }),
+      [epdAfter('e4')]: explorerPosition({ e7e5: 600, c7c5: 400 }),
+      [epdAfter('e4 e5')]: explorerPosition({ g1f3: 100 }),
+    },
+  });
+  const api = await inProcessApi({ endpoints: ENDPOINTS, explorer });
+  const white = await api.seed.repertoire('white', 'Italian');
+  await api.seed.line(white.id, '1.e4 e5 2.Nf3');
+  await api.seed.line(white.id, '1.e4 c5');
+  return { white: white.id };
+}
+
 function rowLabels(tree: HTMLElement): (string | null | undefined)[] {
   return within(tree)
     .getAllByRole('treeitem')
@@ -449,11 +411,6 @@ function rowLabels(tree: HTMLElement): (string | null | undefined)[] {
 }
 
 /** The label of the chosen option of a `<select>`. */
-function selectedLabel(select: HTMLElement): string | undefined {
-  return within(select)
-    .getAllByRole<HTMLOptionElement>('option')
-    .find((option) => option.selected)?.textContent;
-}
 
 /** The move buttons inside `element`, without the fork carets. */
 function moveButtons(element: HTMLElement): HTMLElement[] {

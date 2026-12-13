@@ -16,12 +16,6 @@ export function TreeLegend() {
       <span>
         <i className={styles.dot} data-level="new" /> New
       </span>
-      <span>
-        <span className={styles.dueMark} /> Due for practice
-      </span>
-      <span>
-        <span className={styles.gapTag}>Gap</span> needs an answer
-      </span>
     </div>
   );
 }

@@ -103,15 +103,12 @@ describe('TrainScreen', () => {
     it("should show the position before the opponent's move first", async () => {
       await startTraining([trainPuzzle()]);
       await screen.findByText('Position 1 of 1');
-      const before = ePawns();
+      await waitFor(() => expect(ePawns()).toEqual(['e1', 'e4', 'e7', 'e8']));
 
       await screen.findByText('Find a good move');
       await waitFor(() => expect(lastMoveSquares()).toEqual(['e5', 'e7']));
 
-      expect({ before, after: ePawns() }).toEqual({
-        before: ['e1', 'e4', 'e7', 'e8'],
-        after: ['e1', 'e4', 'e5', 'e8'],
-      });
+      expect(ePawns()).toEqual(['e1', 'e4', 'e5', 'e8']);
     });
 
     it('should go back to before my move and stop taking moves once a position ends', async () => {
@@ -208,7 +205,10 @@ describe('TrainScreen', () => {
       });
 
       await screen.findByText('Inaccuracy');
-      expect(sent().filter((command) => command.startsWith('go'))).toEqual(['go depth 12', 'go depth 16']);
+      // the explanation's search starts in an effect after the grade shows
+      await waitFor(() =>
+        expect(sent().filter((command) => command.startsWith('go'))).toEqual(['go depth 12', 'go depth 16']),
+      );
     });
 
     it('should take back an unknown move without the engine', async () => {
@@ -295,12 +295,9 @@ describe('TrainScreen', () => {
 
       await screen.findByText('Mistake');
       await waitFor(() => expect(answers(api)).toEqual([{ puzzleId: epdAfter('1.e4 e5'), grade: 'mistake' }]));
-      expect({
-        best: screen.getByText(/^Best move:/).textContent,
-        pieces: pieceSquares()
-          .filter((square) => ['a2', 'a3', 'b8', 'c6'].includes(square))
-          .toSorted(),
-      }).toEqual({ best: 'Best move: Bb5', pieces: ['a2', 'c6'] });
+      await waitFor(() => expect(squaresHeld('a2', 'a3', 'b8', 'c6')).toEqual(['a2', 'c6']));
+
+      expect(screen.getByText(/^Best move:/).textContent).toEqual('Best move: Bb5');
     });
 
     it('should end a forcing line solved on an accepted alternative move', async () => {
@@ -563,15 +560,14 @@ describe('TrainScreen', () => {
       await play('g1', 'f3');
 
       await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+      await waitFor(() => expect(knightSquares()).toEqual(['g1']));
 
       expect({
-        knights: knightSquares(),
         evaluation: screen.getByRole('meter', { name: 'Engine evaluation' }).getAttribute('aria-valuetext'),
         moves: screen.getByText('Starting position').textContent,
         close: screen.getByRole('button', { name: 'Close analysis' }).textContent,
         next: screen.getByRole('button', { name: 'Next position' }).textContent,
       }).toEqual({
-        knights: ['g1'],
         evaluation: 'No evaluation',
         moves: 'Starting position',
         close: 'Close analysis',
@@ -584,11 +580,9 @@ describe('TrainScreen', () => {
       await play('e1', 'e2');
 
       await view.user.click(await screen.findByRole('button', { name: 'Analyse' }));
+      await waitFor(() => expect(kingSquares()).toEqual(['e1']));
 
-      expect({ kings: kingSquares(), moves: screen.getByText('Starting position').textContent }).toEqual({
-        kings: ['e1'],
-        moves: 'Starting position',
-      });
+      expect(screen.getByText('Starting position').textContent).toEqual('Starting position');
     });
 
     it('should show the refutation on the analysis board', async () => {
@@ -1136,7 +1130,10 @@ function lastMoveSquares(): string[] {
     .toSorted();
 }
 
-/** Squares holding a piece. */
+/**
+ * Squares holding a piece. The board draws a change on the next animation frame, after the render that shows the
+ * screen's text: read it inside `waitFor` unless an earlier `waitFor` already saw the board settle.
+ */
 function pieceSquares(): string[] {
   return [...document.querySelectorAll('cg-board piece')].map((piece) => String(Reflect.get(piece, 'cgKey')));
 }

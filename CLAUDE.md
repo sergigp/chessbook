@@ -38,7 +38,8 @@ packages: `PLAN.md` — read the sections for your work package before coding.
   migrations) must change, make the minimal additive change and call it out in your report.
 
 ## Running the real app isolated
-`pnpm dev` and `pnpm start` are the developer's (ports 4317/5173, `data/`, `.env.local`): never use them to check a
+Production runs from `~/apps/chessbook` as the `chessbook` systemd user service on :4320 (README "Hosting"): never
+touch it, its database or `~/.config/chessbook/env`. `pnpm dev` and `pnpm start` are the developer's (ports 4317/5173, `data/`, `.env.local`): never use them to check a
 change. Serve the built web app from the server instead, on a free port, with a temp database and the smoke suite's
 stub of Lichess and Chess.com (`smoke-tests/README.md`). From the repo root, in one shell call:
 

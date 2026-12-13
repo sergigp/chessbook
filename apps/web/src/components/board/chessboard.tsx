@@ -41,6 +41,12 @@ export interface BoardArrow {
   readonly brush: ArrowBrush;
 }
 
+/** The glyph of a move's classification on its destination square. */
+export interface BoardBadge {
+  readonly square: string;
+  readonly classification: 'inaccuracy' | 'mistake' | 'blunder';
+}
+
 /** A move to show, flash red and take back. Change `key` to replay the same move again. */
 export interface RejectedMove {
   readonly uci: string;
@@ -59,6 +65,8 @@ export interface ChessboardProps {
   /** highlighted last move, UCI */
   readonly lastMove?: string;
   readonly arrows?: readonly BoardArrow[];
+  /** a classification glyph on a square */
+  readonly badge?: BoardBadge | undefined;
   /** default 'normal' */
   readonly animation?: AnimationSpeed;
   /** default true */

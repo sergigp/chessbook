@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
@@ -17,17 +17,9 @@ import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { PanelSection } from '../components/ui/panel-section';
 import { Skeleton } from '../components/ui/skeleton';
-import { useSteppedLine } from '../hooks/use-stepped-line';
+import { useGameAnalysisBoard } from '../hooks/use-game-analysis-board';
 import { formatGameDate, gameSiteName, RESULT_LABELS } from '../lib/game-labels';
-import {
-  boardArrows,
-  boardAtFlag,
-  boardAtPly,
-  boardLine,
-  boardWithRefutation,
-  moveAnnotations,
-  type GameBoardState,
-} from '../lib/game-board';
+import { boardArrows, boardAtFlag, boardWithRefutation, moveAnnotations, showGamePly } from '../lib/game-board';
 import { gameView } from '../lib/game-view';
 import { offBookText } from '../lib/off-book';
 import { useGameAnalysis, useGames, useRequestCoach, useRequestGameAnalysis } from '../queries/games';
@@ -66,8 +58,8 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const request = useRequestGameAnalysis(game.gameId);
   const requestCoach = useRequestCoach(game.gameId);
   const requested = useRef(false);
-  const [board, setBoard] = useState<GameBoardState>(boardAtPly(view.startPly));
-  const showPly = (ply: number) => setBoard(boardAtPly(ply));
+  const { board, line, show } = useGameAnalysisBoard(game.moves, view.startPly);
+  const showPly = (ply: number) => show(showGamePly(board, ply));
 
   const status = analysis.data?.status;
   useEffect(() => {
@@ -80,17 +72,15 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const coach = analysis.data?.coach;
   const explanations = new Map(coach?.explanations.map((text) => [text.ply, text]));
   const flagged = result?.flagged ?? [];
-  const target = useMemo(() => boardLine(game.moves, board), [game.moves, board]);
-  const { line } = useSteppedLine(target);
   const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
   const back = BackState.safeParse(state).data?.from ?? routes.games();
   const { repertoireId, practiceLine, buildLine } = view;
 
   const arrows = boardArrows(board, flagged, view);
-  const annotations = moveAnnotations(flagged);
+  const annotations = moveAnnotations(result?.moves ?? []);
 
-  const select = (flag: FlaggedMove) => setBoard(boardAtFlag(flag));
-  const showRefutation = (flag: FlaggedMove) => setBoard(boardWithRefutation(game.moves, flag));
+  const select = (flag: FlaggedMove) => show(boardAtFlag(board, flag));
+  const showRefutation = (flag: FlaggedMove) => show(boardWithRefutation(game.moves, flag));
 
   return (
     <BoardLayout
@@ -112,7 +102,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
           )}
           <MoveList
             sans={game.sanMoves}
-            currentPly={board.preview.length === 0 ? board.ply : -1}
+            currentPly={board.variationPly === 0 ? board.ply : -1}
             onSelectPly={showPly}
             openingName={game.openingName ?? ''}
             annotations={annotations}

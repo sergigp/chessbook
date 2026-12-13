@@ -20,6 +20,17 @@ export interface MoveListProps {
   readonly startPly?: number;
   /** classification of moves by the ply after them (1 = White's first move): flagged ones get `?!`, `?`, `??` */
   readonly annotations?: ReadonlyMap<number, MoveClassification>;
+  /** moves played off the line, shown after the move they replace */
+  readonly variation?: MoveListVariation | undefined;
+}
+
+export interface MoveListVariation {
+  /** plies of the line before its first move */
+  readonly fromPly: number;
+  readonly sans: readonly string[];
+  /** variation plies on the board (0 = none of them) */
+  readonly currentPly: number;
+  readonly onSelectPly: (ply: number) => void;
 }
 
 /**

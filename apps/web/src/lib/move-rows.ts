@@ -13,6 +13,14 @@ export interface MoveRow {
   readonly black?: MoveCell;
 }
 
+/** A variation move in the move list: `2…Nf6`, `3.d3`, or bare `Nc6` inside a row. */
+export interface VariationCell {
+  readonly label: string;
+  readonly san: string;
+  /** variation plies up to and including it (1 = its first move) */
+  readonly ply: number;
+}
+
 export const PLACEHOLDER_SAN = '＿';
 
 /**
@@ -39,4 +47,14 @@ export function toMoveRows(
     }
     return [...rows, isWhite ? { moveNumber, white: cell } : { moveNumber, black: cell }];
   }, []);
+}
+
+/** The moves of a variation starting after `fromPly` game plies. */
+export function variationCells(sans: readonly string[], fromPly: number): VariationCell[] {
+  return [];
+}
+
+/** Index of the row the variation follows: the row of the move it replaces, else the last. */
+export function variationRowIndex(rows: readonly MoveRow[], fromPly: number): number {
+  return 0;
 }

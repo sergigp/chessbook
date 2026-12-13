@@ -11,6 +11,11 @@ export const CLASSIFICATION_GLYPHS: Partial<Record<MoveClassification, string>> 
   blunder: '??',
 };
 
+/** `best`, `good`, `an inaccuracy`, `a mistake`, `a blunder` */
+export function classificationPhrase(classification: MoveClassification): string {
+  return '';
+}
+
 const PIECES: Record<string, string> = { K: 'King', Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' };
 
 /** Name of the piece a SAN move moves (castling moves the king). */

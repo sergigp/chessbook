@@ -12,3 +12,8 @@ const SHOWN_PLIES = 8;
 export function formatEngineLine(epd: Epd, pv: readonly string[], startPly: number, maxPlies = SHOWN_PLIES): string {
   return formatSansFrom(startPly, sanLine(epd, pv.slice(0, maxPlies)));
 }
+
+/** `formatEngineLine` with piece icons: `13…♛c7 14.♗e2 h5`. */
+export function formatFigurineLine(epd: Epd, pv: readonly string[], startPly: number, maxPlies = SHOWN_PLIES): string {
+  return '';
+}

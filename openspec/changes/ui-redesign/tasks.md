@@ -43,7 +43,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   640 px): `should mark the current section in the sidebar`, `should open each section from the sidebar`, `should show
   the number of due moves next to Openings`, `should cap the due count shown next to Openings`, `should name the app
   chessbook`, `should show the saved light theme` (existing).
-- [ ] Openings header and landing (`OpeningsLayout`, repertoire switcher, "+" with the add dialog moved from Home,
+- [x] Openings header and landing (`OpeningsLayout`, repertoire switcher, "+" with the add dialog moved from Home,
   tabs; `OpeningsLandingScreen`): `should open the first White repertoire from the openings landing`, `should offer to
   add a repertoire if there are none`, `should create a repertoire from the header and open its builder`, `should
   switch repertoire keeping the section`, `should open the overview when switching from settings`, `should show the

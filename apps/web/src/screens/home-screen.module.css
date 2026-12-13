@@ -177,13 +177,6 @@ a.card:hover {
   border-color: var(--accent);
 }
 
-.addForm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  min-width: min(380px, 80vw);
-}
-
 /* ---------- game review ---------- */
 
 .reviewCard {

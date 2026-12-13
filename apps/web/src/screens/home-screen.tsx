@@ -1,27 +1,24 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import type { Side } from '@chessbook/domain/chess/side';
 import type { PracticeOverview } from '@chessbook/domain/practice/practice-overview';
 import type { RepertoireSummary } from '@chessbook/domain/repertoire/repertoire-summary';
 import { useGameReview } from '../queries/games';
 import { usePracticeOverview } from '../queries/practice';
 import { routes } from '../routes';
+import { AddRepertoireDialog } from '../components/openings/add-repertoire-dialog';
 import { useSettings } from '../queries/settings';
 import { formatPercent } from '../lib/percent';
 import { plural } from '../lib/plural';
 import { SideIcon } from '../components/ui/side-icon';
-import { useCreateRepertoire, useRepertoires } from '../queries/repertoires';
+import { useRepertoires } from '../queries/repertoires';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { Dialog } from '../components/ui/dialog';
 import { Icon } from '../components/ui/icon';
 import { ProgressBar } from '../components/ui/progress-bar';
 import { Skeleton } from '../components/ui/skeleton';
-import { Segmented } from '../components/ui/segmented';
-import { useToast } from '../hooks/use-toast';
 import { practiceHeroCopy } from '../lib/practice-hero';
 import { DailyRing } from '../components/home/daily-ring';
-import fields from '../components/ui/fields.module.css';
 import page from './page.module.css';
 import styles from './home-screen.module.css';
 
@@ -153,76 +150,5 @@ function RepertoireCard({ repertoire }: { readonly repertoire: RepertoireSummary
       />
       <ProgressBar value={repertoire.mastery} label="Mastered" tone="success" size="sm" />
     </Link>
-  );
-}
-
-function AddRepertoireDialog({ open, onClose }: { readonly open: boolean; readonly onClose: () => void }) {
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [name, setName] = useState('');
-  const [side, setSide] = useState<Side>('white');
-  const create = useCreateRepertoire();
-  const submit = () =>
-    create.mutate(
-      { name: name.trim(), side },
-      {
-        onSuccess: (repertoire) => {
-          onClose();
-          setName('');
-          void navigate(routes.build(repertoire.id));
-        },
-        onError: (error) => toast.show(error.message, { tone: 'danger' }),
-      },
-    );
-  const valid = name.trim().length > 0 && name.trim().length <= 80;
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="Add a repertoire"
-      description="For example a second weapon against 1.e4, or a repertoire just for blitz."
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" disabled={!valid} loading={create.isPending} onClick={submit}>
-            Create and start building
-          </Button>
-        </>
-      }
-    >
-      <form
-        className={styles.addForm}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (valid) submit();
-        }}
-      >
-        <label className={fields.field}>
-          <span className={fields.fieldLabel}>Name</span>
-          <input
-            className={fields.input}
-            value={name}
-            autoFocus
-            maxLength={80}
-            placeholder="Sicilian Najdorf"
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <div className={fields.field}>
-          <span className={fields.fieldLabel}>I play with</span>
-          <Segmented
-            label="Side"
-            options={[
-              { id: 'white', label: 'White' },
-              { id: 'black', label: 'Black' },
-            ]}
-            value={side}
-            onChange={setSide}
-          />
-        </div>
-      </form>
-    </Dialog>
   );
 }

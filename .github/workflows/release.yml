@@ -4,6 +4,7 @@ name: Release
 #   - push to main: :edge, :sha-<short>
 #   - pushed vX.Y.Z tag: :latest, :X.Y.Z, :X.Y
 #   - manual run: :sha-<short> only
+# The tests are not run again: an image is built only from a commit the CI workflow passed on.
 on:
   push:
     branches: [main]
@@ -11,6 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   packages: write
 
@@ -19,22 +21,34 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  check:
+  # Waits for CI on this commit (a push to main starts both workflows together; a tag or a manual run usually
+  # points at a commit CI already passed on) and fails unless it passed.
+  ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - name: Wait for CI to pass on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          while true; do
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --json status,conclusion)
+            if jq -e 'any(.[]; .conclusion == "success")' <<<"$runs" >/dev/null; then
+              echo "CI passed on $SHA"
+              exit 0
+            fi
+            if jq -e 'length > 0 and all(.[]; .status == "completed")' <<<"$runs" >/dev/null; then
+              echo "::error::CI did not pass on $SHA: $runs"
+              exit 1
+            fi
+            sleep 20
+          done
 
   # Each platform builds natively on its own runner (no QEMU) and pushes an untagged image by digest;
   # `merge` stitches the digests into one tagged multi-arch manifest.
   build:
-    needs: check
+    needs: ci
     strategy:
       matrix:
         include:

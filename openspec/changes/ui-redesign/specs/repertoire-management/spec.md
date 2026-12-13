@@ -97,6 +97,10 @@ in which a row is a chain of single-reply moves and a fork nests its replies one
   learning below 85%, mastered otherwise) and no other mark; a gap reads "Needs an answer"; a row shows its first
   move's incidence; a legend names Mastered, Learning, Weak and New
 
+#### Scenario: Old browse URL
+- **WHEN** the user opens `/repertoires/r1/browse`
+- **THEN** the URL becomes `/openings/r1/tree` and the tree of `r1` is shown
+
 #### Scenario: Tree fails to load
 - **WHEN** the tree request fails
 - **THEN** "Could not load this repertoire" is shown with the error and a "Try again" action that loads it again

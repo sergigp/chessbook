@@ -11,11 +11,14 @@ import { askCoach } from '../coach/ask-coach';
 import { coachUnavailable, type CoachFailure, type CoachUnavailable } from '../coach/errors';
 import { moveNumberLabel } from '@chessbook/domain/chess/move-number';
 import { chatPrompt, moveFactsText, positionFactsText, type ChatLastMove } from '../coach/prompts';
+import { timeUsageFacts, type TimedMove } from '../coach/time-usage';
 import { GameNotFound } from '../games/errors';
 import type { Game } from '../games/game';
 import type { GameId } from '../games/game-id';
-import { mainLineOf, positionAfter } from '../games/game-plies';
+import { mainLineOf, positionAfter, type MainLine } from '../games/game-plies';
 import type { GameCoachService } from './game-coach';
+import { moveClock } from '../analysis/move-clock';
+import { clockControlOf, pgnClocks } from '../pgn/pgn-clocks';
 import type { CoachAnswer, CoachModel } from '../../infrastructure/repositories/claude-cli-coach-model';
 import type { GameChatRepository } from '../../infrastructure/repositories/sqlite-game-chat-repository';
 import type { AnalysisEngine } from '../../infrastructure/repositories/uci-analysis-engine';
@@ -99,6 +102,7 @@ export function createGameChat(deps: GameChatDeps): GameChat {
       positionFacts: now && positionFacts(epd, now),
       lastMove: await lastMoveOf(plies, ply, stored, now),
       question,
+      timeUsage: timeUsageFacts(myTimedMoves(game, line)),
     });
     return { prompt, ply };
   };
@@ -135,6 +139,17 @@ export function createGameChat(deps: GameChatDeps): GameChat {
         return Result.ok({ answer: answer.text });
       }),
   };
+}
+
+/** My moves of the main line that have a `%clk` reading. */
+function myTimedMoves(game: Game, { plies, headers }: MainLine): TimedMove[] {
+  const clocks = pgnClocks(game.pgn);
+  const control = clockControlOf(headers.get('TimeControl'));
+  return plies.flatMap((played, index) => {
+    if ((index % 2 === 0 ? 'white' : 'black') !== game.mySide) return [];
+    const { clock, spent } = moveClock(clocks, index, control);
+    return clock === undefined ? [] : [{ label: `${moveNumberLabel(index, '...')}${played.san}`, spent, clock }];
+  });
 }
 
 interface BestMove {

@@ -1,10 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { routes } from '../routes';
 import { boardGestures, playOnBoard } from '../test-support/board';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
-import { aGameAnalysis, aGameListItem, gameDay, playedGame } from '../test-support/factories';
+import { aGameAnalysis, aGameListItem, epdAfter, gameDay, playedGame } from '../test-support/factories';
+import { FakeWorker } from '../test-support/fake-worker';
 import { inProcessApi } from '../test-support/in-process-api';
 import { renderApp } from '../test-support/render';
 
@@ -307,6 +308,78 @@ describe('GameScreen navigation', () => {
   });
 });
 
+describe('GameScreen engine', () => {
+  beforeEach(() => {
+    boardGestures();
+    // a new class each test: the app shares one engine per worker class
+    vi.stubGlobal('Worker', class extends FakeWorker {});
+    FakeWorker.answerSearches(searched);
+  });
+  afterEach(() => FakeWorker.reset());
+
+  it('should show the eval bar, depth, engine name and five lines of the position shown', async () => {
+    await openAt('e4');
+
+    expect(await engineLines('-0.10 1…e5')).toEqual([
+      '-0.10 1…e5',
+      '-0.20 1…c5 2.♘f3 d6',
+      '-0.30 1…e6',
+      '-0.40 1…c6',
+      '-0.50 1…d5',
+    ]);
+    expect(evaluation()).toBe('-0.10');
+    expect(screen.getByText('depth=18 | Stockfish 19 Lite')).toBeDefined();
+  });
+
+  it('should analyse the new position when stepping into the variation', async () => {
+    await openAt('e4');
+    await engineLines('-0.10 1…e5');
+
+    await playInTurn(['c7', 'c5']);
+
+    expect(await engineLines('+0.70 2.♘f3')).toEqual(['+0.70 2.♘f3']);
+    expect(evaluation()).toBe('+0.70');
+  });
+
+  it('should play an engine line from the position shown', async () => {
+    await openAt('e4');
+    await engineLines('-0.10 1…e5');
+
+    await press('-0.20 1…c5 2.♘f3 d6');
+
+    await waitFor(() => expect(squaresHeld('c5', 'c7', 'f3')).toEqual(['c5']));
+    expect(variationMoves()).toEqual(['1…c5', '2.Nf3', 'd6']);
+  });
+
+  it('should hide the engine when switched off and remember it on reload', async () => {
+    await openAt('e4');
+    await engineLines('-0.10 1…e5');
+
+    await current!.user.click(screen.getByRole('switch', { name: 'Engine' }));
+    const off = [screen.queryByRole('meter'), screen.queryByRole('list', { name: 'Engine lines' })];
+    current!.unmount();
+    current = renderApp(routes.game('lichess:g1'));
+    const toggle = await screen.findByRole('switch', { name: 'Engine' });
+
+    expect([off, toggle.getAttribute('aria-checked'), screen.queryByRole('meter')]).toEqual([
+      [null, null],
+      'false',
+      null,
+    ]);
+  });
+
+  it('should say when the engine cannot run', async () => {
+    vi.stubGlobal('Worker', undefined);
+    await openAt('e4');
+
+    await playInTurn(['c7', 'c5']);
+
+    expect(screen.getByText("The engine can't run in this browser")).toBeDefined();
+    expect(screen.queryByRole('meter')).toBeNull();
+    expect(variationMoves()).toEqual(['1…c5']);
+  });
+});
+
 describe('GameScreen coach', () => {
   const coach = (overrides: object = {}) =>
     aGameAnalysis({
@@ -473,6 +546,35 @@ async function playInTurn(...moves: [string, string][]) {
 /** The board takes moves again on the tick after it shows one. */
 async function boardSettled() {
   await act(() => new Promise((resolve) => setTimeout(resolve)));
+}
+
+/** The engine's answers: five lines after 1.e4, one after 1…c5, none elsewhere. */
+function searched(epd: string) {
+  const lines: Record<string, readonly [number, string][]> = {
+    [epdAfter('1.e4')]: [
+      [10, 'e7e5'],
+      [20, 'c7c5 g1f3 d7d6'],
+      [30, 'e7e6'],
+      [40, 'c7c6'],
+      [50, 'd7d5'],
+    ],
+    [epdAfter('1.e4 c5')]: [[70, 'g1f3']],
+  };
+  const info = (lines[epd] ?? []).map(
+    ([cp, pv], index) => `info depth 18 multipv ${index + 1} score cp ${cp} pv ${pv}`,
+  );
+  return { info, bestMove: lines[epd]?.[0]?.[1].split(' ')[0] ?? '(none)' };
+}
+
+/** The engine lines, once the first one reads `first`. */
+async function engineLines(first: string): Promise<(string | null)[]> {
+  const buttons = () => within(screen.getByRole('list', { name: 'Engine lines' })).getAllByRole('button');
+  await waitFor(() => expect(buttons()[0]?.textContent).toBe(first));
+  return buttons().map((button) => button.textContent);
+}
+
+function evaluation(): string | null {
+  return screen.getByRole('meter', { name: 'Engine evaluation' }).getAttribute('aria-valuetext');
 }
 
 async function press(name: string) {

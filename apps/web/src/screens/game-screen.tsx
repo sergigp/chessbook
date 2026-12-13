@@ -7,6 +7,7 @@ import { START_EPD } from '@chessbook/domain/chess/epd';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
 import { sanLine } from '@chessbook/domain/chess/san-line';
 import { BoardLayout } from '../components/board/board-layout';
+import { EvalBar } from '../components/board/eval-bar';
 import { Chessboard } from '../components/board/chessboard';
 import { MoveList } from '../components/board/move-list';
 import { SidePanel } from '../components/board/side-panel';
@@ -15,6 +16,7 @@ import { EvalGraph } from '../components/games/eval-graph';
 import { MistakesList } from '../components/games/mistakes-list';
 import { CoachSummary } from '../components/games/coach-summary';
 import { CoachChat } from '../components/games/coach-chat';
+import { GameEnginePanel } from '../components/games/game-engine-panel';
 import { GameMoveControls } from '../components/games/game-move-controls';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
@@ -35,6 +37,8 @@ import { gameView } from '../lib/game-view';
 import { offBookText } from '../lib/off-book';
 import { useGameAnalysis, useGames, useRequestCoach, useRequestGameAnalysis } from '../queries/games';
 import { useSettings } from '../queries/settings';
+import { useStockfish } from '../hooks/use-stockfish';
+import { useStoredFlag } from '../hooks/use-stored-flag';
 import { routes } from '../routes';
 import styles from '../components/games/games.module.css';
 
@@ -87,6 +91,9 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const variationSans = variation
     ? sanLine(epdAfterLine(game.moves.slice(0, variation.fromPly)) ?? START_EPD, variation.moves)
     : [];
+  const epd = epdAfterLine([...line]) ?? START_EPD;
+  const [engineEnabled, setEngineEnabled] = useStoredFlag('games.engine', true);
+  const engine = useStockfish(epd, { enabled: engineEnabled, multiPv: 5 });
   const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
   const back = BackState.safeParse(state).data?.from ?? routes.games();
   const { repertoireId, practiceLine, buildLine } = view;
@@ -101,7 +108,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
     <BoardLayout
       board={
         <Chessboard
-          epd={epdAfterLine([...line]) ?? ''}
+          epd={epd}
           orientation={game.mySide}
           movableColor={animating ? 'none' : undefined}
           onMove={(uci) => play([uci])}
@@ -110,6 +117,18 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
           animation={settings.animation}
           sound={false}
         />
+      }
+      evalBar={
+        engineEnabled &&
+        engine.available && (
+          <EvalBar
+            cp={engine.cp}
+            mate={engine.mate}
+            depth={engine.depth}
+            thinking={engine.thinking}
+            orientation={game.mySide}
+          />
+        )
       }
       underBoard={
         <>
@@ -148,6 +167,14 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             </Link>
           }
         >
+          <GameEnginePanel
+            enabled={engineEnabled}
+            onToggle={setEngineEnabled}
+            engine={engine}
+            epd={epd}
+            startPly={line.length}
+            onPlay={play}
+          />
           <div className={styles.details}>
             <AnalysisHeader analysis={analysis.data} mySide={game.mySide} />
             <p>{offBookText(game)}</p>

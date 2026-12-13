@@ -183,6 +183,25 @@ describe('HomeScreen', () => {
     expect(rows[0]?.textContent).toContain('Won');
   });
 
+  it('should say if the recent games cannot be loaded', async () => {
+    const api = await onboarded({ endpoints: ENDPOINTS });
+    api.failRoute('GET', '/api/games', 500);
+
+    renderScreen(<HomeScreen />);
+
+    expect(await within(await card('Recent games')).findByText('Could not load your games.')).toBeDefined();
+  });
+
+  it('should say if the positions to train cannot be loaded', async () => {
+    const api = await onboarded({ endpoints: ENDPOINTS });
+    await api.seed.settings({ lichessUsername: 'me' });
+    api.failRoute('GET', '/api/train/overview', 500);
+
+    renderScreen(<HomeScreen />);
+
+    expect(await within(await card('Train from my games')).findByText('Could not load the positions.')).toBeDefined();
+  });
+
   it('should send first-time users to onboarding', async () => {
     await inProcessApi({ endpoints: ENDPOINTS });
     const view = renderScreen(<HomeScreen />, { routes: { '/onboarding': <p>Onboarding</p> } });

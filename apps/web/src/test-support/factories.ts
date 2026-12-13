@@ -4,7 +4,6 @@ import { San } from '@chessbook/domain/chess/san';
 import { Uci } from '@chessbook/domain/chess/uci';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
 import { GameListItem } from '@chessbook/domain/games/game-list-item';
-import { GameReviewItem } from '@chessbook/domain/games/game-review-item';
 import { PracticeStep } from '@chessbook/domain/practice/practice-step';
 import { RepertoireSummary } from '@chessbook/domain/repertoire/repertoire-summary';
 import { TrainOverview } from '@chessbook/domain/train/train-overview';
@@ -71,33 +70,6 @@ export function epdAfter(moves: string): Epd {
   const epd = playLine(parseMoves(moves))?.at(-1)?.epdAfter;
   if (!epd) throw new Error(`illegal line ${moves}`);
   return epd;
-}
-
-/**
- * A mistake in a synced game (default: 3.Bc4 instead of 3.Nf3 in a White loss on Lichess), parsed like an API answer.
- *
- * @example reviewItem({ kind: 'gap', expectedUci: undefined, expectedSan: undefined })
- */
-export function reviewItem(overrides: Partial<z.input<typeof GameReviewItem>> = {}): GameReviewItem {
-  return GameReviewItem.parse({
-    gameId: 'g1',
-    source: 'lichess',
-    url: 'https://lichess.org/g1',
-    playedAt: '2026-11-28T18:00:00.000Z',
-    mySide: 'white',
-    opponent: 'magnus',
-    opponentRating: 1620,
-    result: 'loss',
-    repertoireId: 'rep-white',
-    kind: 'mistake',
-    line: ['e2e4', 'e7e5'],
-    sanLine: ['e4', 'e5'],
-    playedUci: 'f1c4',
-    playedSan: 'Bc4',
-    expectedUci: 'g1f3',
-    expectedSan: 'Nf3',
-    ...overrides,
-  });
 }
 
 /** An empty White repertoire as the list endpoint answers it. */

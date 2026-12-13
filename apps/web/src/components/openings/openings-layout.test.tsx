@@ -39,6 +39,28 @@ describe('Openings section', () => {
     ]);
   });
 
+  it('should not create a repertoire with a blank name', async () => {
+    const api = await onboarded();
+    const white = await api.seed.repertoire('white', 'Italian');
+    const view = renderApp(routes.repertoire(white.id));
+
+    await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
+    await view.user.type(screen.getByPlaceholderText('Sicilian Najdorf'), '   {Enter}');
+
+    expect(screen.getByRole('button', { name: 'Create and start building' }).hasAttribute('disabled')).toBe(true);
+    expect(api.requestsTo('POST', '/api/repertoires')).toEqual([]);
+  });
+
+  it('should say if the repertoires cannot be loaded', async () => {
+    const api = await onboarded();
+    api.failRoute('GET', '/api/repertoires', 500, { error: 'disk full' });
+
+    renderApp(routes.openings());
+
+    expect(await screen.findByRole('heading', { name: 'Could not load your repertoires' })).toBeDefined();
+    expect(screen.getByText('disk full')).toBeDefined();
+  });
+
   it('should switch repertoire keeping the section', async () => {
     const api = await onboarded();
     const white = await api.seed.repertoire('white', 'Italian');

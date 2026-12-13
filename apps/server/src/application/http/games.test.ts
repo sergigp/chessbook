@@ -1196,7 +1196,6 @@ describe('games routes', () => {
   });
 });
 
-/** The games router with the given services; the services of the other routes are built over `db` with default fakes. */
 async function seedListedGames(db: Database, games: readonly Game[]) {
   await createSqliteSettingsRepository(db).save(settingsWith({ lichessUsername: 'me' }));
   const repository = createSqliteGameRepository(db);
@@ -1230,6 +1229,7 @@ function listItem(nativeId: string, overrides: Partial<z.input<typeof GameListIt
   });
 }
 
+/** The games router with the given services; the services of the other routes are built over `db` with default fakes. */
 function gamesRouterWith(db: Database, services: Partial<GamesRouterDeps>) {
   const games = createSqliteGameRepository(db);
   const settings = createSqliteSettingsRepository(db);

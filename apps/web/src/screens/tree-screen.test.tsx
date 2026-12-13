@@ -387,7 +387,6 @@ describe('TreeScreen', () => {
   });
 });
 
-/** The first move of every row of the tree. */
 /** 1.e4 e5 2.Nf3 saved; 1…c5 (40%) has no answer. */
 async function gapTree() {
   const explorer = fakeExplorerClient({
@@ -404,13 +403,12 @@ async function gapTree() {
   return { white: white.id };
 }
 
+/** The first move of every row of the tree. */
 function rowLabels(tree: HTMLElement): (string | null | undefined)[] {
   return within(tree)
     .getAllByRole('treeitem')
     .map((item) => moveButtons(item)[0]?.textContent);
 }
-
-/** The label of the chosen option of a `<select>`. */
 
 /** The move buttons inside `element`, without the fork carets. */
 function moveButtons(element: HTMLElement): HTMLElement[] {

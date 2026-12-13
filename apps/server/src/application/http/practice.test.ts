@@ -1170,7 +1170,6 @@ interface Response {
   body: unknown;
 }
 
-/** The practice router with the services the test builds; the services of the other routes are filled in. */
 /** White `1.e4 e5 2.Nf3` / `1.e4 c5 2.Nc3`; the moves of `dueInDays` are due later, the others are new. */
 async function seedTwoBranches(db: Database, dueInDays: Record<string, number>) {
   await createSqliteRepertoireRepository(db).insert(repertoire('white', 'white'));
@@ -1185,6 +1184,7 @@ async function seedTwoBranches(db: Database, dueInDays: Record<string, number>) 
   }
 }
 
+/** The practice router with the services the test builds; the services of the other routes are filled in. */
 function practiceRouterWith(db: Database, services: Partial<PracticeRouterDeps>): PracticeApp {
   const sessions = createSqlitePracticeSessionRepository(db);
   const cards = createSqliteSrsCardRepository(db);

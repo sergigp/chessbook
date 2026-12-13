@@ -94,6 +94,16 @@ describe('GamesScreen', () => {
     expect(view.location().pathname).toBe(routes.game('lichess:g1'));
   });
 
+  it('should say if the games cannot be loaded', async () => {
+    const api = await withGames([]);
+    api.failRoute('GET', '/api/games', 500, { error: 'disk full' });
+
+    renderApp(routes.games());
+
+    expect(await screen.findByRole('heading', { name: 'Could not load your games' })).toBeDefined();
+    expect(screen.getByText('disk full')).toBeDefined();
+  });
+
   it('should invite to connect accounts', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true });

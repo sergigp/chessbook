@@ -3,6 +3,7 @@ import { moveNumberLabel } from '@chessbook/domain/chess/move-number';
 import { useAskCoach, useGameChat } from '../../queries/games';
 import { Button } from '../ui/button';
 import { CoachMarkdown } from './coach-markdown';
+import type { CoachMoves } from './coach-move-text';
 import styles from './games.module.css';
 
 export interface CoachChatProps {
@@ -13,10 +14,11 @@ export interface CoachChatProps {
   readonly inVariation?: boolean;
   /** SAN of the game's moves, to name the position */
   readonly sans: readonly string[];
+  readonly moves: CoachMoves;
 }
 
 /** "Ask your coach": the game's conversation and a question about the position on the board. */
-export function CoachChat({ gameId, ply, inVariation, sans }: CoachChatProps) {
+export function CoachChat({ gameId, ply, inVariation, sans, moves }: CoachChatProps) {
   const chat = useGameChat(gameId);
   const ask = useAskCoach(gameId);
   const [question, setQuestion] = useState('');
@@ -43,7 +45,7 @@ export function CoachChat({ gameId, ply, inVariation, sans }: CoachChatProps) {
                   {message.text}
                 </p>
               ) : (
-                <CoachMarkdown className={styles.markdown} text={message.text} />
+                <CoachMarkdown className={styles.markdown} text={message.text} moves={moves} />
               )}
             </li>
           ))}

@@ -14,8 +14,10 @@ import type {
   ModelGameUnavailable,
 } from '../../domain/explorer/errors';
 import type { IllegalLine, RepertoireNotFound } from '../../domain/repertoire/errors';
+import type { CommonMovesResponse } from '@chessbook/domain/explorer/common-moves-response';
 import type { PlansResponse } from '@chessbook/domain/explorer/plans-response';
 import type { PositionEvaluationResponse } from '@chessbook/domain/explorer/position-evaluation-response';
+import type { CommonMoveFinder, CommonMoves } from '../../domain/services/common-move-finder';
 import type { EvaluationFinder, PositionEvaluation } from '../../domain/services/evaluation-finder';
 import type { EvaluationRecorder } from '../../domain/services/evaluation-recorder';
 import type { ModelGameFinder } from '../../domain/services/model-game-finder';
@@ -28,6 +30,7 @@ export interface PositionsRouterDeps {
   readonly evaluationRecorder: EvaluationRecorder;
   readonly plans: PlanFinder;
   readonly modelGames: ModelGameFinder;
+  readonly commonMoves: CommonMoveFinder;
 }
 
 const LineQuery = z.object({ line: LineParam.optional() });
@@ -52,6 +55,11 @@ export function positionsRouter(deps: PositionsRouterDeps) {
       const result = await deps.reporter.report(repertoireId, line ?? []);
       if (result.isErr()) return reportFailure(c, result.error);
       return c.json(result.value, 200);
+    })
+    .get('/explorer', validator('query', LineQuery), async (c) => {
+      const result = await deps.commonMoves.find(c.req.valid('query').line ?? []);
+      if (result.isErr()) return lineFailure(c, result.error);
+      return c.json(toCommonMovesResponse(result.value), 200);
     })
     .get('/evaluation', validator('query', LineQuery), async (c) => {
       const result = await deps.evaluations.find(c.req.valid('query').line ?? []);
@@ -84,6 +92,10 @@ export function positionsRouter(deps: PositionsRouterDeps) {
 
 function toPositionEvaluationResponse({ evaluation, pending }: PositionEvaluation): PositionEvaluationResponse {
   return { evaluation, pending };
+}
+
+function toCommonMovesResponse({ moves, pending }: CommonMoves): CommonMovesResponse {
+  return { moves, pending };
 }
 
 function toPlansResponse({ plans, pending }: PlansAnswer): PlansResponse {

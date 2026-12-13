@@ -19,8 +19,20 @@ test('should analyse synced games with the engine and show the analysis of one',
   await expect(page.getByRole('heading', { name: 'Mistakes' })).toBeVisible();
   await expect(page.getByText('a solid game')).toBeVisible({ timeout: 30_000 });
 
-  // leave the game from its start: drag 1.a3, which the game did not play, and analyse it
+  // a move of the summary previews its position on hover and keeps it on click
   const moves = page.getByRole('list', { name: 'Moves' });
+  const current = moves.locator('[aria-current="step"]');
+  await moves.getByRole('button', { name: 'e4', exact: true }).click();
+  const named = page.getByRole('button', { name: '3.Bb5' }).first();
+  await named.hover();
+  await expect(current).toContainText('Bb5');
+  await page.mouse.move(0, 0);
+  await expect(current).toContainText('e4');
+  await named.click();
+  await page.mouse.move(0, 0);
+  await expect(current).toContainText('Bb5');
+
+  // leave the game from its start: drag 1.a3, which the game did not play, and analyse it
   await page.getByRole('button', { name: 'First move' }).click();
   await expect(page.getByRole('button', { name: 'First move' })).toBeDisabled();
   await dragMove(page, 'a2', 'a3');

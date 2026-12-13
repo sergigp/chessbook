@@ -2,8 +2,8 @@
 
 ### Requirement: Settings fields and defaults
 The system SHALL keep exactly one settings record with these fields and defaults: `rating` 1500, `ratingSystem`
-`lichess`, `timeControl` `blitz`, `coverageThreshold` 1/150, `practiceMode` `individual`, `dailyGoal` 10,
-`pauseAfterMove` `never`, `sound` true, `animation` `normal`, `theme` `dark`, `onboarded` false, and no
+`lichess`, `timeControl` `blitz`, `coverageThreshold` 1/150, `lineDepth` 10, `practiceMode` `individual`,
+`dailyGoal` 10, `pauseAfterMove` `never`, `sound` true, `animation` `normal`, `theme` `dark`, `onboarded` false, and no
 `lichessUsername` or `chesscomUsername`.
 
 #### Scenario: Fresh install
@@ -13,6 +13,10 @@ The system SHALL keep exactly one settings record with these fields and defaults
 #### Scenario: Partially stored settings
 - **WHEN** only some fields are stored
 - **THEN** reading settings returns the stored values merged over the defaults
+
+#### Scenario: Settings saved before line depth existed
+- **WHEN** settings were stored without `lineDepth`
+- **THEN** reading settings returns `lineDepth` 10
 
 #### Scenario: Settings saved before the theme existed
 - **WHEN** the stored settings have no `theme`

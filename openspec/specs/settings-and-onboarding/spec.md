@@ -10,7 +10,7 @@ first filled in by a two-step onboarding flow that new users are sent to from th
 ### Requirement: Settings fields and defaults
 The system SHALL keep exactly one settings record with these fields and defaults: `rating` 1500, `ratingSystem`
 `lichess`, `timeControl` `blitz`, `coverageThreshold` 1/150, `lineDepth` 10, `practiceMode` `individual`,
-`dailyGoal` 10, `pauseAfterMove` `never`, `sound` true, `animation` `normal`, `onboarded` false, and no
+`dailyGoal` 10, `pauseAfterMove` `never`, `sound` true, `animation` `normal`, `theme` `dark`, `onboarded` false, and no
 `lichessUsername` or `chesscomUsername`.
 
 #### Scenario: Fresh install
@@ -24,6 +24,10 @@ The system SHALL keep exactly one settings record with these fields and defaults
 #### Scenario: Settings saved before line depth existed
 - **WHEN** settings were stored without `lineDepth`
 - **THEN** reading settings returns `lineDepth` 10
+
+#### Scenario: Settings saved before the theme existed
+- **WHEN** the stored settings have no `theme`
+- **THEN** reading settings returns `theme` `dark` with the stored values
 
 ### Requirement: Numeric settings ranges
 The system MUST accept `rating` only as an integer 400–3200, `dailyGoal` only as an integer 1–500,
@@ -44,12 +48,20 @@ The system MUST accept `rating` only as an integer 400–3200, `dailyGoal` only 
 ### Requirement: Enumerated settings values
 The system MUST accept `ratingSystem` only as `lichess`, `chesscom`, `fide` or `uscf`; `timeControl` as `bullet`,
 `blitz`, `rapid` or `classical`; `practiceMode` as `individual`, `lines-every-time` or `lines-once-per-session`;
-`pauseAfterMove` as `never`, `mistakes` or `always`; `animation` as `none`, `fast`, `normal` or `slow`; and
-`sound` and `onboarded` only as booleans.
+`pauseAfterMove` as `never`, `mistakes` or `always`; `animation` as `none`, `fast`, `normal` or `slow`; `theme` as
+`dark` or `light`; and `sound` and `onboarded` only as booleans.
 
 #### Scenario: Unknown enum value
 - **WHEN** a client patches `timeControl` to `correspondence`
 - **THEN** the response is 400
+
+#### Scenario: Switch to the light theme
+- **WHEN** a client patches `{"theme": "light"}`
+- **THEN** the response is 200 with `theme` `light` and later reads return it
+
+#### Scenario: Unknown theme
+- **WHEN** a client patches `theme` to `sepia`
+- **THEN** the response is 400 and nothing is stored
 
 ### Requirement: Username format
 The system MUST accept a Lichess or Chess.com username only if, after trimming surrounding whitespace, it is 2–40

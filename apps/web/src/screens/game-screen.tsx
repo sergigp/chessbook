@@ -124,8 +124,10 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
     ? sanLine(epdAfterLine(game.moves.slice(0, variation.fromPly)) ?? START_EPD, variation.moves)
     : [];
   const epd = epdAfterLine([...line]) ?? START_EPD;
+  // the engine stays on the position picked: a hover preview would reflow the panel under the pointer
+  const pickedEpd = epdAfterLine([...steppedLine]) ?? START_EPD;
   const [engineEnabled, setEngineEnabled] = useStoredFlag('games.engine', true);
-  const engine = useStockfish(epd, { enabled: engineEnabled, multiPv: 5 });
+  const engine = useStockfish(pickedEpd, { enabled: engineEnabled, multiPv: 5 });
   const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
   const back = BackState.safeParse(state).data?.from ?? routes.games();
   const { repertoireId, practiceLine, buildLine } = view;
@@ -205,8 +207,8 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             onToggle={setEngineEnabled}
             engine={engine}
             verdict={result && board.variationPly === 0 ? moveVerdict(result, game.moves, board.ply) : undefined}
-            epd={epd}
-            startPly={line.length}
+            epd={pickedEpd}
+            startPly={steppedLine.length}
             onPlay={play}
           />
           <div className={styles.details}>

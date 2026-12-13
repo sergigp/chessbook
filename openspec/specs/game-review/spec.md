@@ -725,13 +725,19 @@ your coach".
 The game page SHALL make each numbered move (`15.Nf3`, `15...Nxe4`, `15…Nxe4`, `15. Nf3`) in the coach summary, the
 mistake explanations (coach text and engine facts) and the coach chat answers interactive when it is the game's move
 at that number: hovering or focusing it shows the position after it, leaving goes back to what was shown, clicking
-shows it and keeps it. A move without a number stays plain text.
+shows it and keeps it. While a move is hovered, the engine panel and eval bar stay on the position picked. A
+move without a number stays plain text.
 
 #### Scenario: Hover a game move
 
 - **WHEN** the board shows the position before 10…O-O and I hover `15...Nxe4` in the summary, the game's 30th ply
 - **THEN** the board shows the position after 15…Nxe4 and the move list marks it; leaving the move shows the position
   before 10…O-O again
+
+#### Scenario: Engine while hovering
+
+- **WHEN** the engine is on and I hover `15...Nxe4`
+- **THEN** the engine lines and the eval bar stay those of the position picked before the hover
 
 #### Scenario: Click a game move
 

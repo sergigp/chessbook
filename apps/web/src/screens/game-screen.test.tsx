@@ -391,6 +391,20 @@ describe('GameScreen engine', () => {
     expect(evaluation()).toBe('+0.70');
   });
 
+  it('should keep analysing the position picked while a coach-text move is hovered', async () => {
+    const analysis = scoredAnalysis();
+    await openAt('e4', { ...analysis, coach: coach({ summary: 'Then 2.Bc4 lost.' }).coach });
+    await engineLines('-0.10 1…e5');
+
+    await current!.user.hover(screen.getByRole('button', { name: '2.Bc4' }));
+    await waitFor(() => expect(squaresHeld('c4', 'f1')).toEqual(['c4']));
+
+    expect([await engineLines('-0.10 1…e5'), evaluation()]).toEqual([
+      ['-0.10 1…e5', '-0.20 1…c5 2.♘f3 d6', '-0.30 1…e6', '-0.40 1…c6', '-0.50 1…d5'],
+      '-0.10',
+    ]);
+  });
+
   it('should play an engine line from the position shown', async () => {
     await openAt('e4');
     await engineLines('-0.10 1…e5');

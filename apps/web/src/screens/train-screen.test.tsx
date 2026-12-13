@@ -200,6 +200,7 @@ describe('TrainScreen', () => {
 
       await play('d2', 'd4');
       await screen.findByText('Checking your move…');
+      await searchStarted();
       act(() => {
         emit('info depth 12 score cp 20 pv e5d4');
         emit('bestmove e5d4');
@@ -284,6 +285,7 @@ describe('TrainScreen', () => {
       await replyShown();
       await play('a2', 'a3');
       await screen.findByText('Checking your move…');
+      await searchStarted();
       act(() => {
         // black to move: +3 for black
         emit('info depth 12 score cp 300 pv d7d5');
@@ -419,6 +421,7 @@ describe('TrainScreen', () => {
 
       await play('e1', 'e2');
       await screen.findByText('Analysing your move…');
+      await searchStarted();
       const before = {
         scores: screen.getByText(/^Your move Ke2/).textContent,
         next: screen.getByRole('button', { name: 'Next position' }).textContent,
@@ -1154,6 +1157,11 @@ function answerWith(move: string) {
 
 function sent(): readonly string[] {
   return FakeWorker.instances.flatMap((worker) => worker.sent);
+}
+
+/** Waits for the engine to be sent a search: the screen says it is analysing a render before the effect sends it. */
+async function searchStarted(): Promise<void> {
+  await waitFor(() => expect(sent().at(-1)).toMatch(/^go /));
 }
 
 function emit(line: string): void {

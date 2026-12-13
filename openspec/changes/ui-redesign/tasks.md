@@ -48,13 +48,13 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   add a repertoire if there are none`, `should create a repertoire from the header and open its builder`, `should
   switch repertoire keeping the section`, `should open the overview when switching from settings`, `should show the
   due count on the Practice tab and mark the current tab`; logic: `openings-section.test.ts` (2 tests).
-- [ ] Openings overview (`repertoire-overview-screen.tsx` from `repertoire-screen.tsx`: tiles, biggest gaps with Fill
+- [x] Openings overview (`repertoire-overview-screen.tsx` from `repertoire-screen.tsx`: tiles, biggest gaps with Fill
   and Autofill all gaps, repertoire quality, import and settings links): `should show coverage, mastery and saved
   moves`, `should open the builder at the biggest gap`, `should practise the due moves or all of them if none is due`,
   `should list the biggest gaps with a link to fill each`, `should open autofill for all gaps`, `should show the
   repertoire quality`, `should link to import and repertoire settings`, `should say the repertoire was not found`
   (existing), `should poll while the repertoire is updating` (existing).
-- [ ] Repertoire settings with depth selects (`repertoire-settings-screen.tsx`; coverage and line depth pickers become
+- [x] Repertoire settings with depth selects (`repertoire-settings-screen.tsx`; coverage and line depth pickers become
   selects shared with global Settings): `should save an own coverage depth from the select`, `should reset the coverage
   depth to the global setting`, `should select the own preset if it equals the global setting`, `should override and
   reset the line depth`.

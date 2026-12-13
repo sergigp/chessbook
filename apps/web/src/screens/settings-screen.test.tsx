@@ -23,13 +23,13 @@ describe('SettingsScreen', () => {
       sound: screen.getByRole('switch').getAttribute('aria-checked'),
       animation: checkedIn('Piece animation'),
       practiceMode: checkedIn('Practice mode'),
-      coverage: checkedIn('Coverage depth'),
+      coverage: selectedIn('Coverage depth'),
     }).toEqual({
       dailyGoal: '25',
       sound: 'false',
       animation: 'Normal',
       practiceMode: expect.stringContaining('Individual moves') as string,
-      coverage: expect.stringContaining('Standard') as string,
+      coverage: 'Standard · 1 in 150 games',
     });
   });
 
@@ -41,7 +41,7 @@ describe('SettingsScreen', () => {
 
     await view.user.click(radioIn('Rating platform', 'Chess.com'));
     await view.user.click(radioIn('Time control', 'Rapid'));
-    await view.user.click(radioIn('Coverage depth', /Tournament ready/));
+    await pick(view.user, 'Coverage depth', 'Tournament ready · 1 in 300 games');
     await view.user.click(radioIn('Practice mode', /Complete lines \(every time\)/));
     await view.user.click(screen.getByRole('button', { name: 'Increase value' }));
     await view.user.click(radioIn('Pause after playing a move', 'After mistakes'));
@@ -90,9 +90,9 @@ describe('SettingsScreen', () => {
     const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
     await screen.findByDisplayValue('1500');
 
-    await view.user.click(radioIn('Line depth', '7 moves'));
+    await pick(view.user, 'Line depth', '7 moves');
 
-    await waitFor(() => expect(checkedIn('Line depth')).toEqual('7 moves'));
+    await waitFor(() => expect(selectedIn('Line depth')).toEqual('7 moves'));
     expect(api.requestsTo('PATCH', '/api/settings').map((request) => request.body)).toEqual([{ lineDepth: 7 }]);
   });
 
@@ -101,9 +101,13 @@ describe('SettingsScreen', () => {
     await api.seed.settings({ onboarded: true, lineDepth: LineDepth.parse(8) });
     const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
 
-    await view.user.click(await screen.findByRole('radio', { name: 'Custom — 8 moves' }));
+    const custom = await screen.findByRole<HTMLOptionElement>('option', { name: 'Custom · 8 moves' });
 
-    expect(checkedIn('Line depth')).toEqual('Custom — 8 moves');
+    expect({ selected: selectedIn('Line depth'), disabled: custom.disabled, view: view.location().pathname }).toEqual({
+      selected: 'Custom · 8 moves',
+      disabled: true,
+      view: routes.settings(),
+    });
     expect(api.requestsTo('PATCH', '/api/settings')).toEqual([]);
   });
 
@@ -312,6 +316,15 @@ function radioIn(group: string, name: string | RegExp): HTMLElement {
 
 function checkedIn(group: string): string | null {
   return within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { checked: true }).textContent;
+}
+
+function pick(user: ReturnType<typeof renderScreen>['user'], label: string, option: string) {
+  return user.selectOptions(screen.getByRole('combobox', { name: label }), option);
+}
+
+function selectedIn(label: string): string | null {
+  const select = screen.getByRole('combobox', { name: label });
+  return within(select).getByRole('option', { selected: true }).textContent;
 }
 
 async function commitText(user: ReturnType<typeof renderScreen>['user'], label: string, value: string) {

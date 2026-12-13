@@ -9,7 +9,8 @@ import { NotFoundScreen } from './screens/not-found-screen';
 import { RouteErrorScreen } from './screens/route-error-screen';
 import { OnboardingScreen } from './screens/onboarding-screen';
 import { PracticeScreen } from './screens/practice-screen';
-import { RepertoireScreen } from './screens/repertoire-screen';
+import { RepertoireOverviewScreen } from './screens/repertoire-overview-screen';
+import { RepertoireSettingsScreen } from './screens/repertoire-settings-screen';
 import { SettingsScreen } from './screens/settings-screen';
 import { TrainScreen } from './screens/train-screen';
 import { TreeScreen } from './screens/tree-screen';
@@ -34,11 +35,11 @@ export const appRoutes: RouteObject[] = [
           {
             element: <OpeningsLayout />,
             children: [
-              { path: paths.repertoire, element: <RepertoireScreen /> },
+              { path: paths.repertoire, element: <RepertoireOverviewScreen /> },
               { path: paths.build, element: <BuilderScreen /> },
               { path: paths.practice, element: <PracticeScreen /> },
               { path: paths.tree, element: <TreeScreen /> },
-              { path: paths.repertoireSettings, element: <RepertoireScreen /> },
+              { path: paths.repertoireSettings, element: <RepertoireSettingsScreen /> },
               { path: paths.importInto, element: <ImportScreen /> },
             ],
           },
@@ -46,7 +47,7 @@ export const appRoutes: RouteObject[] = [
           { path: paths.games, element: <GamesScreen /> },
           { path: paths.game, element: <NotFoundScreen /> },
           ...legacyPaths.map((path) => ({ path, element: <LegacyRedirectScreen /> })),
-          { path: paths.repertoireSettings, element: <RepertoireScreen /> },
+          { path: paths.repertoireSettings, element: <RepertoireSettingsScreen /> },
           { path: paths.importInto, element: <ImportScreen /> },
           { path: paths.practice, element: <PracticeScreen /> },
           { path: paths.train, element: <TrainScreen /> },

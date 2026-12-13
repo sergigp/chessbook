@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
 import { BoardLayout } from '../components/board/board-layout';
 import { Chessboard } from '../components/board/chessboard';
@@ -28,12 +28,13 @@ import styles from './tree-screen.module.css';
 /** Forks nested deeper than this start collapsed. */
 const OPEN_INDENT = 3;
 
-/** `/tree?repertoire=&line=`: a repertoire's move tree beside the board of the selected move, with trim. */
+/** `/openings/:id/tree?line=`: a repertoire's move tree beside the board of the selected move, with trim. */
 export function TreeScreen() {
+  const { id: repertoireId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const repertoires = useRepertoires();
-  const selected = treeRepertoire(repertoires.data ?? [], searchParams.get('repertoire') ?? undefined);
+  const selected = treeRepertoire(repertoires.data ?? [], repertoireId);
   const id = selected?.id ?? '';
   const tree = useRepertoireTree(id);
   const [filter, setFilter] = useState<TreeFilter>('all');
@@ -68,7 +69,7 @@ export function TreeScreen() {
         });
         const parent = [...removal.parent];
         if (followUp === 'rebuild') void navigate(routes.build(id, parent));
-        else void navigate(routes.tree({ repertoireId: id, line: parent }), { replace: true });
+        else void navigate(routes.tree(id, parent), { replace: true });
       },
       onError: (error) => {
         setConfirming(false);
@@ -144,7 +145,7 @@ export function TreeScreen() {
                   options={(repertoires.data ?? []).map((item) => ({ id: item.id, label: item.name }))}
                   onChange={(next) => {
                     setToggled(new Set());
-                    void navigate(routes.tree({ repertoireId: next }));
+                    void navigate(routes.tree(next));
                   }}
                 />
               )}
@@ -201,7 +202,7 @@ export function TreeScreen() {
                     path={[]}
                     indent={0}
                     selected={trim ? lineKey(line) : undefined}
-                    onSelect={(next) => void navigate(routes.tree({ repertoireId: id, line: next }), { replace: true })}
+                    onSelect={(next) => void navigate(routes.tree(id, next), { replace: true })}
                     expansion={
                       filter === 'all'
                         ? { isOpen: (path, indent) => indent < OPEN_INDENT !== toggled.has(path), onToggle: toggle }

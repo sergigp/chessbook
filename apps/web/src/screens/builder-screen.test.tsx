@@ -1017,7 +1017,7 @@ function renderBuilder(repertoireId: string, moves = ''): RenderedScreen {
   return renderScreen(<BuilderScreen />, {
     route: routes.build(repertoireId, moves ? parseMoves(moves) : []),
     path: PATH,
-    routes: { '/repertoires/:id': <p>Repertoire overview</p> },
+    routes: { [paths.repertoire]: <p>Repertoire overview</p> },
   });
 }
 

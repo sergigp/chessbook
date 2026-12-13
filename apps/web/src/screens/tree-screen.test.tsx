@@ -15,7 +15,7 @@ describe('TreeScreen', () => {
     await api.seed.line(black.id, '1.e4 c5');
     const white = await api.seed.repertoire('white', 'Italian');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    renderScreen(<TreeScreen />, { route: routes.tree(), path: paths.tree });
+    renderScreen(<TreeScreen />, { route: routes.tree('nope'), path: paths.tree });
 
     const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
     const picker = screen.getByRole('combobox', { name: 'Repertoire' });
@@ -30,7 +30,7 @@ describe('TreeScreen', () => {
     const black = await api.seed.repertoire('black', 'Sicilian');
     await api.seed.line(black.id, '1.e4 c5 2.Nf3 d6');
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4') }),
+      route: routes.tree(white.id, parseMoves('1.e4')),
       path: paths.tree,
     });
     await screen.findByRole('tree', { name: 'Repertoire tree' });
@@ -43,7 +43,7 @@ describe('TreeScreen', () => {
       moves: moveButtons(screen.getByRole('tree')).map((button) => button.textContent),
       current: screen.queryAllByRole('button', { current: true }),
     }).toEqual({
-      location: routes.tree({ repertoireId: black.id }),
+      location: routes.tree(black.id),
       moves: ['1.e4', 'c5', '2.Nf3', 'd6'],
       current: [],
     });
@@ -53,7 +53,7 @@ describe('TreeScreen', () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     const white = await api.seed.repertoire('white', 'Italian');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: 'nope' }), path: paths.tree });
+    renderScreen(<TreeScreen />, { route: routes.tree('nope'), path: paths.tree });
 
     const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
 
@@ -66,7 +66,7 @@ describe('TreeScreen', () => {
   it('should say there are no repertoires', async () => {
     await inProcessApi({ endpoints: ENDPOINTS });
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree(),
+      route: routes.tree('nope'),
       path: paths.tree,
       routes: { [paths.home]: <p>Home</p> },
     });
@@ -82,7 +82,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     api.failRoute('GET', '/api/repertoires/:id/tree', 500, { error: 'database is locked' });
 
-    renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
 
     await screen.findByText('Could not load this repertoire');
     expect({
@@ -95,7 +95,7 @@ describe('TreeScreen', () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     const white = await api.seed.repertoire('white', 'Italian');
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id }),
+      route: routes.tree(white.id),
       path: paths.tree,
       routes: { [paths.build]: <p>Builder</p> },
     });
@@ -110,7 +110,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white', 'Italian');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
-    renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree, shell: true });
+    renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree, shell: true });
 
     const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
@@ -128,7 +128,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white', 'Italian');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
-    const view = renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
     const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
     const hint = screen.getByText('Select a move to see its position and trim it.').textContent;
 
@@ -143,7 +143,7 @@ describe('TreeScreen', () => {
       hintAfter: screen.queryByText('Select a move to see its position and trim it.'),
     }).toEqual({
       hint: 'Select a move to see its position and trim it.',
-      location: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 c5') }),
+      location: routes.tree(white.id, parseMoves('1.e4 c5')),
       current: ['1…c5'],
       builder: routes.build(white.id, parseMoves('1.e4 c5')),
       trim: true,
@@ -156,7 +156,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 e5') }),
+      route: routes.tree(white.id, parseMoves('1.e4 e5')),
       path: paths.tree,
     });
 
@@ -173,7 +173,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.d4') }),
+      route: routes.tree(white.id, parseMoves('1.d4')),
       path: paths.tree,
     });
 
@@ -191,7 +191,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
-    const view = renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
     await view.user.click(await screen.findByRole('button', { name: '1…c5' }));
 
     await view.user.click(screen.getByRole('button', { name: 'Trim branch…' }));
@@ -217,7 +217,7 @@ describe('TreeScreen', () => {
       dialog: null,
       moves: ['1.e4', 'e5', '2.Nf3'],
       current: ['1.e4'],
-      location: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4') }),
+      location: routes.tree(white.id, parseMoves('1.e4')),
       exported: false,
     });
   });
@@ -228,7 +228,7 @@ describe('TreeScreen', () => {
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 c5') }),
+      route: routes.tree(white.id, parseMoves('1.e4 c5')),
       path: paths.tree,
       routes: { [paths.build]: <p>Builder</p> },
     });
@@ -253,7 +253,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 e5 2.Nf3') }),
+      route: routes.tree(white.id, parseMoves('1.e4 e5 2.Nf3')),
       path: paths.tree,
     });
 
@@ -287,7 +287,7 @@ describe('TreeScreen', () => {
     const black = await api.seed.repertoire('black', 'Sicilian');
     await api.seed.line(black.id, '1.e4 c5 2.Nf3 d6');
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 e5 2.Nf3') }),
+      route: routes.tree(white.id, parseMoves('1.e4 e5 2.Nf3')),
       path: paths.tree,
     });
 
@@ -310,7 +310,7 @@ describe('TreeScreen', () => {
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     api.failRoute('POST', '/api/repertoires/:id/moves/restore', 500, { error: 'database is locked' });
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 e5 2.Nf3') }),
+      route: routes.tree(white.id, parseMoves('1.e4 e5 2.Nf3')),
       path: paths.tree,
     });
 
@@ -333,7 +333,7 @@ describe('TreeScreen', () => {
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 c5') }),
+      route: routes.tree(white.id, parseMoves('1.e4 c5')),
       path: paths.tree,
     });
 
@@ -354,7 +354,7 @@ describe('TreeScreen', () => {
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
     api.failRoute('DELETE', '/api/repertoires/:id/moves', 500, { error: 'database is locked' });
     const view = renderScreen(<TreeScreen />, {
-      route: routes.tree({ repertoireId: white.id, line: parseMoves('1.e4 c5') }),
+      route: routes.tree(white.id, parseMoves('1.e4 c5')),
       path: paths.tree,
     });
 
@@ -374,7 +374,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
-    const view = renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
 
     await view.user.click(await screen.findByRole('button', { name: 'Collapse' }));
     const collapsed = screen.getAllByRole('treeitem').length;
@@ -391,7 +391,7 @@ describe('TreeScreen', () => {
     const black = await api.seed.repertoire('black', 'Sicilian');
     await api.seed.line(black.id, '1.e4 c5');
     await api.seed.line(black.id, '1.e4 e6');
-    const view = renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
 
     await view.user.click(await screen.findByRole('button', { name: 'Collapse' }));
     await view.user.selectOptions(screen.getByRole('combobox', { name: 'Repertoire' }), 'Sicilian');
@@ -409,7 +409,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.line(white.id, '1.e4 c5 2.Nc3');
-    const view = renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
 
     await view.user.click(await screen.findByRole('button', { name: 'Collapse' }));
     await view.user.click(screen.getByRole('radio', { name: /^Due/ }));
@@ -424,7 +424,7 @@ describe('TreeScreen', () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    const view = renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
 
     await screen.findByRole('tree');
     await view.user.click(screen.getByRole('radio', { name: 'Due (2)' }));
@@ -447,7 +447,7 @@ describe('TreeScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4');
     api.failRoute('GET', '/api/repertoires/:id/tree', 500, { error: 'database is locked' }, { times: 1 });
-    const view = renderScreen(<TreeScreen />, { route: routes.tree({ repertoireId: white.id }), path: paths.tree });
+    const view = renderScreen(<TreeScreen />, { route: routes.tree(white.id), path: paths.tree });
 
     await view.user.click(await screen.findByRole('button', { name: 'Try again' }));
     const tree = await screen.findByRole('tree');

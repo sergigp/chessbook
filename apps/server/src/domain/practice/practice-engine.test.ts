@@ -54,7 +54,12 @@ describe('practice engine', () => {
     fc.assert(
       fc.property(repertoireArbitrary(), fc.constantFrom(...MODES), ({ side, moves }, mode) => {
         const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map(), NO_LINE_LIMIT);
-        let state = startPractice({ mode, side }, buildQueue([graph], new Map(), NOW, { limit: undefined }), [graph], () => 0);
+        let state = startPractice(
+          { mode, side },
+          buildQueue([graph], new Map(), NOW, { limit: undefined }),
+          [graph],
+          () => 0,
+        );
         for (let step = 0; state.prompt && step < 1_000; step++) {
           const expected = expectedMove(state, [graph]);
           expect(expected?.mine).toBe(true);

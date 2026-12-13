@@ -127,52 +127,47 @@ describe('App', () => {
     }).toEqual({ location: routes.train(), active: 'page', crumbs: ['Home', 'Train'] });
   });
 
-  it('should open the tree from the top bar', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const view = renderApp(routes.home());
-    await screen.findByRole('heading', { name: 'Your repertoires' });
-    const nav = screen.getByRole('navigation', { name: 'Main' });
+  it('should redirect an old builder URL keeping its line', async () => {
+    const { white } = await seededApp();
 
-    await view.user.click(within(nav).getByRole('link', { name: 'Tree' }));
-    await waitFor(() => expect(view.location().pathname).toBe(routes.tree()));
-    const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    const view = renderApp(`/repertoires/${white}/build?line=e2e4`);
 
-    expect({
-      nav: within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-      active: within(nav).getByRole('link', { name: 'Tree' }).getAttribute('aria-current'),
-      crumbs: within(breadcrumb)
-        .getAllByText(/./)
-        .map((crumb) => [crumb.textContent, crumb.getAttribute('aria-current')]),
-    }).toEqual({
-      nav: ['Practice', 'Train', 'Tree', 'My games', 'Settings'],
-      active: 'page',
-      crumbs: [
-        ['Home', null],
-        ['Tree', 'page'],
-      ],
-    });
+    await waitFor(() => expect(pathOf(view)).toBe(`/openings/${white}/build?line=e2e4`));
   });
 
-  it('should redirect the old browse URL to the tree', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const white = await api.seed.repertoire('white');
-    await api.seed.line(white.id, '1.e4');
-    const black = await api.seed.repertoire('black');
-    await api.seed.line(black.id, '1.d4 d5');
+  it('should redirect an old tree URL to the repertoire tree', async () => {
+    const { white } = await seededApp();
 
-    const view = renderApp(routes.browse(black.id));
+    const view = renderApp(`/tree?repertoire=${white}&line=e2e4`);
 
-    const tree = await screen.findByRole('tree', { name: 'Repertoire tree' });
-    expect({
-      location: `${view.location().pathname}${view.location().search}`,
-      moves: within(tree)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    }).toEqual({ location: routes.tree({ repertoireId: black.id }), moves: ['1.d4', 'd5'] });
+    await screen.findByRole('tree', { name: 'Repertoire tree' });
+    expect(pathOf(view)).toBe(`/openings/${white}/tree?line=e2e4`);
+  });
+
+  it('should redirect an old practice URL to the repertoire practice', async () => {
+    const { white } = await seededApp();
+
+    const view = renderApp(`/practice?repertoireId=${white}&mode=individual`);
+
+    await waitFor(() => expect(view.location().pathname).toBe(`/openings/${white}/practice`));
+    expect(view.location().search).toContain('mode=individual');
+  });
+
+  it('should redirect an old practice URL without repertoire to the review of every repertoire', async () => {
+    await seededApp();
+
+    const view = renderApp('/practice?all=true');
+
+    await waitFor(() => expect(view.location().pathname).toBe('/openings/practice'));
+    expect(view.location().search).toContain('all=true');
+  });
+
+  it('should redirect the old train URL to the Train tab', async () => {
+    await seededApp();
+
+    const view = renderApp('/train');
+
+    await waitFor(() => expect(view.location().pathname).toBe('/games/train'));
   });
 
   it('should show a screen breadcrumb in the top bar', async () => {
@@ -254,3 +249,15 @@ describe('App', () => {
     expect(within(breadcrumb).getByText('Page not found').getAttribute('aria-current')).toBe('page');
   });
 });
+
+async function seededApp() {
+  const api = await inProcessApi();
+  await api.seed.settings({ onboarded: true });
+  const white = await api.seed.repertoire('white');
+  await api.seed.line(white.id, '1.e4');
+  return { white: white.id };
+}
+
+function pathOf(view: ReturnType<typeof renderApp>): string {
+  return `${view.location().pathname}${view.location().search}`;
+}

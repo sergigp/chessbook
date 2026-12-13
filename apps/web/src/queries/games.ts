@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
-import { getGames, getGameReview, getOpeningPerformance, getPlayerRatings, syncGames, type ReviewKind } from '../api/games';
+import {
+  getGames,
+  getGameReview,
+  getOpeningPerformance,
+  getPlayerRatings,
+  syncGames,
+  type ReviewKind,
+} from '../api/games';
 import { practiceKeys } from './practice';
 import { trainKeys } from './train';
 

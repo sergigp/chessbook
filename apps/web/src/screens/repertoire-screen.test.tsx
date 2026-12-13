@@ -76,7 +76,7 @@ describe('RepertoireScreen', () => {
       note: 'Covers the positions you reach in at least 1 in 150 games, up to move 10. Biggest gap: 1.e4 c5 (40%).',
       build: routes.build(white.id, parseMoves('1.e4 c5')),
       learn: 'Continue learning (2 due)',
-      learnHref: routes.practice({ repertoireId: white.id }),
+      learnHref: routes.practice(white.id),
       stats: ['Effectiveness', 'Soundness', 'Learnability'],
       gaps: [['1.e4 c540%', routes.build(white.id, parseMoves('1.e4 c5'))]],
     });
@@ -120,7 +120,7 @@ describe('RepertoireScreen', () => {
     const view = renderScreen(<RepertoireScreen />, {
       route: routes.repertoire(white.id),
       path: OVERVIEW,
-      routes: { '/repertoires/:id/build': <p>Builder</p>, '/tree': <p>Tree</p> },
+      routes: { [paths.build]: <p>Builder</p>, [paths.tree]: <p>Tree</p> },
     });
     await screen.findByRole('heading', { name: 'Italian' });
 
@@ -130,14 +130,14 @@ describe('RepertoireScreen', () => {
     const again = renderScreen(<RepertoireScreen />, {
       route: routes.repertoire(white.id),
       path: OVERVIEW,
-      routes: { '/tree': <p>Tree</p> },
+      routes: { [paths.tree]: <p>Tree</p> },
     });
     await screen.findByRole('heading', { name: 'Italian' });
     await again.user.click(screen.getByRole('tab', { name: 'Browse' }));
 
     expect({ build, browse: `${again.location().pathname}${again.location().search}` }).toEqual({
       build: routes.build(white.id),
-      browse: routes.tree({ repertoireId: white.id }),
+      browse: routes.tree(white.id),
     });
   });
 
@@ -146,7 +146,7 @@ describe('RepertoireScreen', () => {
     const white = await api.seed.repertoire('white', 'Italian');
     const view = renderScreen(<RepertoireScreen />, {
       route: routes.repertoireSettings(white.id),
-      path: '/repertoires/:id/*',
+      path: '/openings/:id/*',
     });
     await screen.findByRole('textbox', { name: 'Name' });
 

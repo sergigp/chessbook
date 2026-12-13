@@ -262,7 +262,7 @@ export function BuilderView(props: BuilderViewProps) {
         <ModeBanner
           mode="build"
           hint="Moves you choose are saved to your repertoire."
-          action={tools ? <Link to={routes.practice({ repertoireId })}>Practice it</Link> : undefined}
+          action={tools ? <Link to={routes.practice(repertoireId)}>Practice it</Link> : undefined}
         />
       }
       title={title}

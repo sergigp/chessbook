@@ -280,7 +280,7 @@ describe('ImportScreen', () => {
     const view = renderScreen(<ImportScreen />, {
       route: routes.importInto(white.id),
       path: PATH,
-      routes: { '/repertoires/:id': <p>Overview</p>, '/repertoires/:id/build': <p>Builder</p> },
+      routes: { [paths.repertoire]: <p>Overview</p>, [paths.build]: <p>Builder</p> },
     });
     const importOnce = async () => {
       await view.user.type(await screen.findByRole('textbox', { name: 'Or paste PGN' }), '1. e4 *');
@@ -304,7 +304,7 @@ describe('ImportScreen', () => {
     const view = renderScreen(<ImportScreen />, {
       route: routes.importInto(white.id),
       path: PATH,
-      routes: { '/repertoires/:id': <p>Overview</p> },
+      routes: { [paths.repertoire]: <p>Overview</p> },
     });
 
     await view.user.type(await screen.findByRole('textbox', { name: 'Or paste PGN' }), '1. e4 *');

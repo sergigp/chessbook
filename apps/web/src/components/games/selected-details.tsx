@@ -60,7 +60,7 @@ function MistakeActions({ row }: { readonly row: MistakeRow }) {
         <a className={styles.linkButton} href={row.item.url} target="_blank" rel="noreferrer">
           Open the game on {gameSiteName(row.item.source)}
         </a>
-        <Button size="sm" variant="ghost" onClick={() => navigate(routes.practice({ all: true }))}>
+        <Button size="sm" variant="ghost" onClick={() => navigate(routes.openingsPractice({ all: true }))}>
           Practice these
         </Button>
       </div>

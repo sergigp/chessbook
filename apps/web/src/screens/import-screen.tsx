@@ -12,7 +12,7 @@ import { useRepertoires } from '../queries/repertoires';
 import { routes } from '../routes';
 import styles from './import-screen.module.css';
 
-/** `/repertoires/:id/import`: add moves from a PGN, a Lichess study or my own games. */
+/** `/openings/:id/import`: add moves from a PGN, a Lichess study or my own games. */
 export function ImportScreen() {
   const { id = '' } = useParams();
   const navigate = useNavigate();

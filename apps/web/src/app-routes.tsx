@@ -1,6 +1,6 @@
 import type { RouteObject } from 'react-router';
 import { BoardDemoScreen } from './screens/board-demo-screen';
-import { BrowseRedirectScreen } from './screens/browse-redirect-screen';
+import { LegacyRedirectScreen } from './screens/legacy-redirect-screen';
 import { BuilderScreen } from './screens/builder-screen';
 import { GamesScreen } from './screens/games-screen';
 import { HomeScreen } from './screens/home-screen';
@@ -14,7 +14,7 @@ import { SettingsScreen } from './screens/settings-screen';
 import { TrainScreen } from './screens/train-screen';
 import { TreeScreen } from './screens/tree-screen';
 import { AppLayout } from './components/app-layout';
-import { paths } from './routes';
+import { legacyPaths, paths } from './routes';
 
 /** Every screen renders inside the shell; unknown URLs and screen render errors too. */
 export const appRoutes: RouteObject[] = [
@@ -29,12 +29,15 @@ export const appRoutes: RouteObject[] = [
           { path: paths.onboarding, element: <OnboardingScreen /> },
           { path: paths.repertoire, element: <RepertoireScreen /> },
           { path: paths.build, element: <BuilderScreen /> },
-          { path: paths.browse, element: <BrowseRedirectScreen /> },
+          { path: paths.openings, element: <NotFoundScreen /> },
+          { path: paths.openingsPractice, element: <PracticeScreen /> },
+          { path: paths.tree, element: <TreeScreen /> },
+          { path: paths.game, element: <NotFoundScreen /> },
+          ...legacyPaths.map((path) => ({ path, element: <LegacyRedirectScreen /> })),
           { path: paths.repertoireSettings, element: <RepertoireScreen /> },
           { path: paths.importInto, element: <ImportScreen /> },
           { path: paths.practice, element: <PracticeScreen /> },
           { path: paths.train, element: <TrainScreen /> },
-          { path: paths.tree, element: <TreeScreen /> },
           { path: paths.games, element: <GamesScreen /> },
           { path: paths.settings, element: <SettingsScreen /> },
           { path: paths.boardDemo, element: <BoardDemoScreen /> },

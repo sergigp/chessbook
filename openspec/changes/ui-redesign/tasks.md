@@ -30,7 +30,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
 - [x] Practise one line (`line` on session start): `should practise every move of a line with all`, `should practise
   only the due moves of a line`, `should finish at once if the line is not in the repertoire`, `should fail to start if
   the line is illegal`.
-- [ ] Route table and old URLs: switch `routes.ts` and `app-routes.tsx` to the new route table (remove the old
+- [x] Route table and old URLs: switch `routes.ts` and `app-routes.tsx` to the new route table (remove the old
   builders and `browse-redirect-screen.tsx`, add `legacy-redirect-screen.tsx`, `/openings`, `/openings/practice`,
   `/games/train`, `/games/:gameId` placeholders that later tasks fill), move every existing caller and test to the new
   URLs. Tests: `should redirect an old builder URL keeping its line`, `should redirect an old tree URL to the

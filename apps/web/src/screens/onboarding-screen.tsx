@@ -147,7 +147,7 @@ function GuidedBuilder({ onFinish }: { readonly onFinish: (to: string) => void }
           <Button
             variant={reached ? 'primary' : 'secondary'}
             disabled={added === 0}
-            onClick={() => onFinish(routes.practice())}
+            onClick={() => onFinish(routes.openingsPractice())}
           >
             Practice what you’ve added
           </Button>

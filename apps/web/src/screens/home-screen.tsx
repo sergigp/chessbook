@@ -105,12 +105,12 @@ function PracticeHero({
         <p className={styles.heroDetail}>{loading ? <Skeleton width={320} /> : detail}</p>
         <div className={styles.heroActions}>
           {loading ? undefined : due > 0 ? (
-            <Link to={routes.practice()} className={styles.heroButton}>
+            <Link to={routes.openingsPractice()} className={styles.heroButton}>
               Practice {plural(due, 'due move')}
             </Link>
           ) : (
             savedTotal > 0 && (
-              <Link to={routes.practice({ all: true })} className={styles.heroSecondary}>
+              <Link to={routes.openingsPractice({ all: true })} className={styles.heroSecondary}>
                 Practice anyway
               </Link>
             )

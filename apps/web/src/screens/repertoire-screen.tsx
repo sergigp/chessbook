@@ -14,7 +14,7 @@ import { RepertoireSettingsPanel } from '../components/repertoire/repertoire-set
 
 type Tab = 'overview' | 'build' | 'browse' | 'settings';
 
-/** `/repertoires/:id` (overview) and `/repertoires/:id/settings`. */
+/** `/openings/:id` (overview) and `/openings/:id/settings`. */
 export function RepertoireScreen() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -36,7 +36,7 @@ export function RepertoireScreen() {
     const target = {
       overview: routes.repertoire(id),
       build: routes.build(id, data?.biggestGap?.line ?? []),
-      browse: routes.tree({ repertoireId: id }),
+      browse: routes.tree(id),
       settings: routes.repertoireSettings(id),
     }[next];
     void navigate(target);

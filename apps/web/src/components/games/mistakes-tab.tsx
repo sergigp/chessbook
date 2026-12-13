@@ -33,7 +33,7 @@ export function MistakesTab({ rows, loading, error, selectedId, onSelect, onSync
         text="Games where you left your repertoire. Each move you missed is due for practice now."
         action={
           rows.length > 0 && (
-            <Link to={routes.practice({ all: true })} className={styles.linkButton}>
+            <Link to={routes.openingsPractice({ all: true })} className={styles.linkButton}>
               Practice these
             </Link>
           )

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { PracticeMode } from '@chessbook/domain/practice/practice-mode';
 import { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import { z } from 'zod';
@@ -16,10 +16,11 @@ const RestartState = z.object({ restart: z.number() });
 type RestartState = z.infer<typeof RestartState>;
 
 /**
- * `/practice?repertoireId=&mode=&all=&session=`: starts a session on mount (or resumes `session`), and keeps the
+ * `/openings/:id/practice` (or `/openings/practice`) `?mode=&all=&line=&session=`: starts a session on mount (or resumes `session`), and keeps the
  * session id in the URL so a reload resumes it.
  */
 export function PracticeScreen() {
+  const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ export function PracticeScreen() {
   const repertoires = useRepertoires();
 
   const request: StartPracticeRequest = {
-    repertoireId: RepertoireId.safeParse(params.get('repertoireId')).data,
+    repertoireId: RepertoireId.safeParse(id).data,
     mode: PracticeMode.safeParse(params.get('mode')).data,
     all: params.get('all') === 'true' ? true : undefined,
   };
@@ -59,8 +60,11 @@ export function PracticeScreen() {
     [setParams, location.state],
   );
 
-  const startOver = (options: StartPracticeRequest) =>
-    navigate(routes.practice(options), { replace: true, state: { restart: Date.now() } satisfies RestartState });
+  const startOver = ({ repertoireId, ...options }: StartPracticeRequest) =>
+    navigate(repertoireId ? routes.practice(repertoireId, options) : routes.openingsPractice(options), {
+      replace: true,
+      state: { restart: Date.now() } satisfies RestartState,
+    });
 
   const breadcrumb = <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'Practice' }]} />;
   // the server applies the saved mode when the URL has none, so wait for settings only to read pause/animation

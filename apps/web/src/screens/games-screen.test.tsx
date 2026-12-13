@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeExplorerClient } from '@chessbook/server/testing/fake-explorer-client';
 import { failingGameSource, fakeGameSource } from '@chessbook/server/testing/fake-game-source';
-import { routes } from '../routes';
+import { paths, routes } from '../routes';
 import { epdAfter, explorerPosition, gameDay, playedGame } from '../test-support/factories';
 import { FakeWorker } from '../test-support/fake-worker';
 import { inProcessApi, parseMoves } from '../test-support/in-process-api';
@@ -137,12 +137,15 @@ describe('GamesScreen', () => {
     const white = await api.seed.repertoire('white');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     await api.seed.syncGames();
-    const view = renderScreen(<GamesScreen />, { route: routes.games(), routes: { '/practice': <p>Practice</p> } });
+    const view = renderScreen(<GamesScreen />, {
+      route: routes.games(),
+      routes: { '/openings/practice': <p>Practice</p> },
+    });
 
     await screen.findByRole('list', { name: 'Mistakes' });
     await view.user.click(screen.getByRole('button', { name: 'Practice these' }));
 
-    expect(`${view.location().pathname}${view.location().search}`).toBe(routes.practice({ all: true }));
+    expect(`${view.location().pathname}${view.location().search}`).toBe(routes.openingsPractice({ all: true }));
   });
 
   it('should list the gaps my opponents found and open the builder to answer one', async () => {
@@ -161,7 +164,7 @@ describe('GamesScreen', () => {
     await api.seed.syncGames();
     const view = renderScreen(<GamesScreen />, {
       route: routes.games(),
-      routes: { '/repertoires/:id/build': <p>Builder</p> },
+      routes: { [paths.build]: <p>Builder</p> },
     });
 
     await view.user.click(await screen.findByRole('tab', { name: /Gaps/ }));

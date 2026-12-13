@@ -10,7 +10,7 @@ import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { BuilderView } from '../components/builder/builder-view';
 
-/** `/repertoires/:id/build?line=…` — the builder for one repertoire; the line lives in the URL. */
+/** `/openings/:id/build?line=…` — the builder for one repertoire; the line lives in the URL. */
 export function BuilderScreen() {
   const { id = '' } = useParams();
   const navigate = useNavigate();

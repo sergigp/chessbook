@@ -3,7 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpeningBook } from '@chessbook/server/testing/fake-opening-book';
 import { setSoundEnabled } from '../adapters/sounds';
-import { routes } from '../routes';
+import { paths, routes } from '../routes';
 import { boardGestures, playOnBoard } from '../test-support/board';
 import { installFakeAudio, uninstallFakeAudio } from '../test-support/fake-audio-context';
 import { runFakeTime, useFakeTime } from '../test-support/fake-time';
@@ -54,7 +54,7 @@ describe('PracticeScreen', () => {
       moves: ['1.e4e5', '2.＿'],
       prompt: true,
       answers: [{ uci: 'e2e4' }],
-      url: `?repertoireId=${repertoireId}&session=id-7`,
+      url: '?session=id-7',
     });
   });
 
@@ -154,7 +154,7 @@ describe('PracticeScreen', () => {
       sessions: bodies(api.requestsTo('POST', '/api/practice/sessions')),
       settings: bodies(api.requestsTo('PATCH', '/api/settings')),
     }).toEqual({
-      url: `?repertoireId=${repertoireId}&mode=lines-once-per-session&session=id-9`,
+      url: `?mode=lines-once-per-session&session=id-9`,
       sessions: [
         { repertoireId, mode: 'individual' },
         { repertoireId, mode: 'lines-every-time' },
@@ -329,7 +329,7 @@ describe('PracticeScreen', () => {
         { repertoireId, mode: 'individual' },
         { repertoireId, mode: 'individual', all: true },
       ],
-      url: `?repertoireId=${repertoireId}&all=true&session=id-8`,
+      url: `?all=true&session=id-8`,
     });
   });
 
@@ -427,7 +427,7 @@ describe('PracticeScreen', () => {
 
   it('should say the session cannot be opened when resuming an unknown one', async () => {
     await italian();
-    openPractice(undefined, '/practice?session=missing');
+    openPractice(undefined, '/openings/practice?session=missing');
 
     expect((await screen.findByRole('heading', { name: /can’t be opened/ })).textContent).toBe(
       'This practice session can’t be opened',
@@ -544,8 +544,8 @@ describe('PracticeScreen sounds', () => {
     const white = await api.seed.repertoire('white', 'King pawn');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3');
     renderScreen(<PracticeScreen />, {
-      route: routes.practice({ repertoireId: white.id }),
-      path: '/practice',
+      route: routes.practice(white.id),
+      path: paths.practice,
       shell: true,
     });
     await promptShown();
@@ -575,11 +575,19 @@ async function italian(
   return { api, repertoireId: white.id };
 }
 
-function openPractice(
-  request?: Parameters<typeof routes.practice>[0],
-  route = routes.practice(request),
-): RenderedScreen {
-  return renderScreen(<PracticeScreen />, { route, path: '/practice', routes: { '/': <p>Home</p> } });
+interface Opened {
+  readonly repertoireId?: string;
+  readonly mode?: string;
+  readonly all?: boolean;
+}
+
+function openPractice(request: Opened = {}, route = practiceUrl(request)): RenderedScreen {
+  const path = route.startsWith(paths.openingsPractice) ? paths.openingsPractice : paths.practice;
+  return renderScreen(<PracticeScreen />, { route, path, routes: { '/': <p>Home</p> } });
+}
+
+function practiceUrl({ repertoireId, ...options }: Opened): string {
+  return repertoireId ? routes.practice(repertoireId, options) : routes.openingsPractice(options);
 }
 
 async function practiceItalianLine(): Promise<void> {

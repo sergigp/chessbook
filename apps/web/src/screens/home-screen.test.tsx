@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { TEST_APP_NOW } from '@chessbook/server/testing/test-app';
-import { routes } from '../routes';
+import { paths, routes } from '../routes';
 import { gameDay, playedGame } from '../test-support/factories';
 import { useFakeTime } from '../test-support/fake-time';
 import { inProcessApi } from '../test-support/in-process-api';
@@ -38,7 +38,7 @@ describe('HomeScreen', () => {
   it('should create a repertoire and open it in the builder', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true });
-    const view = renderScreen(<HomeScreen />, { routes: { '/repertoires/:id/build': <p>Builder</p> } });
+    const view = renderScreen(<HomeScreen />, { routes: { [paths.build]: <p>Builder</p> } });
 
     await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
     await view.user.type(screen.getByPlaceholderText('Sicilian Najdorf'), 'Caro-Kann');
@@ -112,7 +112,7 @@ describe('HomeScreen', () => {
     await api.seed.settings({ onboarded: true, dailyGoal: 20 });
     const white = await api.seed.repertoire('white', 'Italian');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3 Nc6 3.Bc4');
-    const view = renderScreen(<HomeScreen />, { routes: { '/practice': <p>Practice</p> } });
+    const view = renderScreen(<HomeScreen />, { routes: { '/openings/practice': <p>Practice</p> } });
 
     const hero = screen.getByRole('region', { name: 'Daily practice' });
     await within(hero).findByRole('heading', { name: '3 moves to practice' });
@@ -123,7 +123,7 @@ describe('HomeScreen', () => {
     expect({ ...shown, location: view.location().pathname }).toEqual({
       goal: { now: '0', max: '20', caption: 'Daily goal' },
       badge: '3 due',
-      location: routes.practice(),
+      location: routes.openingsPractice(),
     });
   });
 
@@ -137,7 +137,7 @@ describe('HomeScreen', () => {
     api.overrideRoute('GET', '/api/practice/overview', () =>
       Response.json({ dueCount: 0, practicedToday: 12, dailyGoal: 10, streak: 4, nextDueAt: inTwoDays }),
     );
-    const view = renderScreen(<HomeScreen />, { routes: { '/practice': <p>Practice</p> } });
+    const view = renderScreen(<HomeScreen />, { routes: { '/openings/practice': <p>Practice</p> } });
 
     const hero = screen.getByRole('region', { name: 'Daily practice' });
     await within(hero).findByRole('heading', { name: 'All caught up' });
@@ -152,7 +152,7 @@ describe('HomeScreen', () => {
       detail: 'Next review due in 2 days.',
       goal: { now: '10', max: '10', caption: 'Goal reached' },
       streak: '4 day streak',
-      location: routes.practice({ all: true }),
+      location: routes.openingsPractice({ all: true }),
     });
   });
 
@@ -204,7 +204,7 @@ describe('HomeScreen', () => {
   it('should create a black repertoire by pressing Enter', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true });
-    const view = renderScreen(<HomeScreen />, { routes: { '/repertoires/:id/build': <p>Builder</p> } });
+    const view = renderScreen(<HomeScreen />, { routes: { [paths.build]: <p>Builder</p> } });
 
     await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
     await view.user.click(screen.getByRole('radio', { name: 'Black' }));

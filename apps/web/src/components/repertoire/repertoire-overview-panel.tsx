@@ -88,7 +88,7 @@ export function RepertoireOverviewPanel({
           <div className={styles.metricActions}>
             {overview.savedCount > 0 ? (
               <Link
-                to={routes.practice({ repertoireId: id, all: overview.dueCount === 0 ? true : undefined })}
+                to={routes.practice(id, { all: overview.dueCount === 0 ? true : undefined })}
                 className={overview.dueCount > 0 ? styles.primaryLink : styles.secondaryLink}
               >
                 Continue learning{dueLabel ? ` (${dueLabel})` : ''}

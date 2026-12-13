@@ -42,7 +42,7 @@ export function AppLayout() {
         </Link>
         <div ref={setBreadcrumbSlot} className={styles.breadcrumbSlot} />
         <nav className={styles.nav} aria-label="Main">
-          <NavLink to={routes.practice()} className={navClass}>
+          <NavLink to={routes.openingsPractice()} className={navClass}>
             Practice
             {due > 0 && (
               <span className={styles.due} aria-label={`${due} due`}>
@@ -53,7 +53,7 @@ export function AppLayout() {
           <NavLink to={routes.train()} className={navClass}>
             Train
           </NavLink>
-          <NavLink to={routes.tree()} className={navClass}>
+          <NavLink to={routes.openings()} className={navClass}>
             Tree
           </NavLink>
           <NavLink to={routes.games()} className={navClass}>

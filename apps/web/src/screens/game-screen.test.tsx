@@ -95,7 +95,11 @@ describe('GameScreen analysis', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['1.e4e5?', '2.Bc4??']);
-    expect(within(screen.getByRole('list', { name: 'Mistakes' })).getAllByRole('button')).toHaveLength(1);
+    expect(
+      within(screen.getByRole('list', { name: 'Mistakes' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Bishop2. Bc4blunder −25.0']);
   });
 
   it('should show the position after a flagged move when its dot is clicked', async () => {
@@ -240,6 +244,16 @@ describe('GameScreen variation list', () => {
     expect([currentMove(), variationMoves()]).toEqual(['e4', ['1…c5', '2.Nf3']]);
     expect(screen.queryByRole('button', { name: 'Back to game' })).toBeNull();
   });
+
+  it('should keep the variation listed when a mistake is selected', async () => {
+    await openAt('e4');
+    await playInTurn(['c7', 'c5']);
+
+    await current!.user.click(await mistake(/2\. Bc4/));
+
+    await waitFor(() => expect(currentMove()).toBe('e5'));
+    expect(variationMoves()).toEqual(['1…c5']);
+  });
 });
 
 describe('GameScreen navigation', () => {
@@ -364,6 +378,66 @@ describe('GameScreen engine', () => {
       'false',
       null,
     ]);
+  });
+
+  it('should show nothing of the engine but its switch when switched off', async () => {
+    localStorage.setItem('chessbook.games.engine', '0');
+
+    await openAt('e4');
+
+    expect([
+      screen.queryByText(/^depth=/),
+      screen.queryByRole('list', { name: 'Engine lines' }),
+      screen.queryByRole('meter'),
+      screen.getByRole('switch', { name: 'Engine' }).getAttribute('aria-checked'),
+    ]).toEqual([null, null, null, 'false']);
+  });
+
+  it("should not say the engine can't run when switched off", async () => {
+    vi.stubGlobal('Worker', undefined);
+    localStorage.setItem('chessbook.games.engine', '0');
+
+    await openAt('e4');
+
+    expect(screen.queryByText("The engine can't run in this browser")).toBeNull();
+  });
+
+  it('should colour the score of each line by the side ahead', async () => {
+    FakeWorker.answerSearches((epd) => ({
+      info:
+        epd === epdAfter('1.e4')
+          ? [
+              'info depth 18 multipv 1 score cp -20 pv e7e5',
+              'info depth 18 multipv 2 score cp 0 pv c7c5',
+              'info depth 18 multipv 3 score cp 30 pv e7e6',
+            ]
+          : [],
+      bestMove: '(none)',
+    }));
+    await openAt('e4');
+
+    await engineLines('+0.20 1…e5');
+
+    expect(
+      within(screen.getByRole('list', { name: 'Engine lines' }))
+        .getAllByText(/^[+-]?\d+\.\d\d$/)
+        .map((score) => [score.textContent, score.getAttribute('data-ahead')]),
+    ).toEqual([
+      ['+0.20', 'white'],
+      ['0.00', 'white'],
+      ['-0.30', 'black'],
+    ]);
+  });
+
+  it('should ignore an engine line clicked while the board is still stepping', async () => {
+    await openAt('e4');
+    await press('First move');
+
+    await press('Last move');
+    await press(await engineLineAt('-0.20 1…c5 2.♘f3 d6'));
+
+    await waitFor(() => expect(currentMove()).toBe('Bc4??'));
+    expect(screen.queryByRole('listitem', { name: 'Variation' })).toBeNull();
   });
 
   it('should say when the engine cannot run', async () => {
@@ -564,6 +638,16 @@ describe('GameScreen chat', () => {
     );
   });
 
+  it('should ask about the position shown outside a variation', async () => {
+    await openAnalysedGame();
+
+    await current!.user.click(await screen.findByRole('button', { name: 'e5' }));
+
+    expect(screen.getByRole('textbox', { name: 'Ask your coach' }).getAttribute('placeholder')).toBe(
+      'Ask about the position after 1… e5',
+    );
+  });
+
   it('should say when the coach fails to answer', async () => {
     const api = await openAnalysedGame();
     api.failRoute('POST', '/api/games/:gameId/chat', 503, { error: 'The coach took too long to answer' });
@@ -650,6 +734,12 @@ async function engineLines(first: string): Promise<(string | null)[]> {
   const buttons = () => within(screen.getByRole('list', { name: 'Engine lines' })).getAllByRole('button');
   await waitFor(() => expect(buttons()[0]?.textContent).toBe(first));
   return buttons().map((button) => button.textContent);
+}
+
+/** The name of the engine line reading `text`, once it is on screen. */
+async function engineLineAt(text: string): Promise<string> {
+  await waitFor(() => within(screen.getByRole('list', { name: 'Engine lines' })).getByRole('button', { name: text }));
+  return text;
 }
 
 function evaluation(): string | null {

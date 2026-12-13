@@ -20,6 +20,15 @@ describe('move verdict', () => {
     });
   });
 
+  it('should give the best move alone as its line if the position has no line', () => {
+    const positions = RESULT.positions.map((position, index) => ({ ...position, score: { cp: index * 10 } }));
+
+    expect(moveVerdict({ ...RESULT, positions }, MOVES, 3)).toEqual({
+      played: { san: 'Bc4', classification: 'blunder', score: { cp: 30 } },
+      best: { san: 'Nf3', score: { cp: 20 }, line: '2.♘f3' },
+    });
+  });
+
   it("should give only the move when it was the engine's", () => {
     expect(moveVerdict(RESULT, MOVES, 1)).toEqual({
       played: { san: 'e4', classification: 'best', score: { cp: 0 } },

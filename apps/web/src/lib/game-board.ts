@@ -61,7 +61,7 @@ export function backToGame(board: GameBoardState): GameBoardState {
 
 /** Before the flagged move, selected, keeping the variation. */
 export function boardAtFlag(board: GameBoardState, flag: FlaggedMove): GameBoardState {
-  return { ply: flag.ply, variationPly: 0, selected: flag.ply };
+  return { ply: flag.ply, variation: board.variation, variationPly: 0, selected: flag.ply };
 }
 
 /** After the flagged move with the refutation as the variation, shown at its end; leading game moves follow the game. */

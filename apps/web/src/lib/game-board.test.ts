@@ -14,6 +14,7 @@ import {
   boardAtPathPly,
   boardBadge,
   moveAnnotations,
+  showVariationPly,
 } from './game-board';
 
 const MOVES = ['e2e4', 'e7e5', 'f1c4'] as Uci[];
@@ -102,6 +103,28 @@ describe('game board', () => {
     expect(playOnBoard(MOVES, board, uci('g1f3'))).toEqual({ ...board, variationPly: 2 });
   });
 
+  it('should keep the rest of the variation when its next move is played', () => {
+    const board = { ply: 1, variation: { fromPly: 1, moves: uci('c7c5', 'g1f3', 'd7d6') }, variationPly: 1 };
+
+    expect(playOnBoard(MOVES, board, uci('g1f3'))).toEqual({ ...board, variationPly: 2 });
+  });
+
+  it('should replace the rest of the variation with a line starting with its next move', () => {
+    const board = { ply: 1, variation: { fromPly: 1, moves: uci('c7c5', 'g1f3', 'd7d6') }, variationPly: 1 };
+
+    expect(playOnBoard(MOVES, board, uci('g1f3', 'b8c6'))).toEqual({
+      ply: 1,
+      variation: { fromPly: 1, moves: ['c7c5', 'g1f3', 'b8c6'] },
+      variationPly: 2,
+    });
+  });
+
+  it('should ignore an empty line played', () => {
+    const board = { ply: 1, variation: { fromPly: 1, moves: uci('c7c5') }, variationPly: 1 };
+
+    expect([playOnBoard(MOVES, boardAtPly(1), []), playOnBoard(MOVES, board, [])]).toEqual([boardAtPly(1), board]);
+  });
+
   it('should replace the rest of the variation with another move', () => {
     const board = { ply: 1, variation: { fromPly: 1, moves: uci('c7c5', 'g1f3', 'd7d6') }, variationPly: 1 };
 
@@ -143,6 +166,38 @@ describe('game board', () => {
       { ply: 1, variation, variationPly: 0 },
       { ply: 2, variation, variationPly: 0 },
     ]);
+  });
+
+  it('should walk the path into a variation starting after several game moves', () => {
+    const variation = { fromPly: 2, moves: uci('g1f3', 'b8c6', 'f1b5') };
+    const board = { ply: 2, variation, variationPly: 3 };
+
+    expect([
+      boardPath(board, 3),
+      boardPath({ ...board, variationPly: 0 }, 3),
+      boardAtPathPly(board, 3),
+      boardAtPathPly(board, 4),
+    ]).toEqual([
+      { ply: 5, maxPly: 5 },
+      { ply: 2, maxPly: 3 },
+      { ply: 2, variation, variationPly: 1 },
+      { ply: 2, variation, variationPly: 2 },
+    ]);
+  });
+
+  it('should skip showing a variation ply if there is no variation', () => {
+    expect(showVariationPly(boardAtPly(2), 1)).toEqual(boardAtPly(2));
+  });
+
+  it('should keep the variation when a flagged move is selected', () => {
+    const variation = { fromPly: 1, moves: uci('c7c5') };
+
+    expect(boardAtFlag({ ply: 1, variation, variationPly: 1 }, FLAG)).toEqual({
+      ply: 2,
+      variation,
+      variationPly: 0,
+      selected: 2,
+    });
   });
 
   it('should annotate the flagged moves of both sides by the ply after them', () => {

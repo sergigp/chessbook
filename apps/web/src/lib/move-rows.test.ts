@@ -62,6 +62,12 @@ describe('toMoveRows', () => {
     expect([0, 1, 2, 3].map((fromPly) => variationRowIndex(rows, fromPly))).toEqual([0, 0, 1, 1]);
   });
 
+  it('should place the variation after the row of the move it replaces if the rows start with Black', () => {
+    const rows = toMoveRows(['e5', 'Nf3', 'Nc6'], { startPly: 1 });
+
+    expect([1, 2, 3].map((fromPly) => variationRowIndex(rows, fromPly))).toEqual([0, 1, 1]);
+  });
+
   it('should place a variation from the last position after the last row', () => {
     expect(variationRowIndex(toMoveRows(['e4', 'e5', 'Bc4']), 3)).toBe(1);
   });

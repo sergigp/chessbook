@@ -24,4 +24,8 @@ describe('engine line', () => {
   it('should number a line with piece icons', () => {
     expect(formatFigurineLine(epdAfter('1.e4 e5'), ['g1f3', 'b8c6', 'f1b5'], 2)).toEqual('2.♘f3 ♞c6 3.♗b5');
   });
+
+  it('should stop a line with piece icons after the plies asked', () => {
+    expect(formatFigurineLine(afterE5, ['g1f3', 'b8c6', 'f1b5'], 2, 2)).toEqual('2.♘f3 ♞c6');
+  });
 });

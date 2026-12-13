@@ -24,7 +24,23 @@ describe('Chessboard', () => {
       ended: [],
     });
   });
+
+  it('should put the badge in the top right corner of its square from either side', () => {
+    const badge = { square: 'b3', classification: 'mistake' } as const;
+    const { getByRole, rerender } = render(<Chessboard epd={START} sound={false} badge={badge} />);
+    const white = badgePosition(getByRole('img', { name: 'mistake on b3' }));
+    rerender(<Chessboard epd={START} sound={false} orientation="black" badge={badge} />);
+
+    expect([white, badgePosition(getByRole('img', { name: 'mistake on b3' }))]).toEqual([
+      { left: '25%', top: '62.5%' },
+      { left: '87.5%', top: '25%' },
+    ]);
+  });
 });
+
+function badgePosition(badge: HTMLElement): { left: string; top: string } {
+  return { left: badge.style.left, top: badge.style.top };
+}
 
 function whitePawnSquares(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('piece.white.pawn'))

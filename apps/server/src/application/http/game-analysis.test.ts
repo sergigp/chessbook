@@ -99,6 +99,29 @@ describe('game analysis endpoints', () => {
     ]);
   });
 
+  it("should classify White's moves when I played Black", async () => {
+    const { app, db } = await createTestApp();
+    await seedMyGames(db, [myGame('recent', 10, { pgn: '1. e4 e5 2. Nf3 Nc6 0-1', mySide: 'black', result: '0-1' })]);
+    const [e5, nc6] = [
+      { san: 'e5', uci: 'e7e5', classification: 'best', accuracy: 100 },
+      { san: 'Nc6', uci: 'b8c6', classification: 'good', accuracy: 90 },
+    ] as const;
+    const theirs = [
+      { san: 'e4', uci: 'e2e4' },
+      { san: 'Nf3', uci: 'g1f3' },
+    ] as const;
+    await storeAnalysis(db, 'recent', [50, 47, 47, 17, 17], [theirs[0], e5, theirs[1], nc6]);
+
+    const response = await app.request('/api/games/lichess:recent/analysis');
+
+    expect(GameAnalysisResponse.parse(await response.json()).result?.moves).toEqual([
+      { ...theirs[0], classification: 'good' },
+      e5,
+      { ...theirs[1], classification: 'blunder' },
+      nc6,
+    ]);
+  });
+
   it('should classify an opponent move that was the stored best move as best', async () => {
     const { app, db } = await createTestApp();
     await seedMyGames(db, [myGame('recent', 10, { pgn: '1. e4 e5 1-0' })]);

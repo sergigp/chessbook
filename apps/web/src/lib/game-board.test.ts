@@ -109,6 +109,16 @@ describe('game board', () => {
     expect(playOnBoard(MOVES, board, uci('g1f3'))).toEqual({ ...board, variationPly: 2 });
   });
 
+  it('should enter the variation when its first move is played on the game at its start', () => {
+    const variation = { fromPly: 1, moves: uci('c7c5', 'g1f3', 'd7d6') };
+
+    expect(playOnBoard(MOVES, { ply: 1, variation, variationPly: 0 }, uci('c7c5'))).toEqual({
+      ply: 1,
+      variation,
+      variationPly: 1,
+    });
+  });
+
   it('should replace the rest of the variation with a line starting with its next move', () => {
     const board = { ply: 1, variation: { fromPly: 1, moves: uci('c7c5', 'g1f3', 'd7d6') }, variationPly: 1 };
 

@@ -196,6 +196,18 @@ describe('GameScreen moves', () => {
     await moveOnBoard('d7', 'd6', () => expect(variationMoves()).toEqual(['2…d6']));
   });
 
+  it('should enter the variation when its first move is played from where it starts', async () => {
+    await openAt('e4');
+    await playInTurn(['c7', 'c5'], ['g1', 'f3'], ['d7', 'd6']);
+    await current!.user.click(screen.getByRole('button', { name: 'Back to game' }));
+    await waitFor(() => expect(squaresHeld('c5', 'd6', 'f3')).toEqual([]));
+
+    await moveOnBoard('c7', 'c5', () => expect(currentMove()).toBe('1…c5'));
+
+    await waitFor(() => expect(squaresHeld('c5', 'd6', 'f3')).toEqual(['c5']));
+    expect(variationMoves()).toEqual(['1…c5', '2.Nf3', 'd6']);
+  });
+
   it('should play on and change moves inside the variation', async () => {
     await openAt('e4');
     await playInTurn(['c7', 'c5'], ['g1', 'f3'], ['d7', 'd6']);

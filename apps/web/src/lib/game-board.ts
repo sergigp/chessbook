@@ -80,7 +80,9 @@ export function boardWithRefutation(moves: readonly Uci[], flag: FlaggedMove): G
 
 /**
  * Plays `played` from the position shown, showing its first move: on the game, moves equal to the game's next follow
- * it and the rest starts a new variation; in the variation, the same next move keeps it, another replaces its rest.
+ * it; at the variation's `fromPly`, a first move off the game equal to the variation's first enters the variation and
+ * the rest plays on in it; otherwise the rest starts a new variation; in the variation, the same next move keeps it,
+ * another replaces its rest.
  */
 export function playOnBoard(moves: readonly Uci[], board: GameBoardState, played: readonly Uci[]): GameBoardState {
   if (played.length === 0) return board;
@@ -160,7 +162,12 @@ function playOnGame(moves: readonly Uci[], board: GameBoardState, played: readon
   const rest = played.slice(shared);
   const ply = shared === 0 ? board.ply : board.ply + 1;
   if (rest.length === 0) return showGamePly(board, ply);
-  return { ply, variation: { fromPly: board.ply + shared, moves: rest }, variationPly: shared === 0 ? 1 : 0 };
+  const fromPly = board.ply + shared;
+  const { variation } = board;
+  const enters = variation?.fromPly === fromPly && variation.moves[0] === rest[0];
+  // entering plays on from the variation's start, keeping or replacing as inside it
+  const next = enters ? playInVariation(board, rest).variation : { fromPly, moves: rest };
+  return { ply, variation: next, variationPly: shared === 0 ? 1 : 0 };
 }
 
 function playInVariation(board: GameBoardState, played: readonly Uci[]): GameBoardState {

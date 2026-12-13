@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { TEST_APP_NOW } from '@chessbook/server/testing/test-app';
@@ -10,45 +10,177 @@ import { renderScreen } from '../test-support/render';
 import { HomeScreen } from './home-screen';
 
 const ENDPOINTS = [
-  'GET /api/games/review',
+  'GET /api/games',
   'GET /api/practice/overview',
   'GET /api/repertoires',
   'GET /api/settings',
-  'POST /api/repertoires',
+  'GET /api/train/overview',
 ];
 
+const PRACTICE = { dueCount: 0, practicedToday: 0, dailyGoal: 10, streak: 0 };
+
+async function onboarded(options: Parameters<typeof inProcessApi>[0] = {}) {
+  const api = await inProcessApi(options);
+  await api.seed.settings({ onboarded: true });
+  return api;
+}
+
+/** Serves the repertoire list with `patch` applied to the repertoire called `name`. */
+function patchRepertoire(api: Awaited<ReturnType<typeof inProcessApi>>, name: string, patch: object) {
+  api.overrideRoute('GET', '/api/repertoires', async (request) => {
+    const list = (await (await api.forward(request)).json()) as { name: string }[];
+    return Response.json(list.map((item) => (item.name === name ? { ...item, ...patch } : item)));
+  });
+}
+
+const card = (name: string) => screen.findByRole('region', { name });
+
 describe('HomeScreen', () => {
-  it('should list the repertoires with their saved moves', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
+  it('should show the goal and streak of today', async () => {
+    const api = await onboarded();
+    api.overrideRoute('GET', '/api/practice/overview', () =>
+      Response.json({ ...PRACTICE, practicedToday: 12, streak: 4 }),
+    );
+
+    renderScreen(<HomeScreen />);
+
+    expect(await screen.findByText('Daily goal reached · 4-day streak')).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Today');
+  });
+
+  it('should split the due moves between White and Black openings', async () => {
+    const api = await onboarded();
     const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.repertoire('black', 'Sicilian');
     await api.seed.line(white.id, '1.e4 e5 2.Nf3 Nc6 3.Bc4');
+    await api.seed.repertoire('black', 'Sicilian');
+    patchRepertoire(api, 'Sicilian', { dueCount: 39, savedCount: 40 });
+    api.overrideRoute('GET', '/api/practice/overview', () =>
+      Response.json({ ...PRACTICE, dueCount: 42, practicedToday: 4 }),
+    );
+    const view = renderScreen(<HomeScreen />, { routes: { '/openings/practice': <p>Practice</p> } });
+
+    const review = await card('Opening review');
+    const link = await within(review).findByRole('link', { name: 'Review 42 moves' });
+    await within(review).findByText('39');
+    const text = review.textContent;
+    await view.user.click(link);
+
+    expect(text).toContain('42 moves due');
+    expect(text).toContain('White openings3');
+    expect(text).toContain('Black openings39');
+    expect(text).toContain('Daily goal4 / 10');
+    expect(view.location().pathname).toBe(routes.openingsPractice());
+  });
+
+  it('should say all caught up with the next review', async () => {
+    useFakeTime();
+    const api = await onboarded();
+    const white = await api.seed.repertoire('white', 'Italian');
+    await api.seed.line(white.id, '1.e4');
+    const nextDueAt = new Date(Date.parse(TEST_APP_NOW) + 2 * 86_400_000).toISOString();
+    api.overrideRoute('GET', '/api/practice/overview', () => Response.json({ ...PRACTICE, nextDueAt }));
+
+    renderScreen(<HomeScreen />);
+
+    const review = await card('Opening review');
+    await within(review).findByText('All caught up');
+    expect(within(review).getByText('Next review due in 2 days.')).toBeDefined();
+    expect(within(review).getByRole('link', { name: 'Practice anyway' }).getAttribute('href')).toBe(
+      routes.openingsPractice({ all: true }),
+    );
+  });
+
+  it('should invite a user without moves to build their first lines', async () => {
+    const api = await onboarded();
+    await api.seed.repertoire('black', 'Sicilian');
+    const white = await api.seed.repertoire('white', 'Italian');
+
+    renderScreen(<HomeScreen />);
+
+    const review = await card('Opening review');
+    await within(review).findByText('Build your first lines');
+    expect(within(review).getByRole('link', { name: 'Start building' }).getAttribute('href')).toBe(
+      routes.build(white.id),
+    );
+  });
+
+  it('should show the positions to train and the games that left the repertoire', async () => {
+    const game = playedGame('chesscom', 'g1', ['e4', 'e5', 'Bc4'], { playedAt: gameDay(20) });
+    const api = await onboarded({
+      gameSources: [fakeGameSource('lichess'), fakeGameSource('chesscom', [game])],
+    });
+    await api.seed.settings({ chesscomUsername: 'me' });
+    const white = await api.seed.repertoire('white');
+    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
+    await api.seed.syncGames();
+    api.overrideRoute('GET', '/api/train/overview', () =>
+      Response.json({ totalGames: 100, analysedGames: 100, duePuzzles: 378, streak: 2, work: [] }),
+    );
+
+    renderScreen(<HomeScreen />);
+
+    const train = await card('Train from my games');
+    await within(train).findByText('1 game');
+    await within(train).findByText('378');
+    expect(train.textContent).toContain('Moments from your last 100 games where a better move existed.');
+    expect(
+      within(train)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['1 game', routes.games({ kind: 'mistake' })],
+      ['0 gaps', routes.games({ kind: 'gap' })],
+      ['Start training', paths.train],
+    ]);
+  });
+
+  it('should invite to connect an account to train from games', async () => {
+    await onboarded({ endpoints: ENDPOINTS });
+
+    renderScreen(<HomeScreen />);
+
+    const train = await card('Train from my games');
+    await within(train).findByText('Connect a Chess.com or Lichess account to train from your games.');
+    expect(within(train).getByRole('link').getAttribute('href')).toBe(paths.settings);
+  });
+
+  it('should list the repertoires with coverage, mastery and due moves', async () => {
+    const api = await onboarded();
+    await api.seed.repertoire('black', 'Sicilian');
+    const white = await api.seed.repertoire('white', 'Italian');
+    patchRepertoire(api, 'Italian', { savedCount: 72, dueCount: 54, coverage: 0.55, mastery: 0.36 });
 
     renderScreen(<HomeScreen />);
 
     const italian = await screen.findByRole('link', { name: /Italian/ });
-    const sicilian = screen.getByRole('link', { name: /Sicilian/ });
-    expect({
-      italian: within(italian).getByText(/saved|Not started/).textContent,
-      sicilian: within(sicilian).getByText(/saved|Not started/).textContent,
-    }).toEqual({ italian: '3 moves saved', sicilian: 'Not started' });
+    const rows = screen.getAllByRole('link', { name: /Italian|Sicilian/ });
+    expect(rows[0]).toBe(italian);
+    expect(italian.getAttribute('href')).toBe(routes.repertoire(white.id));
+    for (const text of ['72 moves', 'Coverage 55%', 'Mastered 36%', '54 due']) {
+      expect(italian.textContent).toContain(text);
+    }
+    expect(rows[1]?.textContent).toContain('Not started');
+    expect(rows[1]?.textContent).toContain('Coverage 0%');
+    expect(screen.getByRole('link', { name: 'All openings' }).getAttribute('href')).toBe(paths.openings);
   });
 
-  it('should create a repertoire and open it in the builder', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const view = renderScreen(<HomeScreen />, { routes: { [paths.build]: <p>Builder</p> } });
+  it('should list the four most recent games', async () => {
+    const games = [1, 2, 3, 4, 5].map((day) =>
+      playedGame('chesscom', `g${day}`, ['e4', 'e5'], { playedAt: gameDay(day), black: `rival${day}` }),
+    );
+    const api = await onboarded({ gameSources: [fakeGameSource('lichess'), fakeGameSource('chesscom', games)] });
+    await api.seed.settings({ chesscomUsername: 'me' });
+    await api.seed.syncGames();
 
-    await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
-    await view.user.type(screen.getByPlaceholderText('Sicilian Najdorf'), 'Caro-Kann');
-    await view.user.click(screen.getByRole('button', { name: 'Create and start building' }));
+    renderScreen(<HomeScreen />);
 
-    await screen.findByText('Builder');
-    expect({
-      location: view.location().pathname,
-      sent: api.requestsTo('POST', '/api/repertoires').map((request) => request.body),
-    }).toEqual({ location: routes.build('id-1'), sent: [{ name: 'Caro-Kann', side: 'white' }] });
+    const recent = await card('Recent games');
+    await within(recent).findByRole('link', { name: /rival5/ });
+    const rows = within(recent).getAllByRole('link', { name: /rival/ });
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual(
+      [5, 4, 3, 2].map((day) => routes.game(`chesscom:g${day}`)),
+    );
+    expect(rows[0]?.textContent).toContain('Won');
   });
 
   it('should send first-time users to onboarding', async () => {
@@ -58,247 +190,4 @@ describe('HomeScreen', () => {
     await screen.findByText('Onboarding');
     expect(view.location().pathname).toBe(routes.onboarding());
   });
-
-  it('should invite a user without moves to build their first lines', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-
-    renderScreen(<HomeScreen />);
-
-    const hero = screen.getByRole('region', { name: 'Daily practice' });
-    await within(hero).findByRole('heading', { name: 'Build your first lines' });
-    expect({
-      detail: within(hero).getByText(/^Add moves/).textContent,
-      links: within(hero).queryAllByRole('link'),
-      goal: ringOf(hero),
-    }).toEqual({
-      detail: 'Add moves to a repertoire and they will show up here for practice.',
-      links: [],
-      goal: { now: '0', max: '10', caption: 'Daily goal' },
-    });
-  });
-
-  it('should say nothing about practice until the moves due are known', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3 Nc6 3.Bc4');
-    const release = api.delayRoute('GET', '/api/practice/overview');
-    renderScreen(<HomeScreen />);
-
-    const hero = screen.getByRole('region', { name: 'Daily practice' });
-    await screen.findByRole('link', { name: /Italian/ });
-    const loading = {
-      headline: within(hero).getByRole('heading', { level: 1 }).textContent,
-      links: within(hero).queryAllByRole('link').length,
-      detail: within(hero).queryByText('Nothing is due right now.'),
-    };
-    release();
-
-    await within(hero).findByRole('heading', { name: '3 moves to practice' });
-    expect({
-      loading,
-      links: within(hero)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    }).toEqual({
-      loading: { headline: '', links: 0, detail: null },
-      links: ['Practice 3 due moves'],
-    });
-  });
-
-  it('should show the moves due today with a link to practise them', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true, dailyGoal: 20 });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3 Nc6 3.Bc4');
-    const view = renderScreen(<HomeScreen />, { routes: { '/openings/practice': <p>Practice</p> } });
-
-    const hero = screen.getByRole('region', { name: 'Daily practice' });
-    await within(hero).findByRole('heading', { name: '3 moves to practice' });
-    const card = screen.getByRole('link', { name: /Italian/ });
-    const shown = { goal: ringOf(hero), badge: within(card).getByText('3 due').textContent };
-    await view.user.click(within(hero).getByRole('link', { name: 'Practice 3 due moves' }));
-
-    expect({ ...shown, location: view.location().pathname }).toEqual({
-      goal: { now: '0', max: '20', caption: 'Daily goal' },
-      badge: '3 due',
-      location: routes.openingsPractice(),
-    });
-  });
-
-  it('should show a reached goal, the streak and the next review when all is caught up', async () => {
-    useFakeTime();
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4');
-    const inTwoDays = new Date(Date.parse(TEST_APP_NOW) + 2 * 86_400_000).toISOString();
-    api.overrideRoute('GET', '/api/practice/overview', () =>
-      Response.json({ dueCount: 0, practicedToday: 12, dailyGoal: 10, streak: 4, nextDueAt: inTwoDays }),
-    );
-    const view = renderScreen(<HomeScreen />, { routes: { '/openings/practice': <p>Practice</p> } });
-
-    const hero = screen.getByRole('region', { name: 'Daily practice' });
-    await within(hero).findByRole('heading', { name: 'All caught up' });
-    const shown = {
-      detail: within(hero).getByText(/review due/).textContent,
-      goal: ringOf(hero),
-      streak: within(hero).getByText(/day streak/).textContent,
-    };
-    await view.user.click(within(hero).getByRole('link', { name: 'Practice anyway' }));
-
-    expect({ ...shown, location: `${view.location().pathname}${view.location().search}` }).toEqual({
-      detail: 'Next review due in 2 days.',
-      goal: { now: '10', max: '10', caption: 'Goal reached' },
-      streak: '4 day streak',
-      location: routes.openingsPractice({ all: true }),
-    });
-  });
-
-  it('should count the games where I left my repertoire', async () => {
-    const game = playedGame('chesscom', 'g1', ['e4', 'e5', 'Bc4'], { playedAt: gameDay(20) });
-    const api = await inProcessApi({
-      endpoints: ENDPOINTS,
-      gameSources: [fakeGameSource('lichess'), fakeGameSource('chesscom', [game])],
-    });
-    await api.seed.settings({ onboarded: true, chesscomUsername: 'me' });
-    const white = await api.seed.repertoire('white');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    await api.seed.syncGames();
-
-    renderScreen(<HomeScreen />);
-
-    const card = screen.getByRole('link', { name: /Correct your opening mistakes/ });
-    await within(card).findByText('1 game where you left your repertoire too early.');
-    expect({ badge: within(card).getByText('1').textContent, href: card.getAttribute('href') }).toEqual({
-      badge: '1',
-      href: routes.games(),
-    });
-  });
-
-  it('should say when synced games have no mistakes', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-
-    renderScreen(<HomeScreen />);
-
-    expect((await screen.findByText(/^No mistakes found/)).textContent).toBe(
-      'No mistakes found in your synced games. Sync again after you play.',
-    );
-  });
-
-  it('should invite to sync when the mistakes cannot be loaded', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    api.failRoute('GET', '/api/games/review', 500);
-
-    renderScreen(<HomeScreen />);
-
-    await waitFor(() => expect(api.requestsTo('GET', '/api/games/review')).toHaveLength(1));
-    expect((await screen.findByText(/^Sync your/)).textContent).toBe(
-      'Sync your Lichess and Chess.com games to see where you left your repertoire.',
-    );
-  });
-
-  it('should create a black repertoire by pressing Enter', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const view = renderScreen(<HomeScreen />, { routes: { [paths.build]: <p>Builder</p> } });
-
-    await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
-    await view.user.click(screen.getByRole('radio', { name: 'Black' }));
-    await view.user.type(screen.getByPlaceholderText('Sicilian Najdorf'), '  Caro-Kann  {Enter}');
-
-    await screen.findByText('Builder');
-    expect(api.requestsTo('POST', '/api/repertoires').map((request) => request.body)).toEqual([
-      { name: 'Caro-Kann', side: 'black' },
-    ]);
-  });
-
-  it('should not create a repertoire without a name', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const view = renderScreen(<HomeScreen />);
-
-    await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
-    await view.user.type(screen.getByPlaceholderText('Sicilian Najdorf'), '   {Enter}');
-
-    expect({
-      disabled: screen.getByRole('button', { name: 'Create and start building' }).hasAttribute('disabled'),
-      sent: api.requestsTo('POST', '/api/repertoires'),
-    }).toEqual({ disabled: true, sent: [] });
-  });
-
-  it('should close the add dialog without creating anything', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const view = renderScreen(<HomeScreen />);
-
-    await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
-    await view.user.click(screen.getByRole('button', { name: 'Cancel' }));
-    const afterCancel = screen.queryByRole('dialog');
-    await view.user.click(screen.getByRole('button', { name: 'Add a repertoire' }));
-    await view.user.keyboard('{Escape}');
-    const afterEscape = screen.queryByRole('dialog');
-    await view.user.click(screen.getByRole('button', { name: 'Add a repertoire' }));
-    await view.user.click(screen.getByRole('button', { name: 'Close' }));
-
-    expect({
-      afterCancel,
-      afterEscape,
-      afterClose: screen.queryByRole('dialog'),
-      sent: api.requestsTo('POST', '/api/repertoires'),
-    }).toEqual({ afterCancel: null, afterEscape: null, afterClose: null, sent: [] });
-  });
-
-  it('should show the error and keep the dialog open if creating fails', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    api.failRoute('POST', '/api/repertoires', 500, { error: 'database is locked' });
-    const view = renderScreen(<HomeScreen />);
-
-    await view.user.click(await screen.findByRole('button', { name: 'Add a repertoire' }));
-    await view.user.type(screen.getByPlaceholderText('Sicilian Najdorf'), 'Caro-Kann');
-    await view.user.click(screen.getByRole('button', { name: 'Create and start building' }));
-
-    await screen.findByText('database is locked');
-    expect({
-      dialog: within(screen.getByRole('dialog')).getByRole('heading').textContent,
-      saved: await api.read.repertoires(),
-    }).toEqual({ dialog: 'Add a repertoire', saved: [] });
-  });
-
-  it('should show the coverage of each started repertoire', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    await api.seed.settings({ onboarded: true });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4');
-    await api.seed.repertoire('black', 'Sicilian');
-    api.overrideRoute('GET', '/api/repertoires', async (request) => {
-      const response = await api.forward(request);
-      const list = (await response.json()) as { name: string }[];
-      return Response.json(list.map((item) => (item.name === 'Italian' ? { ...item, coverage: 0.42 } : item)));
-    });
-
-    renderScreen(<HomeScreen />);
-
-    const italian = await screen.findByRole('link', { name: /Italian/ });
-    const sicilian = screen.getByRole('link', { name: /Sicilian/ });
-    await within(italian).findByText('42%');
-    expect({
-      italian: within(italian).getByRole('progressbar', { name: 'Complete' }).getAttribute('aria-valuenow'),
-      sicilian: within(sicilian).getByRole('progressbar', { name: 'Complete' }).getAttribute('aria-valuenow'),
-      href: italian.getAttribute('href'),
-    }).toEqual({ italian: '42', sicilian: '0', href: routes.repertoire(white.id) });
-  });
 });
-
-function ringOf(container: HTMLElement): { now: string | null; max: string | null; caption: string | null } {
-  const ring = within(container).getByRole('meter', { name: 'Daily goal' });
-  return {
-    now: ring.getAttribute('aria-valuenow'),
-    max: ring.getAttribute('aria-valuemax'),
-    caption: within(ring).getByText(/Daily goal|Goal reached/).textContent,
-  };
-}

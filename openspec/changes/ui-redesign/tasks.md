@@ -82,7 +82,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   was not found`; logic: `game-view.test.ts` (3 tests).
 - [x] Train tab (`/games/train` under `GamesLayout`, restyled per `Train.dc.html`): `should show the train overview
   under the My games tabs` (existing), `should link to the Games tab if there are no games`.
-- [ ] Home "Today" (header, Opening review card, Train from my games card, repertoire rows, recent games; delete the
+- [x] Home "Today" (header, Opening review card, Train from my games card, repertoire rows, recent games; delete the
   hero, checkerboard, `daily-ring.*` and `lib/practice-hero.ts`): `should show the goal and streak of today`, `should
   split the due moves between White and Black openings`, `should say all caught up with the next review`, `should
   invite a user without moves to build their first lines` (existing), `should show the positions to train and the

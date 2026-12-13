@@ -2,7 +2,7 @@
 
 ## Walking skeleton
 
-- [ ] Create `TimedMove` and `timeUsageFacts` in `apps/server/src/domain/coach/time-usage.ts` (body returns `undefined`), add the optional `timeUsage` to `ChatPromptInput` and place it after the speed line in `chatPrompt` (`apps/server/src/domain/coach/prompts.ts`), and have `game-chat.ts` build my `TimedMove`s from the PGN (`myTimedMoves`) and pass `timeUsageFacts(...)` as `timeUsage`. Done when `pnpm check` is green with no new tests.
+- [x] Create `TimedMove` and `timeUsageFacts` in `apps/server/src/domain/coach/time-usage.ts` (body returns `undefined`), add the optional `timeUsage` to `ChatPromptInput` and place it after the speed line in `chatPrompt` (`apps/server/src/domain/coach/prompts.ts`), and have `game-chat.ts` build my `TimedMove`s from the PGN (`myTimedMoves`) and pass `timeUsageFacts(...)` as `timeUsage`. Done when `pnpm check` is green with no new tests.
 
 ## Behaviour
 

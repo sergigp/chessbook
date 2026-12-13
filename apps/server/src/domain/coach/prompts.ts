@@ -165,6 +165,8 @@ export interface ChatPromptInput {
   /** the move that led to the position, with the position it was played from */
   readonly lastMove?: ChatLastMove | undefined;
   readonly question: string;
+  /** the think-time block, placed after the speed line */
+  readonly timeUsage?: string | undefined;
 }
 
 /** A question about the position on the board. */
@@ -173,6 +175,7 @@ export function chatPrompt(input: ChatPromptInput): string {
   return [
     POSITION_ROLE + DATA_NOTICE,
     speedContext(input.game),
+    input.timeUsage,
     `Current position the user is viewing (FEN): ${input.epd}`,
     `The SAME position, decoded so you never have to read the FEN — trust this exactly:\n${pieceList(input.epd)}`,
     input.positionFacts && `Engine analysis of the CURRENT position:\n${input.positionFacts}`,

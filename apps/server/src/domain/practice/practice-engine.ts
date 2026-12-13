@@ -50,12 +50,13 @@ export function buildQueue(
   graphs: readonly PracticeGraph[],
   cards: ReadonlyMap<string, SrsCard>,
   now: Date,
-  { limit }: QueueOptions,
+  { limit, moveIds, includeNotDue }: QueueOptions,
 ): PendingCard[] {
   return graphs
     .flatMap((graph) =>
       ownMoves(graph)
-        .filter((move) => isDue(cards.get(move.id), now))
+        .filter((move) => moveIds === undefined || moveIds.has(move.id))
+        .filter((move) => includeNotDue === true || isDue(cards.get(move.id), now))
         .map((move) => ({ move, graph, incidence: moveIncidence(graph, move) })),
     )
     .toSorted((a, b) => b.incidence - a.incidence)

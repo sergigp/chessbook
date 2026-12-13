@@ -1,4 +1,5 @@
 import { validator } from './validator';
+import { playLine } from '@chessbook/domain/chess/position';
 import { Line } from '@chessbook/domain/chess/line';
 import { Uci } from '@chessbook/domain/chess/uci';
 import type { SessionFinished, SessionNotFound } from '../../domain/practice/errors';
@@ -28,7 +29,7 @@ const StartSessionRequest = z.object({
   repertoireId: RepertoireId.optional(),
   mode: PracticeMode.optional(),
   all: z.boolean().optional(),
-  line: Line.optional(),
+  line: Line.refine((line) => playLine(line) !== undefined, 'Illegal line').optional(),
 });
 
 const SessionParam = z.object({ id: PracticeSessionId });

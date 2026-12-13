@@ -27,7 +27,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   move it met`, `should describe a game that left the repertoire without a mistake or gap`, `should describe a game
   that stayed in the repertoire`, `should list a game no repertoire reviewed without where it left`, `should ignore
   games of a previous username in the game list`, `should list no games if none is stored`.
-- [ ] Practise one line (`line` on session start): `should practise every move of a line with all`, `should practise
+- [x] Practise one line (`line` on session start): `should practise every move of a line with all`, `should practise
   only the due moves of a line`, `should finish at once if the line is not in the repertoire`, `should fail to start if
   the line is illegal`.
 - [ ] Route table and old URLs: switch `routes.ts` and `app-routes.tsx` to the new route table (remove the old

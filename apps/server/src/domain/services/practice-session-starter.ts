@@ -5,6 +5,7 @@ import type { PracticeStep } from '@chessbook/domain/practice/practice-step';
 import type { RepertoireNotFound } from '../repertoire/errors';
 import type { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import { Result } from 'better-result';
+import { lineMoveIds } from '../practice/line-scope';
 import { dayOf } from '../practice/daily-activity';
 import { buildQueue, startPractice, type RandomSource } from '../practice/practice-engine';
 import { createPracticeSession } from '../practice/practice-session';
@@ -56,7 +57,12 @@ export function createPracticeSessionStarter(deps: {
         const settings = settingsOrDefaults(await deps.settings.get());
         const now = deps.clock.now();
         const limit = request.all ? undefined : await remainingGoal(deps.activity, settings.dailyGoal, now);
-        const queue = buildQueue(scope.graphs, scope.cards, now, { limit });
+        const { line } = request;
+        const queue = buildQueue(scope.graphs, scope.cards, now, {
+          limit,
+          moveIds: line && new Set(scope.graphs.flatMap((graph) => [...lineMoveIds(graph, line)])),
+          includeNotDue: line !== undefined && request.all === true,
+        });
         const side = scope.repertoires[0]?.side ?? 'white';
         const mode = request.mode ?? settings.practiceMode;
         const state = startPractice(

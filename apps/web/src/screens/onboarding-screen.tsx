@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Uci } from '@chessbook/domain/chess/uci';
-import { Breadcrumb } from '../components/breadcrumb';
 import { routes } from '../routes';
 import { useSettings, useUpdateSettings } from '../queries/settings';
 import { plural } from '../lib/plural';
@@ -32,9 +31,6 @@ export function OnboardingScreen() {
 
   return (
     <>
-      <Breadcrumb
-        items={[{ label: 'Getting started' }, { label: step === 'rating' ? 'Step 1 of 2' : 'Step 2 of 2' }]}
-      />
       {step === 'rating' ? (
         <div className={styles.center}>
           <div className={styles.card}>

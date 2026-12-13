@@ -20,7 +20,7 @@ export interface RenderScreenOptions {
   readonly route?: string;
   /** route pattern the element is mounted at (gives it `useParams`), default '*' */
   readonly path?: string;
-  /** render inside the app shell (top bar, breadcrumb slot); default false */
+  /** render inside the app shell (sidebar); default false */
   readonly shell?: boolean;
   /** extra routes, e.g. `{ '/': <p>Home</p> }` to see where a screen navigates */
   readonly routes?: Readonly<Record<string, ReactNode>>;

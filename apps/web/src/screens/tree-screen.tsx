@@ -8,7 +8,6 @@ import { TreeBranch } from '../components/browse/tree-branch';
 import { TreeLegend } from '../components/browse/tree-legend';
 import { TrimBranchDialog, type TrimFollowUp } from '../components/browse/trim-branch-dialog';
 import { BackHomeButton } from '../components/back-home-button';
-import { Breadcrumb } from '../components/breadcrumb';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { Segmented } from '../components/ui/segmented';
@@ -85,11 +84,9 @@ export function TreeScreen() {
       return next;
     });
 
-  const breadcrumb = <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'Tree' }]} />;
   if (repertoires.isSuccess && !selected) {
     return (
       <>
-        {breadcrumb}
         <EmptyState
           title="No repertoires yet"
           description="Add a repertoire on the home screen to see its tree here."
@@ -101,7 +98,6 @@ export function TreeScreen() {
 
   return (
     <>
-      {breadcrumb}
       <TrimBranchDialog
         trim={confirming ? trim : undefined}
         pending={removeBranch.isPending}

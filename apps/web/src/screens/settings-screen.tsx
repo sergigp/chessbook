@@ -3,7 +3,6 @@ import type { PracticeMode } from '@chessbook/domain/practice/practice-mode';
 import { Username } from '@chessbook/domain/settings/username';
 import type { AnimationSpeed } from '@chessbook/domain/settings/animation-speed';
 import type { PauseAfterMove } from '@chessbook/domain/settings/pause-after-move';
-import { Breadcrumb } from '../components/breadcrumb';
 import { useResetPractice } from '../queries/practice';
 import { useSettings, useUpdateSettings } from '../queries/settings';
 import { CoverageDepthPicker } from '../components/repertoire/coverage-depth-picker';
@@ -73,7 +72,6 @@ export function SettingsScreen() {
 
   return (
     <div className={`${page.page} ${page.narrow}`}>
-      <Breadcrumb items={[{ label: 'Settings' }]} />
       <h1 className={page.title}>Settings</h1>
 
       <Card title="Your rating">

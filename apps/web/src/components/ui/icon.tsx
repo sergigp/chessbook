@@ -1,6 +1,14 @@
 import type { SVGProps } from 'react';
 
 const PATHS = {
+  home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" />,
+  games: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 9h10M7 13h10M7 17h6" />
+    </>
+  ),
+  settings: <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4" />,
   'chevron-right': <path d="M9 6l6 6-6 6" />,
   'chevron-left': <path d="M15 6l-6 6 6 6" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,

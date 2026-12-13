@@ -161,23 +161,6 @@ describe('RepertoireScreen', () => {
     });
   });
 
-  it('should show the repertoire in the breadcrumb of its settings', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    const white = await api.seed.repertoire('white', 'Italian');
-    renderScreen(<RepertoireScreen />, { route: routes.repertoireSettings(white.id), path: SETTINGS, shell: true });
-
-    const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
-    await within(breadcrumb).findByRole('link', { name: 'Italian' });
-
-    expect({
-      crumbs: within(breadcrumb)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-      link: within(breadcrumb).getByRole('link', { name: 'Italian' }).getAttribute('href'),
-      selected: screen.getByRole('tab', { selected: true }).textContent,
-    }).toEqual({ crumbs: ['Italian', 'Settings'], link: routes.repertoire(white.id), selected: 'Settings' });
-  });
-
   it('should rename the repertoire', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     const white = await api.seed.repertoire('white', 'Italian');

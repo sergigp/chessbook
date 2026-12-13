@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
-import { Breadcrumb } from '../components/breadcrumb';
 import { BoardLayout } from '../components/board/board-layout';
 import { Chessboard } from '../components/board/chessboard';
 import { SidePanel } from '../components/board/side-panel';
@@ -45,7 +44,6 @@ export function GamesScreen() {
 
   return (
     <>
-      <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'My games' }]} />
       <BoardLayout
         board={
           <Chessboard

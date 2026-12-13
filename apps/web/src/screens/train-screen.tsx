@@ -1,4 +1,3 @@
-import { Breadcrumb } from '../components/breadcrumb';
 import { TrainOverviewPanel } from '../components/train/train-overview-panel';
 import { TrainSessionView } from '../components/train/train-session-view';
 import { useSettings } from '../queries/settings';
@@ -11,12 +10,10 @@ export function TrainScreen() {
   const overview = useTrainOverview();
   const session = useStartTrainSession();
   const { settings } = useSettings();
-  const breadcrumb = <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'Train' }]} />;
 
   if (session.data) {
     return (
       <>
-        {breadcrumb}
         <TrainSessionView
           key={session.submittedAt}
           session={session.data}
@@ -28,7 +25,6 @@ export function TrainScreen() {
   }
   return (
     <>
-      {breadcrumb}
       <div className={`${styles.page} ${styles.narrow}`}>
         <header className={styles.header}>
           <h1 className={styles.title}>Train</h1>

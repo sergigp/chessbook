@@ -3,7 +3,6 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { PracticeMode } from '@chessbook/domain/practice/practice-mode';
 import { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import { z } from 'zod';
-import { Breadcrumb } from '../components/breadcrumb';
 import { useRefreshPracticeCounts } from '../queries/practice';
 import { useRepertoires } from '../queries/repertoires';
 import { routes } from '../routes';
@@ -66,12 +65,10 @@ export function PracticeScreen() {
       state: { restart: Date.now() } satisfies RestartState,
     });
 
-  const breadcrumb = <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'Practice' }]} />;
   // the server applies the saved mode when the URL has none, so wait for settings only to read pause/animation
-  if (!loaded && !sessionId) return breadcrumb;
+  if (!loaded && !sessionId) return null;
   return (
     <>
-      {breadcrumb}
       <PracticeSessionView
         key={sessionKey}
         sessionId={sessionId}

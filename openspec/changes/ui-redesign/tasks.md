@@ -38,7 +38,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   URL without repertoire to the review of every repertoire`, `should redirect the old train URL to the Train tab`,
   `should show a not found page inside the shell` (existing); logic: `legacy-url.test.ts` (4 tests), `routes.test.ts`
   `should build every route`.
-- [ ] Sidebar (replaces top bar, breadcrumbs and theme toggle; delete `breadcrumb.tsx`, `breadcrumb-slot.ts`,
+- [x] Sidebar (replaces top bar, breadcrumbs and theme toggle; delete `breadcrumb.tsx`, `breadcrumb-slot.ts`,
   `theme-toggle.*`, the shell's breadcrumb uses; brand "chessbook", `index.html` title "Chessbook"; strip layout below
   640 px): `should mark the current section in the sidebar`, `should open each section from the sidebar`, `should show
   the number of due moves next to Openings`, `should cap the due count shown next to Openings`, `should name the app

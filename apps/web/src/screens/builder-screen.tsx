@@ -1,7 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Uci } from '@chessbook/domain/chess/uci';
-import { Breadcrumb } from '../components/breadcrumb';
 import { routes } from '../routes';
 import { formatPercent } from '../lib/percent';
 import { parseLineParam } from '../lib/line-param';
@@ -46,20 +45,6 @@ export function BuilderScreen() {
   const data = overview.data;
   return (
     <>
-      <Breadcrumb
-        items={[
-          { label: data?.name ?? 'Repertoire', to: routes.repertoire(id) },
-          { label: 'Build' },
-          {
-            label:
-              data?.coverage === undefined
-                ? data?.updating
-                  ? 'Calculating…'
-                  : ''
-                : `${formatPercent(data.coverage)} complete`,
-          },
-        ].filter((item) => item.label !== '')}
-      />
       {data && (
         <BuilderView
           repertoireId={id}

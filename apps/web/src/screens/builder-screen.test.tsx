@@ -191,21 +191,6 @@ describe('BuilderScreen', () => {
       }).toEqual({ title: 'Choose your first move', moves: 'Starting position' });
     });
 
-    it('should show the repertoire and its coverage in the breadcrumb', async () => {
-      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
-      const white = await api.seed.repertoire('white', 'Italian');
-      await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-      renderScreen(<BuilderScreen />, { route: routes.build(white.id), path: PATH, shell: true });
-
-      const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' });
-      const coverage = await within(crumbs).findByText(/complete$/);
-
-      expect({
-        coverage: coverage.textContent,
-        repertoire: within(crumbs).getByRole('link', { name: 'Italian' }).getAttribute('href'),
-      }).toEqual({ coverage: '2% complete', repertoire: routes.repertoire(white.id) });
-    });
-
     it('should offer to go home if the repertoire does not exist', async () => {
       await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
       const view = renderScreen(<BuilderScreen />, {

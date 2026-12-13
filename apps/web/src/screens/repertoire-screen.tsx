@@ -1,5 +1,4 @@
 import { useMatch, useNavigate, useParams } from 'react-router';
-import { Breadcrumb } from '../components/breadcrumb';
 import { paths, routes } from '../routes';
 import { plural } from '../lib/plural';
 import { SideIcon } from '../components/ui/side-icon';
@@ -44,12 +43,6 @@ export function RepertoireScreen() {
 
   return (
     <div className={page.page}>
-      <Breadcrumb
-        items={[
-          { label: data?.name ?? 'Repertoire', to: tab === 'settings' ? routes.repertoire(id) : undefined },
-          ...(tab === 'settings' ? [{ label: 'Settings' }] : []),
-        ]}
-      />
       <header className={page.header}>
         {data ? <SideIcon side={data.side} size={52} /> : <Skeleton width={52} height={52} shape="block" />}
         <div className={page.headerText}>

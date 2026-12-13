@@ -1,6 +1,6 @@
-import type { Epd } from '@chessbook/domain/chess/epd';
-import type { Score } from '@chessbook/domain/chess/score';
-import type { Side } from '@chessbook/domain/chess/side';
+import type { Epd } from './epd';
+import type { Score } from './score';
+import type { Side } from './side';
 import {
   materialAfterLine,
   materialBalance,

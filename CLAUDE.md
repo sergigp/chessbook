@@ -14,7 +14,7 @@ packages: `PLAN.md` — read the sections for your work package before coding.
 ## Layout
 - `packages/domain` — Zod schemas/types/errors shared by server and web + pure chess helpers (`chess/position.ts`).
   Import concrete files: `@chessbook/domain/chess/epd`. No barrels.
-- `apps/server` — Hono + Kysely/better-sqlite3. `src/main.ts` composition root, `application/http/*` routers,
+- `apps/server` — Hono + Kysely/better-sqlite3. `src/main.ts` composition root, `application/http/*` routers, `application/tasks/*` background worker + scheduler,
   `domain/` pure logic + `domain/services/` use cases, `infrastructure/repositories/` ports + implementations,
   `infrastructure/testing/` hand-written fakes, `infrastructure/shared/` db/clock/ids/rate limiter.
 - `apps/web` — Vite + React 19, react-router, TanStack Query, typed `hono/client` (`src/api/http.ts`), CSS modules
@@ -49,8 +49,8 @@ node --import ./apps/server/node_modules/tsx/dist/esm/index.mjs smoke-tests/stub
 echo $! >"$RUN/pids"
 until grep -q CHESSCOM_API_URL= "$RUN/stub.log"; do sleep 0.2; done
 PORT=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
-(cd apps/server && exec env -u LICHESS_TOKEN -u LICHESS_USERNAME -u CHESSCOM_USERNAME -u STOCKFISH_PATH \
-  $(grep _URL= "$RUN/stub.log") PORT=$PORT HOST=127.0.0.1 DATABASE_PATH="$RUN/chessbook.sqlite" \
+(cd apps/server && exec env -u LICHESS_TOKEN -u LICHESS_USERNAME -u CHESSCOM_USERNAME -u STOCKFISH_PATH -u COACH_MODEL \
+  $(grep _URL= "$RUN/stub.log") CLAUDE_PATH="$PWD/../../smoke-tests/stubs/claude" ANALYSIS_DEPTH=8 PORT=$PORT HOST=127.0.0.1 DATABASE_PATH="$RUN/chessbook.sqlite" \
   WEB_DIST_DIR="$PWD/../web/dist" node --import tsx src/main.ts >"$RUN/server.log" 2>&1) &
 echo $! >>"$RUN/pids"
 until curl -sf "http://127.0.0.1:$PORT/api/settings" >/dev/null; do sleep 0.2; done
@@ -58,6 +58,8 @@ echo "app on http://127.0.0.1:$PORT (pages and /api), pids and logs in $RUN"
 # when done, with the path printed above: kill $(cat <RUN>/pids); rm -rf <RUN>
 ```
 
+- `CLAUDE_PATH` points at the smoke suite's stub of the Claude CLI (canned answers): never let a check call the real
+  `claude`, it spends the developer's subscription.
 - Seed and reset through the API only, never by writing SQLite. A fresh database has the two default repertoires and
   `onboarded: false`: `PATCH /api/settings {"onboarded":true}`, `POST /api/repertoires {"name","side"}`,
   `POST /api/repertoires/:id/import {"pgn"}`, `DELETE /api/repertoires/:id` (`smoke-tests/helpers/api.ts` `reset()`).

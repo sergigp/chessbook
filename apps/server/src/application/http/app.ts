@@ -1,6 +1,7 @@
 import { Hono, type ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { SettingsManager } from '../../domain/services/settings-manager';
+import { analysisRouter } from './analysis';
 import { gamesRouter, type GamesRouterDeps } from './games';
 import { importsRouter, type ImportsRouterDeps } from './imports';
 import { positionsRouter, type PositionsRouterDeps } from './positions';
@@ -28,7 +29,8 @@ export function createApp(deps: AppDeps) {
     .route('/positions', positionsRouter(deps.positions))
     .route('/practice', practiceRouter(deps.practice))
     .route('/games', gamesRouter(deps.games))
-    .route('/train', trainRouter(deps.train));
+    .route('/train', trainRouter(deps.train))
+    .route('/analysis', analysisRouter(deps.games));
   app.onError(errorHandler());
   return app;
 }

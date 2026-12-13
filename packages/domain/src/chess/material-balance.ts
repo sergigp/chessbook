@@ -1,6 +1,6 @@
-import type { Epd } from '@chessbook/domain/chess/epd';
-import { playUci, type PlayedMove } from '@chessbook/domain/chess/position';
-import type { Side } from '@chessbook/domain/chess/side';
+import type { Epd } from './epd';
+import { playUci, type PlayedMove } from './position';
+import type { Side } from './side';
 
 export type PieceRole = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen';
 

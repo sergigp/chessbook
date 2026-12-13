@@ -1,3 +1,5 @@
+import type { MoveClassification } from '@chessbook/domain/games/move-classification';
+import { CLASSIFICATION_GLYPHS } from '../../lib/analysis-labels';
 import { toMoveRows, type MoveCell } from '../../lib/move-rows';
 import styles from './move-list.module.css';
 
@@ -16,6 +18,8 @@ export interface MoveListProps {
   readonly eco?: string;
   /** ply the line starts from, default 0 */
   readonly startPly?: number;
+  /** classification of moves by the ply after them (1 = White's first move): flagged ones get `?!`, `?`, `??` */
+  readonly annotations?: ReadonlyMap<number, MoveClassification>;
 }
 
 /**
@@ -23,7 +27,16 @@ export interface MoveListProps {
  *
  * @example <MoveList sans={['e4', 'e5', 'Nf3']} currentPly={ply} onSelectPly={setPly} openingName="King's Knight Opening" />
  */
-export function MoveList({ sans, currentPly, onSelectPly, placeholder, openingName, eco, startPly }: MoveListProps) {
+export function MoveList({
+  sans,
+  currentPly,
+  onSelectPly,
+  placeholder,
+  openingName,
+  eco,
+  startPly,
+  annotations,
+}: MoveListProps) {
   const rows = toMoveRows(sans, { placeholder, startPly });
   const cell = (move: MoveCell | undefined) => {
     if (!move) return <span className={styles.ellipsis}>…</span>;
@@ -35,6 +48,18 @@ export function MoveList({ sans, currentPly, onSelectPly, placeholder, openingNa
       );
     }
     const current = move.ply === currentPly;
+    const classification = annotations?.get(move.ply);
+    const glyph = classification && CLASSIFICATION_GLYPHS[classification];
+    const text = glyph ? (
+      <>
+        {move.san}
+        <span className={styles.glyph} data-classification={classification}>
+          {glyph}
+        </span>
+      </>
+    ) : (
+      move.san
+    );
     return onSelectPly ? (
       <button
         type="button"
@@ -42,11 +67,11 @@ export function MoveList({ sans, currentPly, onSelectPly, placeholder, openingNa
         aria-current={current ? 'step' : undefined}
         onClick={() => onSelectPly(move.ply)}
       >
-        {move.san}
+        {text}
       </button>
     ) : (
       <span className={styles.move} aria-current={current ? 'step' : undefined}>
-        {move.san}
+        {text}
       </span>
     );
   };

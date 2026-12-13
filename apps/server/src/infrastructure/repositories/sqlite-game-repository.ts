@@ -1,6 +1,7 @@
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
 import { Game } from '../../domain/games/game';
 import type { GameId } from '../../domain/games/game-id';
+import type { GameSummary } from '../../domain/games/game-summary';
 import type { Database } from '../shared/database';
 import type { DatabaseSchema } from '../shared/database-schema';
 import { chunks } from '../shared/chunks';
@@ -8,6 +9,8 @@ import { chunks } from '../shared/chunks';
 export interface GameRepository {
   /** Every stored game, newest first. */
   list(): Promise<Game[]>;
+  /** Every stored game without its PGN and review, newest first. */
+  summaries(): Promise<GameSummary[]>;
   findById(id: GameId): Promise<Game | undefined>;
   /** Most recently played game of a source played by `username` (case-insensitive). */
   findLatest(source: GameSourceName, username: string): Promise<Game | undefined>;
@@ -20,6 +23,15 @@ export function createSqliteGameRepository(db: Database): GameRepository {
   const base = () => db.selectFrom('game').selectAll().orderBy('played_at', 'desc').orderBy('id', 'desc');
   return {
     list: async () => (await base().execute()).map(toGame),
+    summaries: async () =>
+      (
+        await db
+          .selectFrom('game')
+          .select(['id', 'source', 'played_at', 'my_side', 'white', 'black'])
+          .orderBy('played_at', 'desc')
+          .orderBy('id', 'desc')
+          .execute()
+      ).map(toSummary),
     findById: async (id) => {
       const row = await base().where('id', '=', id).executeTakeFirst();
       return row && toGame(row);
@@ -62,6 +74,19 @@ function toGame(row: DatabaseSchema['game']): Game {
     timeClass: row.time_class,
     pgn: row.pgn,
     review: reviewOf(row),
+  });
+}
+
+function toSummary(
+  row: Pick<DatabaseSchema['game'], 'id' | 'source' | 'played_at' | 'my_side' | 'white' | 'black'>,
+): GameSummary {
+  return Game.pick({ id: true, source: true, playedAt: true, mySide: true, white: true, black: true }).parse({
+    id: row.id,
+    source: row.source,
+    playedAt: row.played_at,
+    mySide: row.my_side,
+    white: row.white,
+    black: row.black,
   });
 }
 

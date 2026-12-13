@@ -4,7 +4,7 @@ import { Uci } from '@chessbook/domain/chess/uci';
 import { isSolved } from '@chessbook/domain/train/train-grade';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import { formatEngineLine } from '../lib/engine-line';
-import { mistakeReason, mistakeReasonText } from '../lib/mistake-reason';
+import { mistakeReason, mistakeReasonText } from '@chessbook/domain/chess/mistake-reason';
 import { toScore } from '../lib/to-score';
 import { mistakeScoresLabel } from '../lib/train-copy';
 import { positionGrade } from '../lib/train-grade';

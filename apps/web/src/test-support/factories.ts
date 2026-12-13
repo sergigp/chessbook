@@ -3,6 +3,7 @@ import { playLine } from '@chessbook/domain/chess/position';
 import { San } from '@chessbook/domain/chess/san';
 import { Uci } from '@chessbook/domain/chess/uci';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
+import { GameAnalysisResponse } from '@chessbook/domain/games/game-analysis-response';
 import { GameListItem } from '@chessbook/domain/games/game-list-item';
 import { PracticeStep } from '@chessbook/domain/practice/practice-step';
 import { RepertoireSummary } from '@chessbook/domain/repertoire/repertoire-summary';
@@ -148,6 +149,56 @@ export function aGameListItem(overrides: Partial<z.input<typeof GameListItem>> =
     moves: ['e2e4', 'e7e5', 'f1c4'],
     sanMoves: ['e4', 'e5', 'Bc4'],
     offBook: { kind: 'mistake', repertoireId: 'rep-white', ply: 2, expectedUci: 'g1f3', expectedSan: 'Nf3' },
+    ...overrides,
+  });
+}
+
+/**
+ * A finished analysis of `aGameListItem()` (1.e4 e5 2.Bc4, me White): 2.Bc4 is a blunder (55 → 30), Nf3 was best.
+ */
+export function aGameAnalysis(overrides: Partial<z.input<typeof GameAnalysisResponse>> = {}): GameAnalysisResponse {
+  const position = (winWhite: number, bestUci?: string) => ({
+    score: { cp: 0 },
+    winWhite,
+    ...(bestUci && { bestUci }),
+  });
+  return GameAnalysisResponse.parse({
+    status: 'done',
+    result: {
+      depth: 16,
+      engine: 'Stockfish 17',
+      accuracy: { white: 71.5, black: 96 },
+      counts: {
+        white: { blunders: 1, mistakes: 0, inaccuracies: 0 },
+        black: { blunders: 0, mistakes: 0, inaccuracies: 0 },
+      },
+      positions: [position(52, 'e2e4'), position(55, 'e7e5'), position(55, 'g1f3'), position(30)],
+      moves: [
+        { san: 'e4', uci: 'e2e4', classification: 'best', accuracy: 100 },
+        { san: 'e5', uci: 'e7e5' },
+        { san: 'Bc4', uci: 'f1c4', classification: 'blunder', accuracy: 43 },
+      ],
+      flagged: [
+        {
+          ply: 2,
+          side: 'white',
+          san: 'Bc4',
+          uci: 'f1c4',
+          classification: 'blunder',
+          winBefore: 55,
+          winAfter: 30,
+          bestSan: 'Nf3',
+          bestUci: 'g1f3',
+          facts: {
+            bestLine: ['Nf3', 'Nc6'],
+            alternatives: [],
+            criticality: 'only-move',
+            refutation: ['Nf6', 'd3'],
+            reason: 'Loses a bishop',
+          },
+        },
+      ],
+    },
     ...overrides,
   });
 }

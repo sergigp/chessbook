@@ -18,6 +18,8 @@ export interface GameSynchronizerDeps {
   readonly games: GameRepository;
   readonly settings: SettingsRepository;
   readonly reviewer: GameReviewer;
+  /** called after games were stored (wakes the analysis worker) */
+  readonly onGamesStored?: (() => void) | undefined;
 }
 
 interface SourceOutcome {
@@ -29,21 +31,30 @@ interface SourceOutcome {
 export interface GameSynchronizer {
   /**
    * Fetches games newer than the latest stored one of the username from every source with a configured username, stores the new ones
-   * and re-reviews all stored games. A failing source is reported in `errors` without failing the others.
+   * and re-reviews all stored games. A failing source is reported in `errors` without failing the others. A sync asked
+   * for while one runs joins it.
    */
   sync(): Promise<Result<SyncReport, NoUsernameConfigured>>;
 }
 
 export function createGameSynchronizer(deps: GameSynchronizerDeps): GameSynchronizer {
+  const state: { running?: Promise<Result<SyncReport, NoUsernameConfigured>> } = {};
+  const syncOnce = async (): Promise<Result<SyncReport, NoUsernameConfigured>> => {
+    const targets = configuredSources(deps.sources, settingsOrDefaults(await deps.settings.get()));
+    if (targets.length === 0) {
+      return Result.err(new NoUsernameConfigured({ message: 'Configure a Lichess or Chess.com username first' }));
+    }
+    const outcomes = await Promise.all(targets.map(({ source, username }) => syncSource(deps, source, username)));
+    const counts = await deps.reviewer.reviewAll();
+    if (outcomes.some((outcome) => outcome.added > 0)) deps.onGamesStored?.();
+    return Result.ok(toReport(outcomes, counts));
+  };
   return {
-    sync: async () => {
-      const targets = configuredSources(deps.sources, settingsOrDefaults(await deps.settings.get()));
-      if (targets.length === 0) {
-        return Result.err(new NoUsernameConfigured({ message: 'Configure a Lichess or Chess.com username first' }));
-      }
-      const outcomes = await Promise.all(targets.map(({ source, username }) => syncSource(deps, source, username)));
-      const counts = await deps.reviewer.reviewAll();
-      return Result.ok(toReport(outcomes, counts));
+    sync: () => {
+      state.running ??= syncOnce().finally(() => {
+        state.running = undefined;
+      });
+      return state.running;
     },
   };
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { San } from '../chess/san';
 import { Side } from '../chess/side';
 import { Uci } from '../chess/uci';
+import { AnalysisListSummary } from './analysis-list-summary';
 import { GameSourceName } from './game-source';
 import { OffBook } from './off-book';
 
@@ -21,5 +22,7 @@ export const GameListItem = z.object({
   sanMoves: z.array(San),
   /** absent when no repertoire of my side reviewed the game */
   offBook: OffBook.optional(),
+  /** absent for a game outside the analysis backlog that nobody asked to analyse */
+  analysis: AnalysisListSummary.optional(),
 });
 export type GameListItem = z.infer<typeof GameListItem>;

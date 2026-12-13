@@ -57,7 +57,7 @@ export function createLichessGameSource(options: LichessGameSourceOptions = {}):
           max: String(max),
           pgnInJson: 'true',
           opening: 'false',
-          clocks: 'false',
+          clocks: 'true',
           evals: 'true',
           // incremental syncs take the oldest games first so a backlog over `max` is caught up on the next sync
           ...(from === undefined ? {} : { since: String(from), sort: 'dateAsc' }),

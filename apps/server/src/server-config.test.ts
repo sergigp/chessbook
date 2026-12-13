@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DATABASE_PATH, DEFAULT_WEB_DIST_DIR, parseServerConfig, type ServerConfig } from './server-config';
+import {
+  DEFAULT_DATABASE_PATH,
+  DEFAULT_ENGINE_CONFIG,
+  DEFAULT_WEB_DIST_DIR,
+  parseServerConfig,
+  type ServerConfig,
+} from './server-config';
 
 describe('server config', () => {
   it('should default every setting', () => {
@@ -22,6 +28,11 @@ describe('server config', () => {
       CHESSCOM_USERNAME: 'hero',
       LICHESS_USERNAME: 'villain',
       STOCKFISH_PATH: '/usr/bin/stockfish',
+      ANALYSIS_DEPTH: '18',
+      ENGINE_WORKERS: '2',
+      ENGINE_THREADS: '4',
+      CLAUDE_PATH: '/opt/claude',
+      COACH_MODEL: 'sonnet',
       LICHESS_EXPLORER_URL: 'http://127.0.0.1:9001',
       LICHESS_API_URL: 'http://127.0.0.1:9002/',
       CHESSCOM_API_URL: 'https://chesscom.test/base//',
@@ -36,6 +47,8 @@ describe('server config', () => {
       chesscomUsername: 'hero',
       lichessUsername: 'villain',
       stockfishPath: '/usr/bin/stockfish',
+      engine: { depth: 18, workers: 2, threads: 4 },
+      coach: { claudePath: '/opt/claude', model: 'sonnet' },
       urls: {
         lichessExplorer: 'http://127.0.0.1:9001',
         lichessApi: 'http://127.0.0.1:9002',
@@ -54,6 +67,12 @@ describe('server config', () => {
 
   it('should fail if the port is out of range', () => {
     expect(() => parseServerConfig({ PORT: '65536' })).toThrow('Invalid environment: PORT must be a port number');
+  });
+
+  it('should fail if an engine setting is out of range', () => {
+    expect(() => parseServerConfig({ ANALYSIS_DEPTH: '0', ENGINE_WORKERS: 'two' })).toThrow(
+      'Invalid environment: ANALYSIS_DEPTH must be a whole number from 1 to 30; ENGINE_WORKERS must be a whole number from 1 to 8',
+    );
   });
 
   it('should fail if a service URL is not an http URL', () => {
@@ -75,6 +94,8 @@ function defaultConfig(): ServerConfig {
     chesscomUsername: undefined,
     lichessUsername: undefined,
     stockfishPath: undefined,
+    engine: DEFAULT_ENGINE_CONFIG,
+    coach: { claudePath: 'claude', model: undefined },
     urls: {
       lichessExplorer: 'https://explorer.lichess.ovh',
       lichessApi: 'https://lichess.org',

@@ -109,6 +109,38 @@ const EXPECTED_SCHEMA: ExpectedSchema = {
     scheduled_days: 'not null',
   },
   train_review_log: { id: 'not null', epd: 'not null', grade: 'not null', answered_at: 'not null' },
+  game_analysis: {
+    game_id: 'not null',
+    version: 'not null',
+    status: 'not null',
+    requested_at: 'nullable',
+    updated_at: 'not null',
+    error: 'nullable',
+    accuracy_white: 'nullable',
+    accuracy_black: 'nullable',
+    counts_json: 'nullable',
+    result_json: 'nullable',
+  },
+  game_coach_text: {
+    game_id: 'not null',
+    ply: 'not null',
+    status: 'not null',
+    text: 'nullable',
+    model: 'nullable',
+    prompt_version: 'not null',
+    requested_at: 'nullable',
+    error: 'nullable',
+    updated_at: 'not null',
+  },
+  game_chat: { game_id: 'not null', session_id: 'not null' },
+  game_chat_message: {
+    id: 'not null',
+    game_id: 'not null',
+    ply: 'not null',
+    role: 'not null',
+    text: 'not null',
+    created_at: 'not null',
+  },
 };
 
 const MIGRATION_NAMES = Object.keys(migrations).sort();
@@ -147,7 +179,9 @@ describe('database', () => {
       // 0003_line_depth drops the cached analyses
       expect(await rowsOf(db, Object.keys(seeded))).toEqual({
         ...seeded,
-        ...(seeded.coverage_cache ? { coverage_cache: [] } : {}),
+        ...(seeded.coverage_cache && (version === undefined || version < '0003_line_depth')
+          ? { coverage_cache: [] }
+          : {}),
       });
       await db.destroy();
     },
@@ -285,6 +319,31 @@ async function seedExistingTables(db: Database): Promise<Record<string, unknown[
       expected_uci: 'g1f3',
     },
     daily_activity: { date: '2026-11-30', moves_practiced: 12 },
+    game_analysis: {
+      game_id: 'game-1',
+      version: 1,
+      status: 'done',
+      requested_at: null,
+      updated_at: NOW,
+      error: null,
+      accuracy_white: 91.5,
+      accuracy_black: 86.9,
+      counts_json: '{}',
+      result_json: '{}',
+    },
+    game_coach_text: {
+      game_id: 'game-1',
+      ply: -1,
+      status: 'done',
+      text: 'Well played.',
+      model: 'claude',
+      prompt_version: 1,
+      requested_at: null,
+      error: null,
+      updated_at: NOW,
+    },
+    game_chat: { game_id: 'game-1', session_id: 'session-1' },
+    game_chat_message: { id: 1, game_id: 'game-1', ply: 4, role: 'user', text: 'Why?', created_at: NOW },
   };
   const seeded: Record<string, unknown[]> = {};
   for (const [table, row] of Object.entries(rows)) {

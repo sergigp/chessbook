@@ -1,0 +1,14 @@
+{
+  "type": "result",
+  "duration_ms": 12,
+  "num_turns": 1,
+  "session_id": "c0c1d2e3-0000-4000-8000-000000000000",
+  "subtype": "success",
+  "is_error": false,
+  "result": "/login",
+  "total_cost_usd": 0.0004,
+  "usage": {
+    "input_tokens": 10,
+    "output_tokens": 0
+  }
+}

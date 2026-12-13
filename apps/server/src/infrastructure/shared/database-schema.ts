@@ -88,4 +88,36 @@ export interface DatabaseSchema {
   };
   train_review_log: { id: Generated<number>; epd: string; grade: string; answered_at: string };
   daily_activity: { date: string; moves_practiced: number };
+  game_analysis: {
+    game_id: string;
+    version: number;
+    status: string;
+    requested_at: string | null;
+    updated_at: string;
+    error: string | null;
+    accuracy_white: number | null;
+    accuracy_black: number | null;
+    counts_json: string | null;
+    result_json: string | null;
+  };
+  game_coach_text: {
+    game_id: string;
+    ply: number;
+    status: string;
+    text: string | null;
+    model: string | null;
+    prompt_version: number;
+    requested_at: string | null;
+    error: string | null;
+    updated_at: string;
+  };
+  game_chat: { game_id: string; session_id: string };
+  game_chat_message: {
+    id: Generated<number>;
+    game_id: string;
+    ply: number;
+    role: string;
+    text: string;
+    created_at: string;
+  };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Epd } from '@chessbook/domain/chess/epd';
-import { epdAfter } from '../test-support/factories';
+import { Epd } from './epd';
+import { epdAfter } from './testing/epd-after';
 import { mistakeReason, mistakeReasonText, type MistakeReason, type MistakeReasonInput } from './mistake-reason';
 
 /** my rook on d8 takes what stands on d2 once White moves the king */

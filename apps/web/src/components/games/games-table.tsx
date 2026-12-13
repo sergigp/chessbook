@@ -1,5 +1,7 @@
 import { Link, useLocation } from 'react-router';
+import type { AnalysisListSummary } from '@chessbook/domain/games/analysis-list-summary';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
+import { formatAccuracy } from '../../lib/analysis-labels';
 import { formatGameDate, RESULT_LABELS } from '../../lib/game-labels';
 import { offBookText } from '../../lib/off-book';
 import { routes } from '../../routes';
@@ -15,6 +17,7 @@ export function GamesTable({ games }: { readonly games: readonly GameListItem[] 
           <tr>
             <th scope="col">Opponent</th>
             <th scope="col">Result</th>
+            <th scope="col">Accuracy</th>
             <th scope="col">Opening</th>
             <th scope="col">Where it went off-book</th>
             <th scope="col">Date</th>
@@ -28,6 +31,9 @@ export function GamesTable({ games }: { readonly games: readonly GameListItem[] 
                 <strong>{game.opponent}</strong> <span className={styles.hint}>{game.opponentRating}</span>
               </td>
               <td data-result={game.result}>{RESULT_LABELS[game.result]}</td>
+              <td>
+                <AnalysisCell analysis={game.analysis} />
+              </td>
               <td>{game.openingName}</td>
               <td>{offBookText(game)}</td>
               <td>{formatGameDate(game.playedAt, new Date())}</td>
@@ -41,5 +47,23 @@ export function GamesTable({ games }: { readonly games: readonly GameListItem[] 
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** My accuracy and a dot counting my blunders and mistakes; "Analysing…" while pending. */
+function AnalysisCell({ analysis }: { readonly analysis: AnalysisListSummary | undefined }) {
+  if (!analysis || analysis.status === 'failed') return null;
+  if (analysis.status !== 'done') return <span className={styles.hint}>Analysing…</span>;
+  const errors = (analysis.blunders ?? 0) + (analysis.mistakes ?? 0);
+  const tone = (analysis.blunders ?? 0) > 0 ? 'blunder' : 'mistake';
+  return (
+    <span className={styles.accuracy}>
+      {analysis.accuracy !== undefined && formatAccuracy(analysis.accuracy)}
+      {errors > 0 && (
+        <span className={styles.errorDot} data-tone={tone} title={`${errors} blunders and mistakes`}>
+          {errors}
+        </span>
+      )}
+    </span>
   );
 }

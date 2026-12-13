@@ -94,3 +94,20 @@ button.move:hover {
   color: var(--text-faint);
   padding: 1px 5px;
 }
+
+.glyph {
+  margin-left: 1px;
+  font-weight: 700;
+}
+
+.glyph[data-classification='inaccuracy'] {
+  color: var(--accent);
+}
+
+.glyph[data-classification='mistake'] {
+  color: var(--warning);
+}
+
+.glyph[data-classification='blunder'] {
+  color: var(--danger);
+}

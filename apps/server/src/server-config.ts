@@ -26,8 +26,30 @@ export interface ServerConfig {
   readonly chesscomUsername?: string | undefined;
   readonly lichessUsername?: string | undefined;
   readonly stockfishPath?: string | undefined;
+  readonly engine: EngineConfig;
+  readonly coach: CoachConfig;
   readonly urls: ServiceUrls;
 }
+
+/** The AI coach: headless Claude Code. */
+export interface CoachConfig {
+  /** Claude CLI executable */
+  readonly claudePath: string;
+  /** `--model`; the CLI's default when unset */
+  readonly model?: string | undefined;
+}
+
+/** Server-side engine used by game analysis. */
+export interface EngineConfig {
+  /** depth of the game sweep */
+  readonly depth: number;
+  /** engine processes */
+  readonly workers: number;
+  /** threads per process (native binary only) */
+  readonly threads: number;
+}
+
+export const DEFAULT_ENGINE_CONFIG: EngineConfig = { depth: 16, workers: 1, threads: 2 };
 
 export const DEFAULT_PORT = 4317;
 export const DEFAULT_HOST = '127.0.0.1';
@@ -49,6 +71,18 @@ const Port = z
   .transform(Number)
   .pipe(z.number().max(65_535, 'must be a port number'));
 
+const intIn = (min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d+$/, `must be a whole number from ${min} to ${max}`)
+    .transform(Number)
+    .pipe(
+      z
+        .number()
+        .min(min, `must be a whole number from ${min} to ${max}`)
+        .max(max, `must be a whole number from ${min} to ${max}`),
+    );
+
 const HttpUrl = z
   .url({ protocol: /^https?$/, error: 'must be an http(s) URL' })
   .transform((url) => url.replace(/\/+$/, ''));
@@ -62,9 +96,14 @@ const Env = z.object({
   CHESSCOM_USERNAME: optional(z.string()),
   LICHESS_USERNAME: optional(z.string()),
   STOCKFISH_PATH: optional(z.string()),
+  ANALYSIS_DEPTH: optional(intIn(1, 30)),
+  ENGINE_WORKERS: optional(intIn(1, 8)),
+  ENGINE_THREADS: optional(intIn(1, 64)),
   LICHESS_EXPLORER_URL: optional(HttpUrl),
   LICHESS_API_URL: optional(HttpUrl),
   CHESSCOM_API_URL: optional(HttpUrl),
+  CLAUDE_PATH: optional(z.string()),
+  COACH_MODEL: optional(z.string()),
 });
 
 /** Reads the server configuration from environment variables; throws naming every invalid variable. */
@@ -81,6 +120,12 @@ export function parseServerConfig(env: ServerEnv): ServerConfig {
     chesscomUsername: vars.CHESSCOM_USERNAME,
     lichessUsername: vars.LICHESS_USERNAME,
     stockfishPath: vars.STOCKFISH_PATH,
+    engine: {
+      depth: vars.ANALYSIS_DEPTH ?? DEFAULT_ENGINE_CONFIG.depth,
+      workers: vars.ENGINE_WORKERS ?? DEFAULT_ENGINE_CONFIG.workers,
+      threads: vars.ENGINE_THREADS ?? DEFAULT_ENGINE_CONFIG.threads,
+    },
+    coach: { claudePath: vars.CLAUDE_PATH ?? 'claude', model: vars.COACH_MODEL },
     urls: {
       lichessExplorer: vars.LICHESS_EXPLORER_URL ?? DEFAULT_SERVICE_URLS.lichessExplorer,
       lichessApi: vars.LICHESS_API_URL ?? DEFAULT_SERVICE_URLS.lichessApi,

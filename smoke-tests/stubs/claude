@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// Stand-in for the Claude CLI in the smoke suite (CLAUDE_PATH): answers `--version` and `-p <prompt> --output-format json`
+// like `claude -p` does, with a canned text per kind of prompt.
+const args = process.argv.slice(2);
+if (args[0] === '--version') {
+  process.stdout.write('2.1.0 (Claude Code)\n');
+  process.exit(0);
+}
+const prompt = args[args.indexOf('-p') + 1] ?? '';
+const resumed = args.includes('--resume');
+const result = prompt.includes('end-of-game summary')
+  ? 'Stub summary: you played **a solid game**.\n\n- Keep checking captures.'
+  : prompt.includes('User question: Why is')
+    ? 'Stub explanation: this move **drops material**.'
+    : `Stub answer${resumed ? ' (continued)' : ''}: look at **the centre**.`;
+process.stdout.write(
+  JSON.stringify({
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    result,
+    session_id: 'stub-session',
+    total_cost_usd: 0.001,
+    usage: { input_tokens: 100, output_tokens: 20 },
+  }),
+);

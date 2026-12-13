@@ -1,3 +1,4 @@
+import { GameListItem } from '@chessbook/domain/games/game-list-item';
 import { GameReviewItem } from '@chessbook/domain/games/game-review-item';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
 import { OpeningPerformance } from '@chessbook/domain/games/opening-performance';
@@ -17,6 +18,11 @@ export type ReviewKind = GameReviewItem['kind'];
 /** Pulls my recent games from the linked accounts. */
 export function syncGames(): Promise<SyncReport> {
   return parsed(client.api.games.sync.$post(), SyncReport);
+}
+
+/** Every synced game, newest first. */
+export function getGames(): Promise<GameListItem[]> {
+  return parsed(client.api.games.$get(), GameListItem.array());
 }
 
 export function getGameReview(kind?: ReviewKind): Promise<GameReviewItem[]> {

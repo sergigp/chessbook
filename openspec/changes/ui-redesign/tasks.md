@@ -6,7 +6,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
 
 ## Walking skeleton
 
-- [ ] Create every type and signature of `## Types & Signatures` in the files it names, additively: `OffBook` and
+- [x] Create every type and signature of `## Types & Signatures` in the files it names, additively: `OffBook` and
   `GameListItem` schemas (domain package); `offBookOf` returning `undefined`; `GameLister` + `createGameLister`
   returning `[]`, wired in `apps/server/src/app-composition.ts` and the test app, with `.get('/', …)` on the games
   router; `QueueOptions` and the new `buildQueue(…, options)` signature (existing callers pass `{ limit }`, same

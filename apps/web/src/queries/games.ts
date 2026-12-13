@@ -1,15 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
-import { getGameReview, getOpeningPerformance, getPlayerRatings, syncGames, type ReviewKind } from '../api/games';
+import { getGames, getGameReview, getOpeningPerformance, getPlayerRatings, syncGames, type ReviewKind } from '../api/games';
 import { practiceKeys } from './practice';
 import { trainKeys } from './train';
 
 export const gameKeys = {
+  list: () => ['games', 'list'] as const,
   /** prefix of every review query, whatever its kind */
   reviews: () => ['games', 'review'] as const,
   review: (kind: ReviewKind | 'all') => ['games', 'review', kind] as const,
   performance: () => ['games', 'performance'] as const,
 };
+
+export function useGames() {
+  return useQuery({ queryKey: gameKeys.list(), queryFn: getGames });
+}
 
 /** Reviewed moments of my games: every kind, or only `kind`. */
 export function useGameReview(kind?: ReviewKind, options: { retry?: boolean } = {}) {

@@ -10,6 +10,7 @@ export interface StartPracticeRequest {
   readonly repertoireId?: RepertoireId | undefined;
   readonly mode?: PracticeMode | undefined;
   readonly all?: boolean | undefined;
+  readonly line?: Uci[] | undefined;
 }
 
 export function getPracticeOverview(): Promise<PracticeOverview> {

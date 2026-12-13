@@ -25,7 +25,7 @@ const LINES = {
 describe('practice engine', () => {
   it('should pick the opponent reply by its probability in individual mode', () => {
     const graph = openingGraph();
-    const queue = buildQueue([graph], new Map(), NOW, undefined);
+    const queue = buildQueue([graph], new Map(), NOW, { limit: undefined });
     const start = startPractice({ mode: 'individual', side: 'white' }, queue, [graph], always(0));
 
     const likely = answerPrompt(start, 'e2e4', [graph], always(0.59)).state;
@@ -49,7 +49,7 @@ describe('practice engine', () => {
 
   it('should play the most likely line to its leaf in complete lines mode', () => {
     const graph = openingGraph();
-    const queue = buildQueue([graph], new Map(), NOW, undefined);
+    const queue = buildQueue([graph], new Map(), NOW, { limit: undefined });
 
     const start = startPractice({ mode: 'lines-every-time', side: 'white' }, queue, [graph], always(0));
     const first = answerPrompt(start, 'e2e4', [graph], always(0)).state;
@@ -97,7 +97,7 @@ describe('practice engine', () => {
   it('should re-plan from the played move when an alternative own move is answered', () => {
     const lines = { g1f3: 'e2e4,e7e5,g1f3,b8c6,f1c4', f1c4: 'e2e4,e7e5,f1c4,g8f6,d2d3' };
     const graph = graphOf('white', Object.values(lines));
-    const queue = buildQueue([graph], new Map(), NOW, undefined);
+    const queue = buildQueue([graph], new Map(), NOW, { limit: undefined });
     const start = startPractice({ mode: 'lines-every-time', side: 'white' }, queue, [graph], always(0));
     const first = answerPrompt(start, 'e2e4', [graph], always(0)).state;
     const planned = first.prompt?.plan[2];

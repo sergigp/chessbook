@@ -15,6 +15,7 @@ import type { ExplorerPosition } from '../../domain/explorer/explorer-position';
 import type { Game } from '../../domain/games/game';
 import { GameId } from '../../domain/games/game-id';
 import { newSrsCard } from '../../domain/practice/srs-card';
+import { createGameLister } from '../../domain/services/game-lister';
 import { createGamePerformanceReporter } from '../../domain/services/game-performance-reporter';
 import { createGameRatingsDetector } from '../../domain/services/game-ratings-detector';
 import { createGameRepertoireImporter } from '../../domain/services/game-repertoire-importer';
@@ -1088,6 +1089,7 @@ function gamesRouterWith(db: Database, services: Partial<GamesRouterDeps>) {
   return gamesRouter({
     synchronizer: createGameSynchronizer({ sources: [], games, settings, reviewer }),
     reviewer,
+    lister: createGameLister({ games, settings, openingBook: fakeOpeningBook() }),
     performance: createGamePerformanceReporter(games, settings, fakeOpeningBook()),
     ratings: createGameRatingsDetector([], settings),
     importer: createGameRepertoireImporter({

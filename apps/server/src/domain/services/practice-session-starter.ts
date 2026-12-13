@@ -1,4 +1,5 @@
 import { PracticeSessionId } from '@chessbook/domain/practice/practice-session-id';
+import type { Line } from '@chessbook/domain/chess/line';
 import type { PracticeMode } from '@chessbook/domain/practice/practice-mode';
 import type { PracticeStep } from '@chessbook/domain/practice/practice-step';
 import type { RepertoireNotFound } from '../repertoire/errors';
@@ -25,6 +26,8 @@ export interface StartPracticeRequest {
   readonly mode?: PracticeMode | undefined;
   /** ignore the daily-goal cap and practice every due move */
   readonly all?: boolean | undefined;
+  /** only my moves on this line and below it; with `all`, due or not */
+  readonly line?: Line | undefined;
 }
 
 export interface PracticeSessionStarter {
@@ -53,7 +56,7 @@ export function createPracticeSessionStarter(deps: {
         const settings = settingsOrDefaults(await deps.settings.get());
         const now = deps.clock.now();
         const limit = request.all ? undefined : await remainingGoal(deps.activity, settings.dailyGoal, now);
-        const queue = buildQueue(scope.graphs, scope.cards, now, limit);
+        const queue = buildQueue(scope.graphs, scope.cards, now, { limit });
         const side = scope.repertoires[0]?.side ?? 'white';
         const mode = request.mode ?? settings.practiceMode;
         const state = startPractice(

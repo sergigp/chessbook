@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { PlayedMove } from '@chessbook/domain/chess/position';
+import type { OffBook } from '@chessbook/domain/games/off-book';
 import { Uci } from '@chessbook/domain/chess/uci';
 import { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import { DeviationKind } from './deviation-kind';
@@ -17,4 +19,9 @@ export function sameReview(a: GameReview | undefined, b: GameReview | undefined)
   return (
     a?.repertoireId === b?.repertoireId && a?.kind === b?.kind && a?.ply === b?.ply && a?.expectedUci === b?.expectedUci
   );
+}
+
+/** The stored review as the list shows it; undefined when the game has no review. */
+export function offBookOf(review: GameReview | undefined, plies: readonly PlayedMove[]): OffBook | undefined {
+  return undefined;
 }

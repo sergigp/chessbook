@@ -21,8 +21,8 @@
   piece icons in the game move list (engine and best lines only).
 - Assumptions: engine depth 18 (the app's default); a line clicked on the game whose first moves are the game's follows
   the game and makes a variation of the rest; a refutation whose first moves are the game's follows the game too;
-  "Back to game" keeps the variation listed; Home goes to the game's start even from a variation; flag key
-  `games.engine`.
+  "Back to game" keeps the variation listed and replaying its first move from there enters it again; Home goes to the
+  game's start even from a variation; flag key `games.engine`.
 - Risks: 5 lines at depth 18 are slow on weak machines (the eval shows as depth grows); opponent win % are read
   rounded to 0.1, so a move on a threshold may classify one step off the side counts in the header.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the
@@ -112,7 +112,9 @@ export function boardAtFlag(board: GameBoardState, flag: FlaggedMove): GameBoard
 export function boardWithRefutation(moves: readonly Uci[], flag: FlaggedMove): GameBoardState;
 /**
  * Plays `played` from the position shown, showing its first move: on the game, moves equal to the game's next follow
- * it and the rest starts a new variation; in the variation, the same next move keeps it, another replaces its rest.
+ * it; at the variation's `fromPly`, a first move off the game equal to the variation's first enters the variation and
+ * the rest plays on in it; otherwise the rest starts a new variation; in the variation, the same next move keeps it,
+ * another replaces its rest.
  */
 export function playOnBoard(moves: readonly Uci[], board: GameBoardState, played: readonly Uci[]): GameBoardState;
 /** The moves on the board: the game's up to `ply`, then the variation's shown moves. */
@@ -238,6 +240,8 @@ Moves on the board (`apps/web/src/screens/game-screen.test.tsx`):
 - `should follow the game when the game move is played` — no variation, current move is the game's next.
 - `should start a variation from a game position` — board shows c5, move list shows the variation.
 - `should replace the variation when another one is started`.
+- `should enter the variation when its first move is played from where it starts` — back on the game after 1.e4,
+  playing c5 shows the variation after 1…c5 and the move list still shows `1…c5 2.Nf3 d6`.
 - `should play on and change moves inside the variation`.
 
 Variation in the move list:
@@ -279,7 +283,8 @@ Mistakes and coach:
 
 - `apps/web/src/lib/game-board.test.ts` (supports moves, variation list, navigation, icons, refutation):
   `should follow the game while the moves played are the game's`, `should start a variation at the first move off the
-  game`, `should keep the variation when its next move is played`, `should replace the rest of the variation with
+  game`, `should keep the variation when its next move is played`, `should enter the variation when its first move is played
+  on the game at its start`, `should replace the rest of the variation with
   another move`, `should show the first move of a line played`, `should walk the path through the game into the
   variation`, `should go back to the game at the variation's start`, `should play the refutation as a variation after
   the moves the game shares`, `should annotate the flagged moves of both sides by the ply after them`, `should put the

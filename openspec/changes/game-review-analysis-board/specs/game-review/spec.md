@@ -80,8 +80,9 @@ waiting and an error message when the coach fails.
 
 ### Requirement: Moves on the game board
 The game page board SHALL accept legal moves for the side to move, either side, from any position shown: the game's
-next move shows the game's next position; any other move starts a variation from that position, replacing the
-previous variation, so only one variation off the game exists.
+next move shows the game's next position; the existing variation's first move, played from the position the
+variation starts from, enters that variation, showing its first move and keeping the rest of it; any other move starts
+a variation from that position, replacing the previous variation, so only one variation off the game exists.
 
 #### Scenario: Play the game move
 - **WHEN** the board shows the position after 1.e4 of the game `1.e4 e5 2.Nf3` and I play e5
@@ -90,6 +91,10 @@ previous variation, so only one variation off the game exists.
 #### Scenario: Start a variation
 - **WHEN** the board shows the position after 1.e4 and I play c5
 - **THEN** the board shows the position after 1…c5 and the move list shows the variation `1…c5`
+
+#### Scenario: Enter the existing variation
+- **WHEN** a variation `1…c5 2.Nf3 d6` exists, I went back to the game after 1.e4 and I play c5
+- **THEN** the board shows the variation after 1…c5 and the variation is still `1…c5 2.Nf3 d6`
 
 #### Scenario: Replace the variation
 - **WHEN** a variation `1…c5` exists and, on the game after 2.Nf3, I play 2…d6

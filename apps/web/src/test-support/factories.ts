@@ -154,11 +154,12 @@ export function aGameListItem(overrides: Partial<z.input<typeof GameListItem>> =
 }
 
 /**
- * A finished analysis of `aGameListItem()` (1.e4 e5 2.Bc4, me White): 2.Bc4 is a blunder (55 → 30), Nf3 was best.
+ * A finished analysis of `aGameListItem()` (1.e4 e5 2.Bc4, me White): 2.Bc4 is a blunder (+0.4 → −2.5, win 55 → 30),
+ * Nf3 was best.
  */
 export function aGameAnalysis(overrides: Partial<z.input<typeof GameAnalysisResponse>> = {}): GameAnalysisResponse {
-  const position = (winWhite: number, bestUci?: string) => ({
-    score: { cp: 0 },
+  const position = (winWhite: number, cp: number, bestUci?: string) => ({
+    score: { cp },
     winWhite,
     ...(bestUci && { bestUci }),
   });
@@ -172,7 +173,7 @@ export function aGameAnalysis(overrides: Partial<z.input<typeof GameAnalysisResp
         white: { blunders: 1, mistakes: 0, inaccuracies: 0 },
         black: { blunders: 0, mistakes: 0, inaccuracies: 0 },
       },
-      positions: [position(52, 'e2e4'), position(55, 'e7e5'), position(55, 'g1f3'), position(30)],
+      positions: [position(52, 20, 'e2e4'), position(55, 35, 'e7e5'), position(55, 40, 'g1f3'), position(30, -250)],
       moves: [
         { san: 'e4', uci: 'e2e4', classification: 'best', accuracy: 100 },
         { san: 'e5', uci: 'e7e5' },

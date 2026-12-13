@@ -164,6 +164,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             <PanelSection title="Mistakes">
               <MistakesList
                 flagged={flagged}
+                positions={result.positions}
                 selected={board.selected}
                 onSelect={select}
                 onShowRefutation={showRefutation}

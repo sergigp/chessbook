@@ -1,4 +1,5 @@
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
+import type { PositionScore } from '@chessbook/domain/games/position-score';
 import type { CoachExplanation } from '@chessbook/domain/games/coach-explanation';
 import { moveNumberLabel } from '@chessbook/domain/chess/move-number';
 import { alternativesLabel, criticalityNote, flaggedLabel, numberedLine, pieceOfSan } from '../../lib/analysis-labels';
@@ -9,6 +10,8 @@ import styles from './games.module.css';
 
 export interface MistakesListProps {
   readonly flagged: readonly FlaggedMove[];
+  /** the analysis's position scores: before each move, then the final one */
+  readonly positions: readonly PositionScore[];
   /** ply of the selected move */
   readonly selected: number | undefined;
   readonly onSelect: (flag: FlaggedMove) => void;
@@ -23,6 +26,7 @@ export interface MistakesListProps {
 /** My flagged moves in game order; the selected one is explained under it. */
 export function MistakesList({
   flagged,
+  positions,
   selected,
   onSelect,
   onShowRefutation,
@@ -45,7 +49,7 @@ export function MistakesList({
               {moveNumberLabel(flag.ply)} {flag.san}
             </strong>
             <span className={styles.classification} data-classification={flag.classification}>
-              {flaggedLabel(flag)}
+              {flaggedLabel(flag, positions)}
             </span>
           </button>
           {flag.ply === selected && (

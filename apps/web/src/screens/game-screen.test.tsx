@@ -107,7 +107,7 @@ describe('GameScreen analysis', () => {
   it('should explain a selected mistake before it is played', async () => {
     await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), aGameAnalysis());
 
-    await current!.user.click(await mistake(/2\. Bc4.*blunder −25\.0/));
+    await current!.user.click(await mistake(/2\. Bc4.*blunder \+0\.4 → −2\.5/));
     const why = screen.getByLabelText('Why Bc4 is a blunder');
 
     expect([
@@ -195,7 +195,7 @@ describe('GameScreen coach', () => {
       ...within(screen.getByRole('list', { name: 'Mistakes' }))
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ]).toEqual(['AI coachInstall and sign in to the Claude CLI to get AI coaching', 'Bishop2. Bc4blunder −25.0']);
+    ]).toEqual(['AI coachInstall and sign in to the Claude CLI to get AI coaching', 'Bishop2. Bc4blunder +0.4 → −2.5']);
   });
 
   it('should show the coach explanation of a mistake', async () => {

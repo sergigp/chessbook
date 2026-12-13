@@ -1,0 +1,19 @@
+# Chessbook production: the release `current` points at, on PORT from ~/.config/chessbook/env.
+# Installed and kept up to date by deploy/deploy.sh.
+[Unit]
+Description=Chessbook (production)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/apps/chessbook/current/apps/server
+Environment=NODE_ENV=production
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=%h/.config/chessbook/env
+ExecStart=/usr/bin/node --import tsx src/main.ts
+Restart=on-failure
+RestartSec=5
+# Interrupted analyses and coach texts are picked up again on start: no need to wait for them.
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

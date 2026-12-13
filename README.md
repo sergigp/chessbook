@@ -26,30 +26,30 @@ Configuration lives in `.env.local` (gitignored):
 | `WEB_DIST_DIR` | Built web app to serve, default `apps/web/dist` (served only if it exists). |
 | `LICHESS_EXPLORER_URL` / `LICHESS_API_URL` / `CHESSCOM_API_URL` | Base URLs of the external services; only change them to point at local stubs (browser tests). |
 
-## Docker (NAS)
+## Hosting (this machine, systemd)
 
-The image is published to `ghcr.io/sergigp/chessbook-local` (`:edge` from main, `:latest` from `vX.Y.Z` tags,
-amd64 + arm64). Save as `compose.yaml` and run `docker compose up -d`:
+Production runs as a systemd user service from its own clone, separate from the development checkout, and follows
+`origin/main` by itself. `pnpm dev` (4317/5173, `data/`) stays free for trying changes before merging.
 
-```yaml
-services:
-  chessbook:
-    container_name: chessbook
-    image: ghcr.io/sergigp/chessbook-local:latest
-    restart: always
-    ports:
-      - 4317:4317
-    environment:
-      - LICHESS_TOKEN=your-lichess-token
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Madrid
-    volumes:
-      - /path/on/host/chessbook:/data
+| What | Where |
+|---|---|
+| Releases | `~/apps/chessbook/releases/<sha>`, `current` links the live one (bare clone in `repo.git`, build logs in `logs/`) |
+| Configuration | `~/.config/chessbook/env`: the variables above, `PORT=4320` |
+| Database | `~/.local/share/chessbook/chessbook.sqlite`, a backup before every deploy in `backups/` (last 10) |
+| Units | `chessbook.service`, `chessbook-update.timer` (every 5 minutes) + `chessbook-update.service` (`deploy/`) |
+
+Setup, once: `sudo apt install stockfish`, `loginctl enable-linger`, then `deploy/install.sh` (fill in `LICHESS_TOKEN`
+in the env file it creates). From other devices: `tailscale serve --bg 4320`.
+
+Every 5 minutes `deploy/deploy.sh` fetches `main`; when it has not moved nothing else happens. A new commit is
+installed and built in its own release folder while the running one keeps serving, then the database is backed up,
+`current` switched and the service restarted (a second or two). If it does not answer `/api/settings` within a
+minute, the previous release and database come back and that commit is skipped until `main` moves again.
+
+```bash
+journalctl --user -u chessbook -u chessbook-update -f   # logs and deploys
+systemctl --user start chessbook-update                  # deploy now
 ```
-
-`/data` holds the SQLite database. Stockfish is bundled for server-side evals and game analysis. The image has no
-Claude CLI, so the AI coach shows as unavailable there.
 
 ## Screens
 A sidebar with four sections:

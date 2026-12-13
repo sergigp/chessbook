@@ -118,12 +118,13 @@ describe('TrainScreen', () => {
       await startTraining([trainPuzzle()]);
       await play('g1', 'f3');
       await screen.findByText('Best');
-      const ended = knightSquares();
+      // the board takes my move back after the grade shows
+      await waitFor(() => expect(knightSquares()).toEqual(['g1']));
 
       await act(async () => {});
       act(() => playOnBoard('g1', 'f3'));
 
-      expect({ ended, after: knightSquares() }).toEqual({ ended: ['g1'], after: ['g1'] });
+      expect(knightSquares()).toEqual(['g1']);
     });
 
     it('should grade a checkmating move best for either side', async () => {

@@ -104,7 +104,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const annotations = moveAnnotations(result?.moves ?? []);
 
   const select = (flag: FlaggedMove) => show(boardAtFlag(board, flag));
-  const showRefutation = (flag: FlaggedMove) => show(boardWithRefutation(game.moves, flag));
+  const showRefutation = (flag: FlaggedMove) => show(boardWithRefutation(game.moves, flag), true);
 
   return (
     <BoardLayout

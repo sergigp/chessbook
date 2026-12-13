@@ -314,6 +314,14 @@ describe('GameScreen navigation', () => {
     await waitFor(() => expect(squaresHeld('e2', 'e4')).toEqual(['e2']));
   });
 
+  it('should show the last move at once when jumping to it', async () => {
+    await openAt('e4', opponentMistake());
+
+    await press('Last move');
+
+    expect(screen.getByRole('img', { name: 'blunder on c4' }).textContent).toBe('??');
+  });
+
   it('should disable the move buttons at the ends', async () => {
     await openAt('e4');
     const disabled = () =>
@@ -442,14 +450,14 @@ describe('GameScreen engine', () => {
   });
 
   it('should ignore an engine line clicked while the board is still stepping', async () => {
-    await openAt('e4');
-    await press('First move');
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), aGameAnalysis());
+    await current!.user.click(await mistake(/2\. Bc4.*blunder/));
 
-    await press('Last move');
-    await press(await engineLineAt('-0.20 1…c5 2.♘f3 d6'));
+    await current!.user.click(screen.getByRole('button', { name: 'Show on board' }));
+    await press(await engineLineAt('-0.60 2…♞c6'));
 
-    await waitFor(() => expect(currentMove()).toBe('Bc4??'));
-    expect(screen.queryByRole('listitem', { name: 'Variation' })).toBeNull();
+    await waitFor(() => expect(squaresHeld('b8', 'c6', 'd3', 'f6')).toEqual(['b8', 'd3', 'f6']));
+    expect(variationMoves()).toEqual(['2…Nf6', '3.d3']);
   });
 
   it('should say when the engine cannot run', async () => {
@@ -723,7 +731,7 @@ async function moveOnBoard(from: string, to: string, played: () => void) {
   });
 }
 
-/** The engine's answers: five lines after 1.e4, one after 1…c5, none elsewhere. */
+/** The engine's answers: five lines after 1.e4, one after 1…c5 and after 2.Bc4, none elsewhere. */
 function searched(epd: string) {
   const lines: Record<string, readonly [number, string][]> = {
     [epdAfter('1.e4')]: [
@@ -734,6 +742,7 @@ function searched(epd: string) {
       [50, 'd7d5'],
     ],
     [epdAfter('1.e4 c5')]: [[70, 'g1f3']],
+    [epdAfter('1.e4 e5 2.Bc4')]: [[60, 'b8c6']],
   };
   const info = (lines[epd] ?? []).map(
     ([cp, pv], index) => `info depth 18 multipv ${index + 1} score cp ${cp} pv ${pv}`,

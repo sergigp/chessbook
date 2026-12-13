@@ -27,6 +27,16 @@ describe('useSteppedLine', () => {
     ]);
   });
 
+  it('should show an extended line at once if not stepping', () => {
+    const { result, rerender } = renderHook(({ target }) => useSteppedLine(target, STEP_MS, false), {
+      initialProps: { target: ['e4'] },
+    });
+
+    rerender({ target: ['e4', 'e5', 'Nf3'] });
+
+    expect(result.current).toEqual(stepped(['e4', 'e5', 'Nf3'], false));
+  });
+
   it('should show a different line at once', () => {
     const { result, rerender } = renderHook(({ target }) => useSteppedLine(target), {
       initialProps: { target: ['e4', 'e5', 'Nf3'] },

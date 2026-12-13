@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Openings · tree</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Jost:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#141416}
+*{box-sizing:border-box}
+a{color:#f5a524;text-decoration:none}a:hover{color:#ffc266}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="min-height:960px;display:flex;flex-wrap:wrap;background:#141416;color:#ececf1;font:400 14px/1.5 Inter,sans-serif">
+<nav aria-label="Main" style="flex:1 1 220px;max-width:232px;padding:20px 12px;border-right:1px solid #2a2a31;display:flex;flex-direction:column;gap:2px">
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:10px;padding:4px 12px 24px;color:#ececf1;font:600 20px Jost,sans-serif;letter-spacing:-0.01em"><span aria-hidden="true" style="width:26px;height:26px;border-radius:6px;background:#f5a524;color:#1d1406;display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1">♞</span>chessbook</a>
+<a href="Main.dc.html" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:8px;font:500 14px Inter,sans-serif;color:#a6a6b0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span style="flex-grow:1">Home</span></a>
+<a href="Openings.dc.html" aria-current="page" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:8px;font:500 14px Inter,sans-serif;background:#24242a;color:#ececf1"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/><path d="M9 7h7M9 11h5"/></svg><span style="flex-grow:1">Openings</span><span aria-label="93 due" style="font:600 12px Inter,sans-serif;color:#f5a524">93</span></a>
+<a href="Games.dc.html" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:8px;font:500 14px Inter,sans-serif;color:#a6a6b0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><span style="flex-grow:1">My games</span></a>
+<div style="flex-grow:1;min-height:24px"></div>
+<a href="Settings.dc.html" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:8px;font:500 14px Inter,sans-serif;color:#a6a6b0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span style="flex-grow:1">Settings</span></a>
+</nav>
+<main style="flex:999 1 560px;min-width:0">
+<div style="padding:32px 40px;display:flex;flex-direction:column;gap:24px">
+<header style="display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><h1 style="margin:0;font:600 30px/1.2 Jost,sans-serif">Openings</h1><div role="tablist" aria-label="Repertoire" style="display:inline-flex;gap:4px;padding:4px;background:#1c1c20;border:1px solid #2a2a31;border-radius:10px">
+<button role="tab" aria-selected="true" style="min-height:36px;padding:0 14px;border:0;border-radius:7px;background:#24242a;color:#ececf1;font:500 14px Inter,sans-serif">White openings</button>
+<button role="tab" aria-selected="false" style="min-height:36px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:#a6a6b0;font:500 14px Inter,sans-serif">Black openings</button>
+<button aria-label="New repertoire" style="min-height:36px;width:36px;border:0;border-radius:7px;background:transparent;color:#a6a6b0;font:500 18px Inter,sans-serif">+</button>
+</div></div>
+<nav aria-label="Openings sections" style="display:flex;gap:4px;border-bottom:1px solid #2a2a31;flex-wrap:wrap"><a href="Openings.dc.html" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;margin-bottom:-1px;font:500 14px Inter,sans-serif;color:#a6a6b0;border-bottom:2px solid transparent">Overview</a><a href="OpeningsTree.dc.html" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;margin-bottom:-1px;font:500 14px Inter,sans-serif;color:#a6a6b0;border-bottom:2px solid transparent">Build</a><a href="Openings.dc.html" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;margin-bottom:-1px;font:500 14px Inter,sans-serif;color:#a6a6b0;border-bottom:2px solid transparent">Practice<span style="font-size:12px;color:#f5a524">54</span></a><a href="OpeningsTree.dc.html" aria-current="page" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;margin-bottom:-1px;font:500 14px Inter,sans-serif;color:#ececf1;border-bottom:2px solid #f5a524">Tree</a></nav>
+</header>
+<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:12px">
+<div role="img" aria-label="Position after 1.d4 d5 2.Nc3 Nf6 3.Bf4" style="width:540px;max-width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-radius:6px;overflow:hidden;flex-shrink:0">
+<sc-for list="{{squares}}" as="s" hint-placeholder-count="64"><div style="background:{{s.bg}};color:{{s.fg}};text-shadow:{{s.sh}};display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:44px;line-height:1">{{s.glyph}}</div></sc-for>
+</div>
+<div style="display:flex;align-items:center;gap:8px;color:#a6a6b0;font-size:13px">
+<button aria-label="Previous move" style="min-height:36px;min-width:36px;border:1px solid #2a2a31;border-radius:8px;background:#1c1c20;color:#ececf1">‹</button>
+<button aria-label="Next move" style="min-height:36px;min-width:36px;border:1px solid #2a2a31;border-radius:8px;background:#1c1c20;color:#ececf1">›</button>
+<span style="margin-left:6px">Jobava London · 1.d4 d5 2.Nc3 Nf6 <b style="color:#ececf1">3.Bf4</b></span></div>
+</div>
+<section aria-label="Repertoire tree" style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button aria-pressed="true" style="min-height:32px;padding:0 12px;border-radius:999px;font:500 13px Inter,sans-serif;background:#ececf1;color:#141416;border:1px solid #ececf1">All lines</button><button aria-pressed="false" style="min-height:32px;padding:0 12px;border-radius:999px;font:500 13px Inter,sans-serif;background:transparent;color:#a6a6b0;border:1px solid #2a2a31">Gaps 41</button><button aria-pressed="false" style="min-height:32px;padding:0 12px;border-radius:999px;font:500 13px Inter,sans-serif;background:transparent;color:#a6a6b0;border:1px solid #2a2a31">Due 54</button></div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;color:#a6a6b0;font-size:12px"><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#4fbf6a"></span>Mastered</span><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f5a524"></span>Learning</span><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#ef6a62"></span>Weak</span><span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;border:1.5px solid #a6a6b0"></span>New</span></div>
+<div style="background:#1c1c20;border:1px solid #2a2a31;border-radius:12px;padding:8px;font-size:14px"><div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 12px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px">▾</span>
+<span style="color:#a6a6b0;min-width:52px">1.d4</span>
+<span style="padding:1px 8px;border-radius:999px;background:rgb(239 106 98 / 14%);color:#ef6a62;font:600 12px Inter,sans-serif">Needs an answer</span>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">100%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 30px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px">▾</span>
+<span style="color:#a6a6b0;min-width:52px">1…d5</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f5a524;"></span><b style="font-weight:600">2.Nc3</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">56%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 48px;border-radius:6px;background:rgb(245 165 36 / 12%)">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px">▾</span>
+<span style="color:#a6a6b0;min-width:52px">2…Nf6</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f5a524;"></span><b style="font-weight:600">3.Bf4</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">27%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 66px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">3…Nc6</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f5a524;"></span><b style="font-weight:600">4.Nb5</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">8.2%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 66px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">3…a6</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#ef6a62;"></span><b style="font-weight:600">4.e3</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">6.1%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 66px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">3…e6</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#ef6a62;"></span><b style="font-weight:600">4.Nb5</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">5.9%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 66px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">3…Bf5</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#ef6a62;"></span><b style="font-weight:600">4.f3</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">5.2%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 66px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">3…c6</span>
+<span style="padding:1px 8px;border-radius:999px;background:rgb(239 106 98 / 14%);color:#ef6a62;font:600 12px Inter,sans-serif">Needs an answer</span>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">2.4%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 48px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">2…Bf5</span>
+<span style="padding:1px 8px;border-radius:999px;background:rgb(239 106 98 / 14%);color:#ef6a62;font:600 12px Inter,sans-serif">Needs an answer</span>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">3.3%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 48px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">2…c6</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:transparent;border:1.5px solid #a6a6b0"></span><b style="font-weight:600">3.e4</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">4.0%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 30px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px">▾</span>
+<span style="color:#a6a6b0;min-width:52px">1…Nf6</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f5a524;"></span><b style="font-weight:600">2.Nc3</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">31%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 48px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">2…e6</span>
+<span style="padding:1px 8px;border-radius:999px;background:rgb(239 106 98 / 14%);color:#ef6a62;font:600 12px Inter,sans-serif">Needs an answer</span>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">3.3%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 48px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">2…g6</span>
+<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#4fbf6a;"></span><b style="font-weight:600">3.e4</b>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">9.8%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 30px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">1…d6</span>
+<span style="padding:1px 8px;border-radius:999px;background:rgb(239 106 98 / 14%);color:#ef6a62;font:600 12px Inter,sans-serif">Needs an answer</span>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">3.1%</span></div>
+<div style="display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px 0 30px;border-radius:6px;">
+<span aria-hidden="true" style="width:12px;color:#8b8b95;font-size:10px"></span>
+<span style="color:#a6a6b0;min-width:52px">1…g6</span>
+<span style="padding:1px 8px;border-radius:999px;background:rgb(239 106 98 / 14%);color:#ef6a62;font:600 12px Inter,sans-serif">Needs an answer</span>
+<span style="margin-left:auto;color:#8b8b95;font-size:12px">3.0%</span></div></div>
+<section style="background:#1c1c20;border:1px solid #2a2a31;border-radius:12px;padding:24px;padding:16px"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1 1 200px"><b style="font-weight:600">3.Bf4</b> <span style="color:#a6a6b0">· learning · reached in 27% of games</span><br><span style="color:#a6a6b0;font-size:13px">6 replies covered, 1 without an answer</span></div>
+<div style="display:flex;gap:8px"><a href="Openings.dc.html" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;font:600 14px Inter,sans-serif;background:#24242a;color:#ececf1;border:1px solid #2a2a31">Practice line</a><a href="OpeningsTree.dc.html" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;font:600 14px Inter,sans-serif;background:#f5a524;color:#1d1406">Build from here</a></div></div></section>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+function board(fen,hl){const out=[];function cell(r,f,ch){const name='abcdefgh'[f]+(8-r);const light=(r+f)%2===0;let bg=light?'#e9ecd2':'#779556';if(hl.indexOf(name)>=0)bg=light?'#f3ee9a':'#bcc357';const up=ch&&ch===ch.toUpperCase();return{key:name,bg:bg,glyph:ch?G[ch.toLowerCase()]:'',fg:up?'#ffffff':'#17171a',sh:up?'0 0 1px #000, 0 0 2px #000, 0 1px 1px #000':'none'};}
+fen.split(' ')[0].split('/').forEach(function(row,r){let f=0;for(const ch of row){if(ch>='1'&&ch<='8'){for(let i=0;i<+ch;i++)out.push(cell(r,f++,''));}else out.push(cell(r,f++,ch));}});return out;}
+class Component extends DCLogic {
+renderVals() {
+return { squares: board('r1bqkb1r/ppp1pppp/5n2/3p4/3P1B2/2N5/PPP1PPPP/R2QKBNR b KQkq - 3 3'.replace('r1bqkb1r','rnbqkb1r'), ['c1','f4']) };
+}
+}
+</script>
+</body>
+</html>

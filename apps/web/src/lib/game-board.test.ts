@@ -166,6 +166,15 @@ describe('game board', () => {
       boardBadge(boardAtPly(0), MOVES, ANALYSED),
     ]).toEqual([undefined, undefined, undefined]);
   });
+
+  it('should play the refutation as a variation after the moves the game shares', () => {
+    const moves = uci('e2e4', 'e7e5', 'f1c4', 'g8f6', 'b1c3');
+
+    expect([boardWithRefutation(moves, FLAG), boardWithRefutation(uci(...moves.slice(0, 4), 'd2d3'), FLAG)]).toEqual([
+      { ply: 4, variation: { fromPly: 4, moves: ['d2d3'] }, variationPly: 1, selected: 2 },
+      { ply: 5, variationPly: 0, selected: 2 },
+    ]);
+  });
 });
 
 function uci(...moves: string[]): Uci[] {

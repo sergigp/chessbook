@@ -207,7 +207,12 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
           )}
           {coach?.availability === 'available' && (
             <PanelSection title="Ask your coach">
-              <CoachChat gameId={game.gameId} ply={board.ply} sans={game.sanMoves} />
+              <CoachChat
+                gameId={game.gameId}
+                ply={board.ply}
+                inVariation={board.variationPly > 0}
+                sans={game.sanMoves}
+              />
             </PanelSection>
           )}
           {result && (

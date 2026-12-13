@@ -64,13 +64,16 @@ export function boardAtFlag(board: GameBoardState, flag: FlaggedMove): GameBoard
   return { ply: flag.ply, variationPly: 0, selected: flag.ply };
 }
 
-/** After the flagged move with the refutation as the variation, shown at its end. */
+/** After the flagged move with the refutation as the variation, shown at its end; leading game moves follow the game. */
 export function boardWithRefutation(moves: readonly Uci[], flag: FlaggedMove): GameBoardState {
   const refutation = refutationLine(moves, flag);
+  const shared = sharedPlies(refutation, moves.slice(flag.ply + 1));
+  const fromPly = flag.ply + 1 + shared;
+  const rest = refutation.slice(shared);
   return {
-    ply: flag.ply + 1,
-    variation: { fromPly: flag.ply + 1, moves: refutation },
-    variationPly: refutation.length,
+    ply: fromPly,
+    ...(rest.length > 0 && { variation: { fromPly, moves: rest } }),
+    variationPly: rest.length,
     selected: flag.ply,
   };
 }

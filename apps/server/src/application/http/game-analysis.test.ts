@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { AnalysedMove } from '@chessbook/domain/games/analysed-move';
+import type { AnalysedMove } from '@chessbook/domain/games/analysed-move';
 import { GameAnalysisResult } from '@chessbook/domain/games/game-analysis-result';
 import { GameAnalysisResponse } from '@chessbook/domain/games/game-analysis-response';
 import { GameListItem } from '@chessbook/domain/games/game-list-item';

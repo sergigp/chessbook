@@ -121,13 +121,15 @@ describe('GameScreen analysis', () => {
     ]).toEqual(['e5', 'Loses a bishop', 'Best was Nf3 (the only good move): 2.Nf3 Nc6', 'Refutation: 2…Nf6 3.d3']);
   });
 
-  it('should play the refutation on the board', async () => {
+  it('should play the refutation as a variation', async () => {
     await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), aGameAnalysis());
     await current!.user.click(await mistake(/2\. Bc4.*blunder/));
 
     await current!.user.click(screen.getByRole('button', { name: 'Show on board' }));
 
-    await waitFor(() => expect(squaresHeld('d2', 'd3', 'f6', 'g8')).toEqual(['d3', 'f6']));
+    await waitFor(() => expect(squaresHeld('c4', 'd2', 'd3', 'f6', 'g8')).toEqual(['c4', 'd3', 'f6']));
+    expect(variationMoves()).toEqual(['2…Nf6', '3.d3']);
+    expect(currentMove()).toBe('3.d3');
   });
 
   it('should ask to analyse an old game and show it once done', async () => {
@@ -541,6 +543,25 @@ describe('GameScreen chat', () => {
     expect(api.requestsTo('POST', '/api/games/:gameId/chat').map((request) => request.body)).toEqual([
       { question: 'why is this a mistake?', ply: 2 },
     ]);
+  });
+
+  it('should ask the coach about the game position a variation starts from', async () => {
+    boardGestures();
+    const api = await openAnalysedGame();
+    await current!.user.click(await screen.findByRole('button', { name: 'e5' }));
+    await playInTurn(['d2', 'd4']);
+    const chat = screen.getByRole('textbox', { name: 'Ask your coach' });
+    const placeholder = chat.getAttribute('placeholder');
+
+    await current!.user.type(chat, 'why?');
+    await current!.user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(placeholder).toBe('Ask about the game after 1…e5 (not the variation)');
+    await waitFor(() =>
+      expect(api.requestsTo('POST', '/api/games/:gameId/chat').map((request) => request.body)).toEqual([
+        { question: 'why?', ply: 2 },
+      ]),
+    );
   });
 
   it('should say when the coach fails to answer', async () => {

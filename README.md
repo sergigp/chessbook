@@ -46,14 +46,24 @@ services:
 
 `/data` holds the SQLite database. Stockfish is bundled for server-side evals.
 
+## Screens
+A sidebar with four sections:
+- **Home** (`/`): today's goal and streak, the opening review and game training cards, repertoires, recent games.
+- **Openings** (`/openings`): a repertoire switcher with Overview (`/openings/:id`), Build, Practice and Tree tabs
+  (`/openings/:id/build|practice|tree`), per-repertoire settings and import (`/openings/:id/settings|import`), and
+  review across every repertoire (`/openings/practice`).
+- **My games** (`/games`): every synced game and where it left your repertoire, one page per game (`/games/:gameId`)
+  and training (`/games/train`).
+- **Settings** (`/settings`): rating, repertoire building, practice, board and appearance (theme), accounts.
+
 ## Features
 - Builder with Lichess stats for your rating band, master share, engine eval, `?!` / `?` / hidden-gem badges, plans,
   model games, opponent reply auto-played when only one still needs a move.
 - Coverage ("% complete"), biggest gaps and autofill (effectiveness / soundness / learnability), down to a line depth
   (default 10 moves, overridable per repertoire); autofill fills breadth-first, most frequent positions first.
 - Spaced-repetition practice (FSRS): individual moves or complete lines, hints, re-asked mistakes, daily goal, streak.
-- Chess.com + Lichess game sync: opening mistakes, unprepared opponent moves, performance by opening, build a
-  repertoire from the moves you actually play.
+- Chess.com + Lichess game sync: opening mistakes, unprepared opponent moves, build a repertoire from the moves
+  you actually play.
 - Train: positions from your last 100 games (blunders, missed chances, ordinary positions, opening deviations),
   analysed in the browser and drilled with spaced repetition.
 - PGN / Lichess study import, PGN export.

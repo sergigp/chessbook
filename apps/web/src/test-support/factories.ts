@@ -3,7 +3,7 @@ import { playLine } from '@chessbook/domain/chess/position';
 import { San } from '@chessbook/domain/chess/san';
 import { Uci } from '@chessbook/domain/chess/uci';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
-import { GameReviewItem } from '@chessbook/domain/games/game-review-item';
+import { GameListItem } from '@chessbook/domain/games/game-list-item';
 import { PracticeStep } from '@chessbook/domain/practice/practice-step';
 import { RepertoireSummary } from '@chessbook/domain/repertoire/repertoire-summary';
 import { TrainOverview } from '@chessbook/domain/train/train-overview';
@@ -72,33 +72,6 @@ export function epdAfter(moves: string): Epd {
   return epd;
 }
 
-/**
- * A mistake in a synced game (default: 3.Bc4 instead of 3.Nf3 in a White loss on Lichess), parsed like an API answer.
- *
- * @example reviewItem({ kind: 'gap', expectedUci: undefined, expectedSan: undefined })
- */
-export function reviewItem(overrides: Partial<z.input<typeof GameReviewItem>> = {}): GameReviewItem {
-  return GameReviewItem.parse({
-    gameId: 'g1',
-    source: 'lichess',
-    url: 'https://lichess.org/g1',
-    playedAt: '2026-11-28T18:00:00.000Z',
-    mySide: 'white',
-    opponent: 'magnus',
-    opponentRating: 1620,
-    result: 'loss',
-    repertoireId: 'rep-white',
-    kind: 'mistake',
-    line: ['e2e4', 'e7e5'],
-    sanLine: ['e4', 'e5'],
-    playedUci: 'f1c4',
-    playedSan: 'Bc4',
-    expectedUci: 'g1f3',
-    expectedSan: 'Nf3',
-    ...overrides,
-  });
-}
-
 /** An empty White repertoire as the list endpoint answers it. */
 export function repertoireSummary(overrides: Partial<z.input<typeof RepertoireSummary>> = {}): RepertoireSummary {
   return RepertoireSummary.parse({
@@ -156,6 +129,25 @@ export function trainPuzzle(overrides: Partial<z.input<typeof TrainPuzzle>> = {}
     bestScores: [{ cp: 50 }],
     repertoireUcis: [],
     knownMoves: [{ uci: 'e1e2', score: { cp: -200 } }],
+    ...overrides,
+  });
+}
+
+/** A listed game: a White loss that left the repertoire with 3.Bc4 instead of 3.Nf3. */
+export function aGameListItem(overrides: Partial<z.input<typeof GameListItem>> = {}): GameListItem {
+  return GameListItem.parse({
+    gameId: 'lichess:g1',
+    source: 'lichess',
+    url: 'https://lichess.org/g1',
+    playedAt: '2026-11-28T18:00:00.000Z',
+    mySide: 'white',
+    opponent: 'magnus',
+    opponentRating: 1620,
+    result: 'loss',
+    openingName: "King's Pawn Game",
+    moves: ['e2e4', 'e7e5', 'f1c4'],
+    sanMoves: ['e4', 'e5', 'Bc4'],
+    offBook: { kind: 'mistake', repertoireId: 'rep-white', ply: 2, expectedUci: 'g1f3', expectedSan: 'Nf3' },
     ...overrides,
   });
 }

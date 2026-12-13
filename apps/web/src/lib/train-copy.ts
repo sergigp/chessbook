@@ -1,6 +1,6 @@
 import type { Score } from '@chessbook/domain/chess/score';
 import { formatScore } from './engine-score';
-import { formatGameDate } from './game-review-rows';
+import { formatGameDate } from './game-labels';
 import { playUci } from '@chessbook/domain/chess/position';
 import type { TrainGrade } from '@chessbook/domain/train/train-grade';
 import type { TrainOverview } from '@chessbook/domain/train/train-overview';

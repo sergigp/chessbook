@@ -301,9 +301,9 @@ The system SHALL stop the background analysis when storing a result fails and tr
 - **THEN** no further search starts until 30 seconds later
 
 ### Requirement: Train screen overview
-The system SHALL show at `/train` the analysis progress ("Analysed <n>/<m> games" while games remain, "All <m> recent
-games analysed" after), the number of positions ready, the streak and a "Start training" button, disabled when none
-is ready.
+The system SHALL show at `/games/train`, as the Train tab of the My games header, the analysis progress ("Analysed
+<n>/<m> games" while games remain, "All <m> recent games analysed" after), the number of positions ready, the streak
+and a "Start training" button, disabled when none is ready.
 
 #### Scenario: Progress
 - **WHEN** 34 of 100 recent games are analysed and 12 positions are due
@@ -311,7 +311,7 @@ is ready.
 
 #### Scenario: No games
 - **WHEN** there are no recent games
-- **THEN** the screen shows "No games to train on yet" with a link to My games
+- **THEN** the screen shows "No games to train on yet" with a link to the Games tab (`/games`)
 
 ### Requirement: Position presentation
 The system SHALL show each session position on a board oriented to my side, starting one ply before it and animating

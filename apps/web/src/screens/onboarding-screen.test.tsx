@@ -11,6 +11,15 @@ const ENDPOINTS = ['GET /api/repertoires', 'GET /api/settings', 'PATCH /api/sett
 const DEFAULT_RATING = { rating: 1500, ratingSystem: 'lichess', timeControl: 'blitz' };
 
 describe('OnboardingScreen', () => {
+  it('should show the step as an eyebrow', async () => {
+    await inProcessApi({ endpoints: ENDPOINTS });
+
+    renderScreen(<OnboardingScreen />, { route: routes.onboarding() });
+
+    expect(await screen.findByText('Getting started · Step 1 of 2')).toBeDefined();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+  });
+
   it('should let the user finish setup when no white repertoire exists', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.repertoire('black');

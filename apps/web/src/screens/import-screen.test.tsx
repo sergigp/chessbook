@@ -5,7 +5,7 @@ import { fakeStudyClient } from '@chessbook/server/testing/fake-study-client';
 import { paths, routes } from '../routes';
 import { gameDay, playedGame } from '../test-support/factories';
 import { inProcessApi, type InProcessApi } from '../test-support/in-process-api';
-import { renderApp, renderScreen } from '../test-support/render';
+import { renderScreen } from '../test-support/render';
 import { ImportScreen } from './import-screen';
 
 const ENDPOINTS = [
@@ -280,7 +280,7 @@ describe('ImportScreen', () => {
     const view = renderScreen(<ImportScreen />, {
       route: routes.importInto(white.id),
       path: PATH,
-      routes: { '/repertoires/:id': <p>Overview</p>, '/repertoires/:id/build': <p>Builder</p> },
+      routes: { [paths.repertoire]: <p>Overview</p>, [paths.build]: <p>Builder</p> },
     });
     const importOnce = async () => {
       await view.user.type(await screen.findByRole('textbox', { name: 'Or paste PGN' }), '1. e4 *');
@@ -304,7 +304,7 @@ describe('ImportScreen', () => {
     const view = renderScreen(<ImportScreen />, {
       route: routes.importInto(white.id),
       path: PATH,
-      routes: { '/repertoires/:id': <p>Overview</p> },
+      routes: { [paths.repertoire]: <p>Overview</p> },
     });
 
     await view.user.type(await screen.findByRole('textbox', { name: 'Or paste PGN' }), '1. e4 *');
@@ -312,28 +312,6 @@ describe('ImportScreen', () => {
     await view.user.click(await screen.findByRole('button', { name: 'Back to the repertoire' }));
 
     expect(view.location().pathname).toBe(routes.repertoire(white.id));
-  });
-
-  it('should name the repertoire and its side in the breadcrumb and the lead', async () => {
-    const api = await inProcessApi({ endpoints: ENDPOINTS });
-    const black = await api.seed.repertoire('black', 'Caro-Kann');
-    renderScreen(<ImportScreen />, { route: routes.importInto(black.id), path: PATH, shell: true });
-
-    const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
-    await within(breadcrumb).findByRole('link', { name: 'Caro-Kann' });
-    expect({
-      crumbs: within(breadcrumb)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-      current: within(breadcrumb).getByText('Import').getAttribute('aria-current'),
-      repertoireLink: within(breadcrumb).getByRole('link', { name: 'Caro-Kann' }).getAttribute('href'),
-      lead: screen.getByText(/are added to/).textContent,
-    }).toEqual({
-      crumbs: ['Home', 'Caro-Kann', 'Import'],
-      current: 'page',
-      repertoireLink: routes.repertoire(black.id),
-      lead: 'Moves for Black are added to Caro-Kann. Moves you already have are kept, and different choices are kept as alternatives.',
-    });
   });
 
   it('should show the import in progress until the server answers', async () => {
@@ -378,31 +356,6 @@ describe('ImportScreen', () => {
       syncing: { disabled: true, busy: 'true' },
       building: { disabled: true, busy: 'true' },
     });
-  });
-
-  it('should show the imported moves on home and in the practice count once imported', async () => {
-    const api = await inProcessApi({ endpoints: [...ENDPOINTS, 'GET /api/games/review'] });
-    await api.seed.settings({ onboarded: true });
-    const white = await api.seed.repertoire('white', 'Italian');
-    await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-    const view = renderApp(routes.importInto(white.id));
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    await within(nav).findByLabelText('2 due');
-
-    await view.user.type(await screen.findByRole('textbox', { name: 'Or paste PGN' }), '1. e4 e5 2. Nf3 Nc6 3. Bc4 *');
-    await view.user.click(screen.getByRole('button', { name: 'Import moves' }));
-    await screen.findByRole('heading', { name: '2 moves added' });
-    const dueInNav = (await within(nav).findByLabelText('3 due')).textContent;
-    await view.user.click(
-      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Home' }),
-    );
-    const italian = await screen.findByRole('link', { name: /Italian/ });
-
-    expect({
-      dueInNav,
-      saved: (await within(italian).findByText(/moves saved/)).textContent,
-      due: within(italian).getByText(/due$/).textContent,
-    }).toEqual({ dueInNav: '3', saved: '3 moves saved', due: '3 due' });
   });
 });
 

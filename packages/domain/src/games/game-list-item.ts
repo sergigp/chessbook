@@ -1,0 +1,25 @@
+import { z } from 'zod';
+import { San } from '../chess/san';
+import { Side } from '../chess/side';
+import { Uci } from '../chess/uci';
+import { GameSourceName } from './game-source';
+import { OffBook } from './off-book';
+
+/** One synced game as the game list shows it. */
+export const GameListItem = z.object({
+  gameId: z.string(),
+  source: GameSourceName,
+  url: z.string(),
+  playedAt: z.iso.datetime(),
+  mySide: Side,
+  opponent: z.string(),
+  opponentRating: z.number().int().optional(),
+  result: z.enum(['win', 'loss', 'draw']),
+  openingName: z.string().optional(),
+  /** every move of the game (not `Line`: games can exceed its 200-ply cap) */
+  moves: z.array(Uci),
+  sanMoves: z.array(San),
+  /** absent when no repertoire of my side reviewed the game */
+  offBook: OffBook.optional(),
+});
+export type GameListItem = z.infer<typeof GameListItem>;

@@ -36,17 +36,27 @@ export interface AnswerOutcome {
 
 const MAX_LINE_PLIES = 200;
 
-/** Due own moves across the graphs, highest incidence first, capped at `limit` (undefined = no cap). */
+export interface QueueOptions {
+  /** cap on queued moves; undefined = no cap */
+  readonly limit: number | undefined;
+  /** only these own moves (line-scoped session); undefined = every own move */
+  readonly moveIds?: ReadonlySet<string> | undefined;
+  /** queue moves that are not due yet too */
+  readonly includeNotDue?: boolean | undefined;
+}
+
+/** Due own moves across the graphs, highest incidence first, capped at `limit`. */
 export function buildQueue(
   graphs: readonly PracticeGraph[],
   cards: ReadonlyMap<string, SrsCard>,
   now: Date,
-  limit: number | undefined,
+  { limit, moveIds, includeNotDue }: QueueOptions,
 ): PendingCard[] {
   return graphs
     .flatMap((graph) =>
       ownMoves(graph)
-        .filter((move) => isDue(cards.get(move.id), now))
+        .filter((move) => moveIds === undefined || moveIds.has(move.id))
+        .filter((move) => includeNotDue === true || isDue(cards.get(move.id), now))
         .map((move) => ({ move, graph, incidence: moveIncidence(graph, move) })),
     )
     .toSorted((a, b) => b.incidence - a.incidence)

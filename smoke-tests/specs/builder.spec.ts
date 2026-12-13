@@ -3,7 +3,7 @@ import { expect, test, uniqueName } from '../helpers/fixtures';
 
 test('should build a line from explorer candidates and the board, then browse it', async ({ page }) => {
   const name = uniqueName('Italian');
-  await page.goto('/');
+  await page.goto('/openings');
 
   await page.getByRole('button', { name: 'Add a repertoire' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a repertoire' });
@@ -27,9 +27,8 @@ test('should build a line from explorer candidates and the board, then browse it
   await dragMove(page, 'f1', 'c4');
   await expect(page).toHaveURL(/line=e2e4,e7e5,g1f3,b8c6,f1c4/);
 
-  await page.getByRole('link', { name: 'Back' }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  await page.getByRole('tab', { name: 'Browse' }).click();
+  const sections = page.getByRole('navigation', { name: 'Openings sections' });
+  await sections.getByRole('link', { name: 'Tree' }).click();
 
   const tree = page.getByRole('tree', { name: 'Repertoire tree' });
   await expect(tree.getByRole('button', { name: /1\.e4/ })).toBeVisible();

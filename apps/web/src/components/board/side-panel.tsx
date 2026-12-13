@@ -15,8 +15,6 @@ export interface SidePanelProps {
   readonly actions?: ReactNode;
   /** sticky bottom area (primary actions) */
   readonly footer?: ReactNode;
-  /** strip above the header, usually a `<ModeBanner>` */
-  readonly banner?: ReactNode;
   readonly children?: ReactNode;
 }
 
@@ -25,7 +23,7 @@ export interface SidePanelProps {
  *
  * @example <SidePanel title="Practicing moves" subtitle="12 due" onBack={() => navigate(-1)}>…</SidePanel>
  */
-export function SidePanel({ title, subtitle, onBack, backTo, actions, footer, banner, children }: SidePanelProps) {
+export function SidePanel({ title, subtitle, onBack, backTo, actions, footer, children }: SidePanelProps) {
   const back = backTo ? (
     <Link to={backTo} className={styles.back} aria-label="Back">
       <Icon name="chevron-left" />
@@ -37,7 +35,6 @@ export function SidePanel({ title, subtitle, onBack, backTo, actions, footer, ba
   ) : undefined;
   return (
     <div className={styles.panel}>
-      {banner}
       <header className={styles.panelHeader}>
         {back}
         <div className={styles.titles}>

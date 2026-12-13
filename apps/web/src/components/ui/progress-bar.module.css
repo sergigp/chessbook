@@ -44,7 +44,7 @@
 }
 
 .accent {
-  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+  background: var(--accent);
 }
 
 .success {

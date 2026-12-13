@@ -1,0 +1,78 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-13T08:25:24.215Z"
+ },
+ "title": "Chessbook redesign",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1060,
+   "title": "Home",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Openings.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 960,
+   "title": "Openings · overview",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OpeningsTree.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 960,
+   "title": "Openings · tree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Games.dc.html": {
+   "x": 0,
+   "y": 1180,
+   "w": 1440,
+   "h": 960,
+   "title": "My games",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Train.dc.html": {
+   "x": 1520,
+   "y": 1180,
+   "w": 1440,
+   "h": 960,
+   "title": "My games · train",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Settings.dc.html": {
+   "x": 3040,
+   "y": 1180,
+   "w": 1440,
+   "h": 1480,
+   "title": "Settings",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Openings.dc.html",
+  "OpeningsTree.dc.html",
+  "Games.dc.html",
+  "Train.dc.html",
+  "Settings.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

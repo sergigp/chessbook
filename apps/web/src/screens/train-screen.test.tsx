@@ -10,7 +10,7 @@ import { FakeWorker } from '../test-support/fake-worker';
 import { boardGestures, playOnBoard } from '../test-support/board';
 import { epdAfter, playedGame, trainOverview, trainPuzzle } from '../test-support/factories';
 import { inProcessApi, parseMoves, requestsInFlight } from '../test-support/in-process-api';
-import { renderScreen } from '../test-support/render';
+import { renderApp, renderScreen } from '../test-support/render';
 import { TrainScreen } from './train-screen';
 
 describe('TrainScreen', () => {
@@ -29,6 +29,19 @@ describe('TrainScreen', () => {
       streak: screen.getByText('Streak: 0').textContent,
       start: screen.getByRole('button', { name: 'Start training' }).hasAttribute('disabled'),
     }).toEqual({ progress: 'Analysed 1/2 games', ready: '1 position ready', streak: 'Streak: 0', start: false });
+  });
+
+  it('should show the train overview under the My games tabs', async () => {
+    await inProcessApi();
+    renderApp(routes.train());
+
+    await screen.findByText('No games to train on yet');
+    const tabs = screen.getByRole('navigation', { name: 'My games sections' });
+    expect(
+      within(tabs)
+        .getByRole('link', { name: /^Train/ })
+        .getAttribute('aria-current'),
+    ).toBe('page');
   });
 
   it('should show when every recent game is analysed', async () => {
@@ -57,7 +70,7 @@ describe('TrainScreen', () => {
     expect((await screen.findByRole('alert')).textContent).toEqual('Server error');
   });
 
-  it('should point to my games when there are no games to train on', async () => {
+  it('should link to the Games tab if there are no games', async () => {
     await inProcessApi();
     const view = renderScreen(<TrainScreen />, { route: routes.train(), routes: { '/games': <p>Games</p> } });
 

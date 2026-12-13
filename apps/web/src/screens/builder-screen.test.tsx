@@ -191,21 +191,6 @@ describe('BuilderScreen', () => {
       }).toEqual({ title: 'Choose your first move', moves: 'Starting position' });
     });
 
-    it('should show the repertoire and its coverage in the breadcrumb', async () => {
-      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
-      const white = await api.seed.repertoire('white', 'Italian');
-      await api.seed.line(white.id, '1.e4 e5 2.Nf3');
-      renderScreen(<BuilderScreen />, { route: routes.build(white.id), path: PATH, shell: true });
-
-      const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' });
-      const coverage = await within(crumbs).findByText(/complete$/);
-
-      expect({
-        coverage: coverage.textContent,
-        repertoire: within(crumbs).getByRole('link', { name: 'Italian' }).getAttribute('href'),
-      }).toEqual({ coverage: '2% complete', repertoire: routes.repertoire(white.id) });
-    });
-
     it('should offer to go home if the repertoire does not exist', async () => {
       await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
       const view = renderScreen(<BuilderScreen />, {
@@ -874,6 +859,16 @@ describe('BuilderScreen', () => {
       await waitFor(() => expect(lineOf(view)).toBe('e2e4,e7e5,g1f3'));
     });
 
+    it('should not show a mode banner', async () => {
+      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
+      const white = await api.seed.repertoire('white');
+      renderBuilder(white.id);
+
+      await screen.findByRole('list', { name: 'Candidate moves' });
+
+      expect(screen.queryByText('Building')).toBeNull();
+    });
+
     it('should go back to the repertoire on Escape', async () => {
       const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
       const white = await api.seed.repertoire('white');
@@ -1017,7 +1012,7 @@ function renderBuilder(repertoireId: string, moves = ''): RenderedScreen {
   return renderScreen(<BuilderScreen />, {
     route: routes.build(repertoireId, moves ? parseMoves(moves) : []),
     path: PATH,
-    routes: { '/repertoires/:id': <p>Repertoire overview</p> },
+    routes: { [paths.repertoire]: <p>Repertoire overview</p> },
   });
 }
 

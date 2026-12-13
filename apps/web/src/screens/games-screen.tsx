@@ -1,118 +1,105 @@
-import { useMemo, useState } from 'react';
-import { epdAfterLine } from '@chessbook/domain/chess/position';
-import { Breadcrumb } from '../components/breadcrumb';
-import { BoardLayout } from '../components/board/board-layout';
-import { Chessboard } from '../components/board/chessboard';
-import { SidePanel } from '../components/board/side-panel';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ConnectAccountsNotice } from '../components/games/connect-accounts-notice';
-import { GapsTab } from '../components/games/gaps-tab';
-import { MistakesTab } from '../components/games/mistakes-tab';
-import { PerformanceTab } from '../components/games/performance-tab';
-import { SelectedDetails } from '../components/games/selected-details';
-import { SyncGamesButton } from '../components/games/sync-games-button';
-import { Tabs } from '../components/ui/tabs';
+import { GamesTable } from '../components/games/games-table';
+import { Button } from '../components/ui/button';
+import { EmptyState } from '../components/ui/empty-state';
+import { Skeleton } from '../components/ui/skeleton';
 import { useSyncGamesWithToast } from '../hooks/use-sync-games-with-toast';
-import { accountsSubtitle, boardViewOf, connectedAccounts, selectedRow, type GamesTab } from '../lib/game-review';
-import { toGapRows, toMistakeRows, toPerformanceRows } from '../lib/game-review-rows';
-import { useGameReview, useOpeningPerformance } from '../queries/games';
+import { countGames, filterGames, parseGameFilter, type GameFilter } from '../lib/game-filter';
+import { connectedAccounts } from '../lib/game-labels';
+import { useGames } from '../queries/games';
 import { useSettings } from '../queries/settings';
 import { routes } from '../routes';
-import styles from './games-screen.module.css';
+import styles from '../components/games/games.module.css';
 
-/** `/games`: sync my online games and review where they left my repertoire. */
+const PAGE = 20;
+
+/** `/games?filter=&side=`: every synced game and where it left the repertoire. */
 export function GamesScreen() {
   const { settings, loaded } = useSettings();
-  const [tab, setTab] = useState<GamesTab>('mistakes');
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  const review = useGameReview();
-  const performance = useOpeningPerformance();
+  const games = useGames();
   const sync = useSyncGamesWithToast();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const filter = parseGameFilter(params);
+  const filterKey = `${filter.kind ?? ''}|${filter.side ?? ''}`;
+  const [paging, setPaging] = useState({ key: filterKey, shown: PAGE });
+  const shown = paging.key === filterKey ? paging.shown : PAGE;
 
-  const now = useMemo(() => new Date(), []);
-  const mistakes = useMemo(() => toMistakeRows(review.data ?? [], now), [review.data, now]);
-  const gaps = useMemo(() => toGapRows(review.data ?? []), [review.data]);
-  const performanceRows = useMemo(() => toPerformanceRows(performance.data ?? []), [performance.data]);
-
-  const selected = selectedRow(tab, selectedId, { mistakes, gaps, performance: performanceRows });
-  const view = boardViewOf(selected);
-  const accounts = connectedAccounts(settings);
-  const connected = accounts.length > 0;
-
-  const changeTab = (next: GamesTab) => {
-    setTab(next);
-    setSelectedId(undefined);
-  };
-
-  return (
-    <>
-      <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'My games' }]} />
-      <BoardLayout
-        board={
-          <Chessboard
-            epd={epdAfterLine([...view.line]) ?? ''}
-            orientation={view.orientation}
-            movableColor="none"
-            lastMove={view.line.at(-1)}
-            arrows={view.arrows}
-            animation={settings.animation}
-            sound={false}
-          />
-        }
-        underBoard={<SelectedDetails selected={selected} view={view} />}
-        panel={
-          <SidePanel
-            title="Review your games"
-            subtitle={accountsSubtitle(accounts, loaded)}
-            backTo={routes.home()}
-            actions={connected && <SyncGamesButton pending={sync.isPending} onSync={sync.run} />}
-          >
-            {loaded && !connected ? (
-              <ConnectAccountsNotice />
-            ) : (
-              <div className={styles.body}>
-                <Tabs
-                  label="Game review"
-                  value={tab}
-                  onChange={changeTab}
-                  items={[
-                    { id: 'mistakes', label: 'Mistakes', count: review.data ? mistakes.length : undefined },
-                    { id: 'gaps', label: 'Gaps', count: review.data ? gaps.length : undefined },
-                    { id: 'performance', label: 'Performance' },
-                  ]}
-                />
-                {tab === 'mistakes' && (
-                  <MistakesTab
-                    rows={mistakes}
-                    loading={review.isPending}
-                    error={review.error?.message}
-                    selectedId={selected?.row.id}
-                    onSelect={setSelectedId}
-                    onSync={sync.run}
-                  />
-                )}
-                {tab === 'gaps' && (
-                  <GapsTab
-                    rows={gaps}
-                    loading={review.isPending}
-                    error={review.error?.message}
-                    selectedId={selected?.row.id}
-                    onSelect={setSelectedId}
-                  />
-                )}
-                {tab === 'performance' && (
-                  <PerformanceTab
-                    rows={performanceRows}
-                    loading={performance.isPending}
-                    error={performance.error?.message}
-                    selectedId={selected?.row.id}
-                    onSelect={setSelectedId}
-                  />
-                )}
-              </div>
-            )}
-          </SidePanel>
+  if (loaded && connectedAccounts(settings).length === 0) return <ConnectAccountsNotice />;
+  if (games.isError) return <EmptyState title="Could not load your games" description={games.error.message} />;
+  if (!games.data) return <Skeleton height={240} shape="block" />;
+  if (games.data.length === 0) {
+    return (
+      <EmptyState
+        title="No games synced yet"
+        description="Sync to check your recent games against your repertoires."
+        action={
+          <Button variant="primary" loading={sync.isPending} onClick={sync.run}>
+            Sync now
+          </Button>
         }
       />
+    );
+  }
+
+  const counts = countGames(games.data);
+  const matching = filterGames(games.data, filter);
+  const show = (next: GameFilter) => void navigate(routes.games(next), { replace: true });
+  const kinds = [
+    { kind: undefined, label: `All ${counts.all}` },
+    { kind: 'mistake', label: `Left repertoire ${counts.mistake}` },
+    { kind: 'gap', label: `Hit a gap ${counts.gap}` },
+  ] as const;
+  return (
+    <>
+      <div className={styles.filters}>
+        {kinds.map(({ kind, label }) => (
+          <button
+            key={label}
+            type="button"
+            className={styles.chip}
+            aria-pressed={filter.kind === kind}
+            onClick={() => show({ kind, side: filter.side })}
+          >
+            {label}
+          </button>
+        ))}
+        {(['white', 'black'] as const).map((side) => (
+          <button
+            key={side}
+            type="button"
+            className={styles.chip}
+            aria-pressed={filter.side === side}
+            onClick={() => show({ kind: filter.kind, side: filter.side === side ? undefined : side })}
+          >
+            {side === 'white' ? 'White' : 'Black'}
+          </button>
+        ))}
+        {counts.mistake > 0 && (
+          <Link className={styles.fixes} to={routes.openingsPractice({ all: true })}>
+            Review the {counts.mistake === 1 ? '1 fix' : `${counts.mistake} fixes`}
+          </Link>
+        )}
+      </div>
+      {matching.length === 0 ? (
+        <p className={styles.hint}>No games match these filters.</p>
+      ) : (
+        <>
+          <GamesTable games={matching.slice(0, shown)} />
+          <div className={styles.more}>
+            <span className={styles.hint}>
+              Showing {Math.min(shown, matching.length)} of {matching.length}
+            </span>
+            {shown < matching.length && (
+              <Button size="sm" onClick={() => setPaging({ key: filterKey, shown: shown + PAGE })}>
+                Show more
+              </Button>
+            )}
+          </div>
+        </>
+      )}
     </>
   );
 }

@@ -5,12 +5,96 @@ import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { routes } from '../routes';
 import { inProcessApi } from '../test-support/in-process-api';
-import { renderScreen } from '../test-support/render';
+import { renderApp, renderScreen } from '../test-support/render';
 import { SettingsScreen } from './settings-screen';
 
 const ENDPOINTS = ['GET /api/games/ratings', 'GET /api/settings', 'PATCH /api/settings', 'POST /api/practice/reset'];
 
 describe('SettingsScreen', () => {
+  it('should show the settings groups in order', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+
+    renderScreen(<SettingsScreen />, { route: routes.settings() });
+
+    await screen.findByDisplayValue('1500');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Rating',
+      'Repertoire building',
+      'Practice',
+      'Board and appearance',
+      'Online accounts',
+      'Reset all learning',
+    ]);
+  });
+
+  it('should save a coverage depth from the select', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+    const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
+    await screen.findByDisplayValue('1500');
+
+    await pick(view.user, 'Coverage depth', 'Tournament ready · 1 in 300 games');
+
+    await waitFor(async () => expect((await api.read.settings()).coverageThreshold).toBe(1 / 300));
+    expect(selectedIn('Coverage depth')).toBe('Tournament ready · 1 in 300 games');
+  });
+
+  it('should show a custom coverage depth as a disabled selected option', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true, coverageThreshold: 1 / 42 });
+
+    renderScreen(<SettingsScreen />, { route: routes.settings() });
+
+    const custom = await screen.findByRole<HTMLOptionElement>('option', { name: 'Custom · 1 in 42 games' });
+    expect({ selected: selectedIn('Coverage depth'), disabled: custom.disabled }).toEqual({
+      selected: 'Custom · 1 in 42 games',
+      disabled: true,
+    });
+  });
+
+  it('should save a line depth from the select', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+    const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
+    await screen.findByDisplayValue('1500');
+
+    await pick(view.user, 'Line depth', '7 moves');
+
+    await waitFor(async () => expect((await api.read.settings()).lineDepth).toBe(7));
+  });
+
+  it('should switch the theme from settings', async () => {
+    const api = await inProcessApi();
+    await api.seed.settings({ onboarded: true });
+    const view = renderApp(routes.settings());
+    await screen.findByDisplayValue('1500');
+
+    await view.user.click(radioIn('Theme', 'Light'));
+
+    await waitFor(async () => expect((await api.read.settings()).theme).toBe('light'));
+    expect({
+      theme: document.documentElement.dataset.theme,
+      sent: api.requestsTo('PATCH', '/api/settings').map((request) => request.body),
+    }).toEqual({ theme: 'light', sent: [{ theme: 'light' }] });
+  });
+
+  it('should restore the theme if saving it fails', async () => {
+    const api = await inProcessApi();
+    await api.seed.settings({ onboarded: true });
+    api.failRoute('PATCH', '/api/settings', 500);
+    const view = renderApp(routes.settings());
+    await screen.findByDisplayValue('1500');
+
+    await view.user.click(radioIn('Theme', 'Light'));
+
+    await screen.findByText('Server error');
+    expect({ theme: document.documentElement.dataset.theme, dark: checkedIn('Theme') }).toEqual({
+      theme: 'dark',
+      dark: 'Dark',
+    });
+  });
+
   it('should show the saved settings', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true, dailyGoal: 25, sound: false, lichessUsername: 'magnus' });
@@ -23,13 +107,13 @@ describe('SettingsScreen', () => {
       sound: screen.getByRole('switch').getAttribute('aria-checked'),
       animation: checkedIn('Piece animation'),
       practiceMode: checkedIn('Practice mode'),
-      coverage: checkedIn('Coverage depth'),
+      coverage: selectedIn('Coverage depth'),
     }).toEqual({
       dailyGoal: '25',
       sound: 'false',
       animation: 'Normal',
       practiceMode: expect.stringContaining('Individual moves') as string,
-      coverage: expect.stringContaining('Standard') as string,
+      coverage: 'Standard · 1 in 150 games',
     });
   });
 
@@ -41,7 +125,7 @@ describe('SettingsScreen', () => {
 
     await view.user.click(radioIn('Rating platform', 'Chess.com'));
     await view.user.click(radioIn('Time control', 'Rapid'));
-    await view.user.click(radioIn('Coverage depth', /Tournament ready/));
+    await pick(view.user, 'Coverage depth', 'Tournament ready · 1 in 300 games');
     await view.user.click(radioIn('Practice mode', /Complete lines \(every time\)/));
     await view.user.click(screen.getByRole('button', { name: 'Increase value' }));
     await view.user.click(radioIn('Pause after playing a move', 'After mistakes'));
@@ -84,15 +168,15 @@ describe('SettingsScreen', () => {
     });
   });
 
-  it('should save the line depth', async () => {
+  it('should send only the changed line depth', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true });
     const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
     await screen.findByDisplayValue('1500');
 
-    await view.user.click(radioIn('Line depth', '7 moves'));
+    await pick(view.user, 'Line depth', '7 moves');
 
-    await waitFor(() => expect(checkedIn('Line depth')).toEqual('7 moves'));
+    await waitFor(() => expect(selectedIn('Line depth')).toEqual('7 moves'));
     expect(api.requestsTo('PATCH', '/api/settings').map((request) => request.body)).toEqual([{ lineDepth: 7 }]);
   });
 
@@ -101,9 +185,13 @@ describe('SettingsScreen', () => {
     await api.seed.settings({ onboarded: true, lineDepth: LineDepth.parse(8) });
     const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
 
-    await view.user.click(await screen.findByRole('radio', { name: 'Custom — 8 moves' }));
+    const custom = await screen.findByRole<HTMLOptionElement>('option', { name: 'Custom · 8 moves' });
 
-    expect(checkedIn('Line depth')).toEqual('Custom — 8 moves');
+    expect({ selected: selectedIn('Line depth'), disabled: custom.disabled, view: view.location().pathname }).toEqual({
+      selected: 'Custom · 8 moves',
+      disabled: true,
+      view: routes.settings(),
+    });
     expect(api.requestsTo('PATCH', '/api/settings')).toEqual([]);
   });
 
@@ -312,6 +400,15 @@ function radioIn(group: string, name: string | RegExp): HTMLElement {
 
 function checkedIn(group: string): string | null {
   return within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { checked: true }).textContent;
+}
+
+function pick(user: ReturnType<typeof renderScreen>['user'], label: string, option: string) {
+  return user.selectOptions(screen.getByRole('combobox', { name: label }), option);
+}
+
+function selectedIn(label: string): string | null {
+  const select = screen.getByRole('combobox', { name: label });
+  return within(select).getByRole('option', { selected: true }).textContent;
 }
 
 async function commitText(user: ReturnType<typeof renderScreen>['user'], label: string, value: string) {

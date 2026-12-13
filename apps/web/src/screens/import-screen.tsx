@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Breadcrumb } from '../components/breadcrumb';
 import { GamesForm } from '../components/import/games-form';
 import { ImportError } from '../components/import/import-error';
 import { ImportResult } from '../components/import/import-result';
@@ -12,7 +11,7 @@ import { useRepertoires } from '../queries/repertoires';
 import { routes } from '../routes';
 import styles from './import-screen.module.css';
 
-/** `/repertoires/:id/import`: add moves from a PGN, a Lichess study or my own games. */
+/** `/openings/:id/import`: add moves from a PGN, a Lichess study or my own games. */
 export function ImportScreen() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -27,9 +26,6 @@ export function ImportScreen() {
   const name = repertoire?.name ?? 'Repertoire';
   return (
     <div className={styles.page}>
-      <Breadcrumb
-        items={[{ label: 'Home', to: routes.home() }, { label: name, to: routes.repertoire(id) }, { label: 'Import' }]}
-      />
       <header className={styles.header}>
         <h1 className={styles.title}>Import moves</h1>
         <p className={styles.lead}>

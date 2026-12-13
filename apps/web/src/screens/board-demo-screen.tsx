@@ -5,7 +5,6 @@ import type { Uci } from '@chessbook/domain/chess/uci';
 import type { Badge as MoveBadgeKind } from '@chessbook/domain/explorer/badge';
 import type { Results } from '@chessbook/domain/explorer/results';
 import { DemoKit } from '../components/board-demo/demo-kit';
-import { Breadcrumb } from '../components/breadcrumb';
 import { routes } from '../routes';
 import { useSettings } from '../queries/settings';
 import { Badge } from '../components/ui/badge';
@@ -146,7 +145,6 @@ export function BoardDemoScreen() {
 
   return (
     <>
-      <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'Board kit' }]} />
       <BoardLayout
         board={
           <Chessboard

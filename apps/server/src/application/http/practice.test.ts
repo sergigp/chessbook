@@ -160,6 +160,96 @@ describe('practice routes', () => {
     );
   });
 
+  it('should practise every move of a line with all', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1, 'white:e2e4 e7e5 g1f3': 1, 'white:e2e4 c7c5 b1c3': 1 });
+    const app = practiceRouterWith(db, {});
+
+    const response = await post(app, '/sessions', { all: true, line: ['e2e4', 'e7e5'] });
+
+    expect(response).toEqual({ status: 201, body: { ...emptyStep('id-1'), repertoireId: 'white', dueRemaining: 2 } });
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toEqual([
+      { moveId: 'white:e2e4', repertoireId: 'white', retry: false },
+      { moveId: 'white:e2e4 e7e5 g1f3', repertoireId: 'white', retry: false },
+    ]);
+  });
+
+  it('should practise my moves past the opponent replies below a line', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1, 'white:e2e4 e7e5 g1f3': 1, 'white:e2e4 c7c5 b1c3': 1 });
+    const app = practiceRouterWith(db, {});
+
+    await post(app, '/sessions', { all: true, line: ['e2e4'] });
+
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toEqual([
+      { moveId: 'white:e2e4', repertoireId: 'white', retry: false },
+      { moveId: 'white:e2e4 e7e5 g1f3', repertoireId: 'white', retry: false },
+      { moveId: 'white:e2e4 c7c5 b1c3', repertoireId: 'white', retry: false },
+    ]);
+  });
+
+  it('should practise every move of the repertoire for an empty line', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1, 'white:e2e4 e7e5 g1f3': 1, 'white:e2e4 c7c5 b1c3': 1 });
+    const app = practiceRouterWith(db, {});
+
+    await post(app, '/sessions', { all: true, line: [] });
+
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toHaveLength(3);
+  });
+
+  it('should practise only due moves with all if no line is given', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1, 'white:e2e4 e7e5 g1f3': 1 });
+    const app = practiceRouterWith(db, {});
+
+    await post(app, '/sessions', { all: true });
+
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toEqual([
+      { moveId: 'white:e2e4 c7c5 b1c3', repertoireId: 'white', retry: false },
+    ]);
+  });
+
+  it('should practise only the due moves of a line', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1 });
+    const app = practiceRouterWith(db, {});
+
+    await post(app, '/sessions', { line: ['e2e4', 'e7e5'] });
+
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toEqual([
+      { moveId: 'white:e2e4 e7e5 g1f3', repertoireId: 'white', retry: false },
+    ]);
+  });
+
+  it('should finish at once if the line is not in the repertoire', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, {});
+    const app = practiceRouterWith(db, {});
+
+    const response = await post(app, '/sessions', { all: true, line: ['d2d4'] });
+
+    expect(response).toEqual({
+      status: 201,
+      body: { ...emptyStep('id-1'), status: 'done', summary: expect.objectContaining({ practiced: 0 }) },
+    });
+  });
+
+  it('should fail to start if the line is illegal', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, {});
+    const app = practiceRouterWith(db, {});
+
+    const response = await app.request('/sessions', {
+      method: 'POST',
+      body: JSON.stringify({ line: ['e2e4', 'e2e4'] }),
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(response.status).toEqual(400);
+    expect(await createSqlitePracticeSessionRepository(db).findById('id-1')).toBeUndefined();
+  });
+
   it('should start a session over every due move when asked for all', async () => {
     const db = await testDatabase();
     const repertoires = createSqliteRepertoireRepository(db);
@@ -1078,6 +1168,20 @@ type PracticeApp = ReturnType<typeof practiceRouter>;
 interface Response {
   status: number;
   body: unknown;
+}
+
+/** White `1.e4 e5 2.Nf3` / `1.e4 c5 2.Nc3`; the moves of `dueInDays` are due later, the others are new. */
+async function seedTwoBranches(db: Database, dueInDays: Record<string, number>) {
+  await createSqliteRepertoireRepository(db).insert(repertoire('white', 'white'));
+  await createSqliteRepertoireMoveRepository(db).insert(
+    repertoireMoves('white', 'white', [
+      ['e2e4', 'e7e5', 'g1f3'],
+      ['e2e4', 'c7c5', 'b1c3'],
+    ]),
+  );
+  for (const [moveId, days] of Object.entries(dueInDays)) {
+    await createSqliteSrsCardRepository(db).save(dueLater(moveId, days));
+  }
 }
 
 /** The practice router with the services the test builds; the services of the other routes are filled in. */

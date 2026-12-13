@@ -7,6 +7,7 @@ import { createEvaluationRecorder } from './domain/services/evaluation-recorder'
 import { createGamePerformanceReporter } from './domain/services/game-performance-reporter';
 import { createGameRatingsDetector } from './domain/services/game-ratings-detector';
 import { createGameRepertoireImporter } from './domain/services/game-repertoire-importer';
+import { createGameLister } from './domain/services/game-lister';
 import { createGameReviewer } from './domain/services/game-reviewer';
 import { createGameSynchronizer } from './domain/services/game-synchronizer';
 import { createModelGameFinder } from './domain/services/model-game-finder';
@@ -242,6 +243,7 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
         reviewer: gameReviewer,
       }),
       reviewer: gameReviewer,
+      lister: createGameLister({ games: gameRepository, settings: settingsRepository, openingBook }),
       performance: createGamePerformanceReporter(gameRepository, settingsRepository, openingBook),
       ratings: createGameRatingsDetector(gameSources, settingsRepository),
       importer: createGameRepertoireImporter({

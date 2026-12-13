@@ -1,16 +1,14 @@
 import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Uci } from '@chessbook/domain/chess/uci';
-import { Breadcrumb } from '../components/breadcrumb';
 import { routes } from '../routes';
-import { formatPercent } from '../lib/percent';
 import { parseLineParam } from '../lib/line-param';
 import { useRepertoireOverview } from '../queries/repertoires';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { BuilderView } from '../components/builder/builder-view';
 
-/** `/repertoires/:id/build?line=…` — the builder for one repertoire; the line lives in the URL. */
+/** `/openings/:id/build?line=…` — the builder for one repertoire; the line lives in the URL. */
 export function BuilderScreen() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -46,20 +44,6 @@ export function BuilderScreen() {
   const data = overview.data;
   return (
     <>
-      <Breadcrumb
-        items={[
-          { label: data?.name ?? 'Repertoire', to: routes.repertoire(id) },
-          { label: 'Build' },
-          {
-            label:
-              data?.coverage === undefined
-                ? data?.updating
-                  ? 'Calculating…'
-                  : ''
-                : `${formatPercent(data.coverage)} complete`,
-          },
-        ].filter((item) => item.label !== '')}
-      />
       {data && (
         <BuilderView
           repertoireId={id}

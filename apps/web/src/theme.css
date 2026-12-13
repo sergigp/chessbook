@@ -31,19 +31,15 @@
   --gem-soft: rgb(79 209 197 / 14%);
   --accent-faint: rgb(245 165 36 / 8%);
   --accent-wash: rgb(245 165 36 / 20%);
-  --accent-glow: rgb(245 165 36 / 25%);
   --accent-highlight: rgb(245 165 36 / 28%);
   --success-border: rgb(79 191 106 / 35%);
-  --success-glow: rgb(79 191 106 / 45%);
   --success-contrast: #0c1f10;
   --danger-border: rgb(229 83 75 / 35%);
   --danger-wash: rgb(229 83 75 / 22%);
-  --danger-glow: rgb(229 83 75 / 45%);
   --engine-line: #4a8fe7;
 
   /* overlays */
   --backdrop: rgb(8 8 10 / 62%);
-  --glass: rgb(21 21 23 / 72%);
 
   /* results bars (White / draw / Black) */
   --white-bar: #ededf0;
@@ -136,19 +132,15 @@
   --gem-soft: rgb(28 154 143 / 14%);
   --accent-faint: rgb(197 124 0 / 7%);
   --accent-wash: rgb(197 124 0 / 18%);
-  --accent-glow: rgb(197 124 0 / 22%);
   --accent-highlight: rgb(197 124 0 / 24%);
   --success-border: rgb(46 154 76 / 40%);
-  --success-glow: rgb(46 154 76 / 40%);
   --success-contrast: #0c1f10;
   --danger-border: rgb(207 66 57 / 40%);
   --danger-wash: rgb(207 66 57 / 18%);
-  --danger-glow: rgb(207 66 57 / 40%);
   --engine-line: #2d72cf;
 
   /* overlays */
   --backdrop: rgb(20 20 24 / 40%);
-  --glass: rgb(246 246 248 / 82%);
 
   /* results bars */
   --white-bar: #fbfbfc;

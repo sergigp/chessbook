@@ -44,3 +44,9 @@ export function masteryLevel(
 function matches(node: TreeNode, filter: TreeFilter): boolean {
   return filter === 'gaps' ? node.gap : node.due && node.mine;
 }
+
+/** The name of an own move's status dot. */
+export function moveStatus(node: TreeNode): 'new' | 'weak' | 'learning' | 'mastered' {
+  const level = masteryLevel(node);
+  return level === 'strong' ? 'mastered' : level === 'none' ? 'new' : level;
+}

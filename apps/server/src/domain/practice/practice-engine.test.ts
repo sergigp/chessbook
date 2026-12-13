@@ -25,7 +25,7 @@ describe('practice engine', () => {
         fc.integer(),
         ({ side, moves }, mode, mistakes, seed) => {
           const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map(), NO_LINE_LIMIT);
-          const queue = buildQueue([graph], new Map(), NOW, undefined);
+          const queue = buildQueue([graph], new Map(), NOW, { limit: undefined });
           const random = seededRandom(seed);
           const trace = [startPractice({ mode, side }, queue, [graph], random)];
           const budget = [...mistakes];
@@ -54,7 +54,12 @@ describe('practice engine', () => {
     fc.assert(
       fc.property(repertoireArbitrary(), fc.constantFrom(...MODES), ({ side, moves }, mode) => {
         const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map(), NO_LINE_LIMIT);
-        let state = startPractice({ mode, side }, buildQueue([graph], new Map(), NOW, undefined), [graph], () => 0);
+        let state = startPractice(
+          { mode, side },
+          buildQueue([graph], new Map(), NOW, { limit: undefined }),
+          [graph],
+          () => 0,
+        );
         for (let step = 0; state.prompt && step < 1_000; step++) {
           const expected = expectedMove(state, [graph]);
           expect(expected?.mine).toBe(true);
@@ -70,7 +75,7 @@ describe('practice engine', () => {
     fc.assert(
       fc.property(repertoireArbitrary(), ({ side, moves }) => {
         const graph = buildPracticeGraph({ id: 'r' as RepertoireId, side }, moves, new Map(), NO_LINE_LIMIT);
-        const queue = buildQueue([graph], new Map(), NOW, undefined);
+        const queue = buildQueue([graph], new Map(), NOW, { limit: undefined });
         const incidences = queue.map(({ moveId }) => {
           const move = ownMoves(graph).find(({ id }) => id === moveId) as RepertoireMove;
           return (graph.incidence.get(move.epd) ?? 0) * (graph.share.get(move.id) ?? 0);

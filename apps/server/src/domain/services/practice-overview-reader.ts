@@ -24,7 +24,7 @@ export function createPracticeOverviewReader(deps: {
       const now = deps.clock.now();
       const activities = await deps.activity.list();
       return {
-        dueCount: buildQueue(scope.graphs, scope.cards, now, undefined).length,
+        dueCount: buildQueue(scope.graphs, scope.cards, now, { limit: undefined }).length,
         practicedToday: activities.find(({ date }) => date === dayOf(now))?.movesPracticed ?? 0,
         dailyGoal: settingsOrDefaults(await deps.settings.get()).dailyGoal,
         streak: streak(activities, now),

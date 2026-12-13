@@ -66,6 +66,6 @@ function invalidateAfterImport(client: QueryClient, id: string): Promise<unknown
     client.invalidateQueries({ queryKey: repertoireKeys.detail(id) }),
     client.invalidateQueries({ queryKey: repertoireKeys.list() }),
     client.invalidateQueries({ queryKey: practiceKeys.overview() }),
-    client.invalidateQueries({ queryKey: gameKeys.reviews() }),
+    client.invalidateQueries({ queryKey: gameKeys.list() }),
   ]);
 }

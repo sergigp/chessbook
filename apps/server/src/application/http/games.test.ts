@@ -13,8 +13,11 @@ import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-mov
 import { DEFAULT_SETTINGS, Settings } from '@chessbook/domain/settings/settings';
 import type { ExplorerPosition } from '../../domain/explorer/explorer-position';
 import type { Game } from '../../domain/games/game';
+import { GameReview } from '../../domain/games/game-review';
+import { GameListItem } from '@chessbook/domain/games/game-list-item';
 import { GameId } from '../../domain/games/game-id';
 import { newSrsCard } from '../../domain/practice/srs-card';
+import { createGameLister } from '../../domain/services/game-lister';
 import { createGamePerformanceReporter } from '../../domain/services/game-performance-reporter';
 import { createGameRatingsDetector } from '../../domain/services/game-ratings-detector';
 import { createGameRepertoireImporter } from '../../domain/services/game-repertoire-importer';
@@ -834,6 +837,122 @@ describe('games routes', () => {
     });
   });
 
+  it('should list every game of the configured usernames newest first', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [
+      listedGame('a', { playedAt: '2026-11-01T10:00:00.000Z', review: reviewOf('mistake', 2, 'g1f3') }),
+      listedGame('b', { playedAt: '2026-11-04T10:00:00.000Z' }),
+      listedGame('c', { playedAt: '2026-11-03T10:00:00.000Z', review: reviewOf('none') }),
+      listedGame('d', { playedAt: '2026-11-02T10:00:00.000Z', review: reviewOf('gap', 1) }),
+    ]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('b', { playedAt: '2026-11-04T10:00:00.000Z' }),
+        listItem('c', {
+          playedAt: '2026-11-03T10:00:00.000Z',
+          offBook: { kind: 'in-book', repertoireId: WHITE_REPERTOIRE },
+        }),
+        listItem('d', {
+          playedAt: '2026-11-02T10:00:00.000Z',
+          offBook: { kind: 'gap', repertoireId: WHITE_REPERTOIRE, ply: 1 },
+        }),
+        listItem('a', {
+          playedAt: '2026-11-01T10:00:00.000Z',
+          offBook: {
+            kind: 'mistake',
+            repertoireId: WHITE_REPERTOIRE,
+            ply: 2,
+            expectedUci: 'g1f3',
+            expectedSan: 'Nf3',
+          },
+        }),
+      ],
+    });
+  });
+
+  it('should describe a mistake game with where it left the repertoire', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { blackRating: 1600, review: reviewOf('mistake', 2, 'g1f3') })]);
+    const lister = createGameLister({
+      games: createSqliteGameRepository(db),
+      settings: createSqliteSettingsRepository(db),
+      openingBook: fakeOpeningBook({ [epdAfter(['e2e4', 'e7e5'])]: { eco: 'C20', name: "King's Pawn Game" } }),
+    });
+
+    const response = await gamesRouterWith(db, { lister }).request('/');
+
+    expect(await response.json()).toEqual([
+      listItem('a', {
+        opponentRating: 1600,
+        openingName: "King's Pawn Game",
+        offBook: { kind: 'mistake', repertoireId: WHITE_REPERTOIRE, ply: 2, expectedUci: 'g1f3', expectedSan: 'Nf3' },
+      }),
+    ]);
+  });
+
+  it('should describe a gap game with the opponent move it met', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { review: reviewOf('gap', 1) })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect(await response.json()).toEqual([
+      listItem('a', { offBook: { kind: 'gap', repertoireId: WHITE_REPERTOIRE, ply: 1 } }),
+    ]);
+  });
+
+  it('should describe a game that left the repertoire without a mistake or gap', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { review: reviewOf('none', 2) })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect(await response.json()).toEqual([
+      listItem('a', { offBook: { kind: 'left', repertoireId: WHITE_REPERTOIRE, ply: 2 } }),
+    ]);
+  });
+
+  it('should describe a game that stayed in the repertoire', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { review: reviewOf('none') })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect(await response.json()).toEqual([
+      listItem('a', { offBook: { kind: 'in-book', repertoireId: WHITE_REPERTOIRE } }),
+    ]);
+  });
+
+  it('should list a game no repertoire reviewed without where it left', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a')]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect(await response.json()).toEqual([listItem('a')]);
+  });
+
+  it('should ignore games of a previous username in the game list', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a'), listedGame('b', { white: 'old-me' })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect(await response.json()).toEqual([listItem('a')]);
+  });
+
+  it('should list no games if none is stored', async () => {
+    const db = await testDatabase();
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: [] });
+  });
+
   it('should detect ratings of the configured username', async () => {
     const db = await testDatabase();
     const settings = createSqliteSettingsRepository(db);
@@ -1077,6 +1196,39 @@ describe('games routes', () => {
   });
 });
 
+async function seedListedGames(db: Database, games: readonly Game[]) {
+  await createSqliteSettingsRepository(db).save(settingsWith({ lichessUsername: 'me' }));
+  const repository = createSqliteGameRepository(db);
+  await seedRepertoire(db, WHITE_REPERTOIRE, 'white', []);
+  await repository.insert(games);
+}
+
+function listedGame(nativeId: string, overrides: Partial<Game> = {}): Game {
+  return {
+    ...storedGame(importedGame('lichess', nativeId, { sans: ['e4', 'e5', 'Bc4'] }), 'white'),
+    ...overrides,
+  };
+}
+
+function reviewOf(kind: 'mistake' | 'gap' | 'none', ply?: number, expectedUci?: string) {
+  return GameReview.parse({ repertoireId: WHITE_REPERTOIRE, kind, ply, expectedUci });
+}
+
+function listItem(nativeId: string, overrides: Partial<z.input<typeof GameListItem>> = {}) {
+  return GameListItem.parse({
+    gameId: `lichess:${nativeId}`,
+    source: 'lichess',
+    url: `https://example.com/${nativeId}`,
+    playedAt: '2026-11-10T10:00:00.000Z',
+    mySide: 'white',
+    opponent: 'rival',
+    result: 'win',
+    moves: ['e2e4', 'e7e5', 'f1c4'],
+    sanMoves: ['e4', 'e5', 'Bc4'],
+    ...overrides,
+  });
+}
+
 /** The games router with the given services; the services of the other routes are built over `db` with default fakes. */
 function gamesRouterWith(db: Database, services: Partial<GamesRouterDeps>) {
   const games = createSqliteGameRepository(db);
@@ -1088,6 +1240,7 @@ function gamesRouterWith(db: Database, services: Partial<GamesRouterDeps>) {
   return gamesRouter({
     synchronizer: createGameSynchronizer({ sources: [], games, settings, reviewer }),
     reviewer,
+    lister: createGameLister({ games, settings, openingBook: fakeOpeningBook() }),
     performance: createGamePerformanceReporter(games, settings, fakeOpeningBook()),
     ratings: createGameRatingsDetector([], settings),
     importer: createGameRepertoireImporter({

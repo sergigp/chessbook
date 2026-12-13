@@ -3,7 +3,7 @@ import type { Epd } from '@chessbook/domain/chess/epd';
 import type { San } from '@chessbook/domain/chess/san';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { TreeNode } from '@chessbook/domain/repertoire/tree-node';
-import { answeredReplies, findTreeNode, replacedLine } from './repertoire-tree';
+import { answeredReplies, findTreeNode, nodePath, replacedLine } from './repertoire-tree';
 
 describe('repertoire tree', () => {
   it('should describe the saved line a replacement would remove', () => {
@@ -17,6 +17,20 @@ describe('repertoire tree', () => {
     expect([replacedLine(tree, ['d2d4', 'd7d5'], 'c1f4'), replacedLine(tree, ['d2d4', 'd7d5'], 'g1f3')]).toEqual([
       { sans: ['c1f4', 'e7e6', 'e2e3'], ownMoves: 3 },
       undefined,
+    ]);
+  });
+
+  it('should list the nodes played along a line and skip moves not in the tree', () => {
+    const tree = [node('e2e4', true, [node('e7e5', false, [node('g1f3', true)])])];
+    expect([
+      nodePath(tree, ['e2e4', 'e7e5']).map((played) => [played.uci, played.children.map((child) => child.uci)]),
+      nodePath(tree, ['d2d4']),
+    ]).toEqual([
+      [
+        ['e2e4', ['e7e5']],
+        ['e7e5', ['g1f3']],
+      ],
+      [],
     ]);
   });
 

@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import type { PracticeMode } from '@chessbook/domain/practice/practice-mode';
 import { Username } from '@chessbook/domain/settings/username';
+import type { Theme } from '@chessbook/domain/settings/theme';
 import type { AnimationSpeed } from '@chessbook/domain/settings/animation-speed';
 import type { PauseAfterMove } from '@chessbook/domain/settings/pause-after-move';
-import { Breadcrumb } from '../components/breadcrumb';
 import { useResetPractice } from '../queries/practice';
 import { useSettings, useUpdateSettings } from '../queries/settings';
 import { CoverageDepthPicker } from '../components/repertoire/coverage-depth-picker';
@@ -46,6 +46,11 @@ const PAUSE_OPTIONS: readonly { readonly id: PauseAfterMove; readonly label: str
   { id: 'always', label: 'Always' },
 ];
 
+const THEME_OPTIONS: readonly { readonly id: Theme; readonly label: string }[] = [
+  { id: 'dark', label: 'Dark' },
+  { id: 'light', label: 'Light' },
+];
+
 const ANIMATION_OPTIONS: readonly { readonly id: AnimationSpeed; readonly label: string }[] = [
   { id: 'none', label: 'Off' },
   { id: 'fast', label: 'Fast' },
@@ -53,7 +58,7 @@ const ANIMATION_OPTIONS: readonly { readonly id: AnimationSpeed; readonly label:
   { id: 'slow', label: 'Slow' },
 ];
 
-/** `/settings`: rating, coverage depth, line depth, practice, board and accounts; reset learning. */
+/** `/settings`: rating, repertoire building, practice, board and appearance, accounts; reset learning. */
 export function SettingsScreen() {
   const { settings } = useSettings();
   const update = useUpdateSettings();
@@ -73,48 +78,44 @@ export function SettingsScreen() {
 
   return (
     <div className={`${page.page} ${page.narrow}`}>
-      <Breadcrumb items={[{ label: 'Settings' }]} />
       <h1 className={page.title}>Settings</h1>
 
-      <Card title="Your rating">
+      <Card title="Rating">
         <p className={page.muted}>Move statistics come from players around this rating in this time control.</p>
         <RatingFields value={settings} chesscomUsername={settings.chesscomUsername} onChange={save} />
       </Card>
 
-      <Card title="Coverage depth">
-        <p className={page.muted}>
-          Cover the positions you reach in at least 1 in N games. Each repertoire can override this.
-        </p>
-        <CoverageDepthPicker
-          value={settings.coverageThreshold}
-          onChange={(threshold) => threshold && save({ coverageThreshold: threshold })}
-        />
-      </Card>
-
-      <Card title="Line depth">
-        <p className={page.muted}>
-          How many moves of each line to prepare. Positions past it are optional. Each repertoire can override this.
-        </p>
-        <LineDepthPicker value={settings.lineDepth} onChange={(lineDepth) => lineDepth && save({ lineDepth })} />
-      </Card>
-
-      <Card title="Winning lines">
-        <p className={page.muted}>End a line once the engine gives you at least this advantage.</p>
-        <Segmented
-          label="Winning threshold"
-          options={WINNING_THRESHOLD_OPTIONS}
-          value={String(settings.winningThreshold)}
-          onChange={(id) => save({ winningThreshold: toWinningThreshold(id) })}
-        />
+      <Card title="Repertoire building">
+        <Row title="Coverage depth" description="Cover the positions you reach in at least 1 in N games.">
+          <CoverageDepthPicker
+            hideLabel
+            value={settings.coverageThreshold}
+            onChange={(threshold) => threshold && save({ coverageThreshold: threshold })}
+          />
+        </Row>
+        <Row title="Line depth" description="How many moves of each line to prepare. Positions past it are optional.">
+          <LineDepthPicker
+            hideLabel
+            value={settings.lineDepth}
+            onChange={(lineDepth) => lineDepth && save({ lineDepth })}
+          />
+        </Row>
+        <p className={page.muted}>Each repertoire can override both depths.</p>
+        <Row
+          title="End lines at a winning evaluation"
+          description="Stop a line once the engine gives you at least this advantage."
+        >
+          <Segmented
+            label="Winning threshold"
+            size="sm"
+            options={WINNING_THRESHOLD_OPTIONS}
+            value={String(settings.winningThreshold)}
+            onChange={(id) => save({ winningThreshold: toWinningThreshold(id) })}
+          />
+        </Row>
       </Card>
 
       <Card title="Practice">
-        <RadioList
-          label="Practice mode"
-          options={PRACTICE_MODES}
-          value={settings.practiceMode}
-          onChange={(practiceMode) => save({ practiceMode })}
-        />
         <Row title="Daily goal" description="Moves to practise each day to keep your streak.">
           <NumberStepper
             label={undefined}
@@ -124,6 +125,12 @@ export function SettingsScreen() {
             onChange={(dailyGoal) => save({ dailyGoal })}
           />
         </Row>
+        <RadioList
+          label="Practice mode"
+          options={PRACTICE_MODES}
+          value={settings.practiceMode}
+          onChange={(practiceMode) => save({ practiceMode })}
+        />
         <Row title="Pause after playing a move" description="Wait for you before moving on to the next move.">
           <Segmented
             label="Pause after playing a move"
@@ -135,13 +142,16 @@ export function SettingsScreen() {
         </Row>
       </Card>
 
-      <Card title="Board">
-        <Toggle
-          checked={settings.sound}
-          onChange={(sound) => save({ sound })}
-          label="Sounds"
-          description="Move, capture and practice feedback sounds."
-        />
+      <Card title="Board and appearance">
+        <Row title="Theme">
+          <Segmented
+            label="Theme"
+            size="sm"
+            options={THEME_OPTIONS}
+            value={settings.theme}
+            onChange={(theme) => save({ theme })}
+          />
+        </Row>
         <Row title="Piece animation">
           <Segmented
             label="Piece animation"
@@ -151,6 +161,12 @@ export function SettingsScreen() {
             onChange={(animation) => save({ animation })}
           />
         </Row>
+        <Toggle
+          checked={settings.sound}
+          onChange={(sound) => save({ sound })}
+          label="Sounds"
+          description="Move, capture and practice feedback sounds."
+        />
       </Card>
 
       <Card title="Online accounts">

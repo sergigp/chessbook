@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
 import { BoardLayout } from '../components/board/board-layout';
 import { Chessboard } from '../components/board/chessboard';
@@ -7,34 +7,34 @@ import { SidePanel } from '../components/board/side-panel';
 import { TreeBranch } from '../components/browse/tree-branch';
 import { TreeLegend } from '../components/browse/tree-legend';
 import { TrimBranchDialog, type TrimFollowUp } from '../components/browse/trim-branch-dialog';
-import { BackHomeButton } from '../components/back-home-button';
-import { Breadcrumb } from '../components/breadcrumb';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { Segmented } from '../components/ui/segmented';
-import { SelectField } from '../components/ui/select-field';
 import { Skeleton } from '../components/ui/skeleton';
 import { branchTrim, type BranchTrim } from '../lib/branch-trim';
 import { lineKey, parseLineParam } from '../lib/line-param';
-import { treeRepertoire } from '../lib/repertoire-list';
 import { countTree, filterTree, type TreeFilter } from '../lib/tree-filter';
 import { removedMovesMessage } from '../lib/move-removal';
 import { useRemoveBranch, useRepertoires, useRepertoireTree } from '../queries/repertoires';
 import { useRestoreMove } from '../queries/positions';
 import { useToast } from '../hooks/use-toast';
 import { routes } from '../routes';
+import { SelectedMovePanel } from '../components/browse/selected-move-panel';
+import { treeMoveSummary } from '../lib/tree-move-summary';
+import { nodePath } from '../lib/repertoire-tree';
 import styles from './tree-screen.module.css';
 
 /** Forks nested deeper than this start collapsed. */
 const OPEN_INDENT = 3;
 
-/** `/tree?repertoire=&line=`: a repertoire's move tree beside the board of the selected move, with trim. */
+/** `/openings/:id/tree?line=`: a repertoire's move tree beside the board of the selected move, with trim. */
 export function TreeScreen() {
+  const { id: repertoireId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const repertoires = useRepertoires();
-  const selected = treeRepertoire(repertoires.data ?? [], searchParams.get('repertoire') ?? undefined);
-  const id = selected?.id ?? '';
+  const selected = repertoires.data?.find((item) => item.id === repertoireId);
+  const id = repertoireId ?? '';
   const tree = useRepertoireTree(id);
   const [filter, setFilter] = useState<TreeFilter>('all');
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
@@ -68,7 +68,7 @@ export function TreeScreen() {
         });
         const parent = [...removal.parent];
         if (followUp === 'rebuild') void navigate(routes.build(id, parent));
-        else void navigate(routes.tree({ repertoireId: id, line: parent }), { replace: true });
+        else void navigate(routes.tree(id, parent), { replace: true });
       },
       onError: (error) => {
         setConfirming(false);
@@ -84,23 +84,10 @@ export function TreeScreen() {
       return next;
     });
 
-  const breadcrumb = <Breadcrumb items={[{ label: 'Home', to: routes.home() }, { label: 'Tree' }]} />;
-  if (repertoires.isSuccess && !selected) {
-    return (
-      <>
-        {breadcrumb}
-        <EmptyState
-          title="No repertoires yet"
-          description="Add a repertoire on the home screen to see its tree here."
-          action={<BackHomeButton />}
-        />
-      </>
-    );
-  }
+  const path = trim ? nodePath(tree.data ?? [], line) : [];
 
   return (
     <>
-      {breadcrumb}
       <TrimBranchDialog
         trim={confirming ? trim : undefined}
         pending={removeBranch.isPending}
@@ -122,32 +109,18 @@ export function TreeScreen() {
             title="Repertoire tree"
             footer={
               trim ? (
-                <div className={styles.selection}>
-                  <span className={styles.selectionLabel}>{trim.label}</span>
-                  <Link className={styles.builderLink} to={routes.build(id, line)}>
-                    Open in builder
-                  </Link>
-                  <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
-                    Trim branch…
-                  </Button>
-                </div>
+                <SelectedMovePanel
+                  summary={treeMoveSummary(path)}
+                  practiceTo={routes.practice(id, { all: true, line })}
+                  buildTo={routes.build(id, line)}
+                  onTrim={() => setConfirming(true)}
+                />
               ) : (
-                <p className={styles.hint}>Select a move to see its position and trim it.</p>
+                <p className={styles.hint}>Select a move to see its position, practise it or trim it.</p>
               )
             }
           >
             <div className={styles.body}>
-              {selected && (
-                <SelectField
-                  label="Repertoire"
-                  value={selected.id}
-                  options={(repertoires.data ?? []).map((item) => ({ id: item.id, label: item.name }))}
-                  onChange={(next) => {
-                    setToggled(new Set());
-                    void navigate(routes.tree({ repertoireId: next }));
-                  }}
-                />
-              )}
               <Segmented
                 label="Show"
                 size="sm"
@@ -160,7 +133,7 @@ export function TreeScreen() {
                 onChange={setFilter}
               />
               <TreeLegend />
-              {repertoires.isPending || tree.isLoading ? (
+              {tree.isLoading ? (
                 <div className={styles.tree}>
                   {[70, 55, 62, 40].map((width) => (
                     <Skeleton key={width} width={`${width}%`} height={18} />
@@ -201,7 +174,7 @@ export function TreeScreen() {
                     path={[]}
                     indent={0}
                     selected={trim ? lineKey(line) : undefined}
-                    onSelect={(next) => void navigate(routes.tree({ repertoireId: id, line: next }), { replace: true })}
+                    onSelect={(next) => void navigate(routes.tree(id, next), { replace: true })}
                     expansion={
                       filter === 'all'
                         ? { isOpen: (path, indent) => indent < OPEN_INDENT !== toggled.has(path), onToggle: toggle }

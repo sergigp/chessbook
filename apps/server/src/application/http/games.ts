@@ -10,6 +10,7 @@ import type { NoUsernameConfigured, PlayerNotFound } from '../../domain/games/er
 import type { RepertoireNotFound } from '../../domain/repertoire/errors';
 import type { GamePerformanceReporter } from '../../domain/services/game-performance-reporter';
 import type { GameRatingsDetector } from '../../domain/services/game-ratings-detector';
+import type { GameLister } from '../../domain/services/game-lister';
 import type { GameRepertoireImporter } from '../../domain/services/game-repertoire-importer';
 import type { GameReviewer } from '../../domain/services/game-reviewer';
 import type { GameSynchronizer } from '../../domain/services/game-synchronizer';
@@ -17,6 +18,7 @@ import type { GameSynchronizer } from '../../domain/services/game-synchronizer';
 export interface GamesRouterDeps {
   readonly synchronizer: GameSynchronizer;
   readonly reviewer: GameReviewer;
+  readonly lister: GameLister;
   readonly performance: GamePerformanceReporter;
   readonly ratings: GameRatingsDetector;
   readonly importer: GameRepertoireImporter;
@@ -34,6 +36,7 @@ const ImportRepertoireRequest = z.object({
 
 export function gamesRouter(deps: GamesRouterDeps) {
   return new Hono()
+    .get('/', async (c) => c.json(await deps.lister.list(), 200))
     .post('/sync', async (c) => {
       const result = await deps.synchronizer.sync();
       if (result.isErr()) return syncFailure(c, result.error);

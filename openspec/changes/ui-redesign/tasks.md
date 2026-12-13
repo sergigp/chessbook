@@ -127,9 +127,9 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
 
 ## Verification
 
-- [ ] Run `pnpm build`, `scripts/run-tests.sh --lint`, `scripts/run-tests.sh --coverage --e2e` and
+- [x] Run `pnpm build`, `scripts/run-tests.sh --lint`, `scripts/run-tests.sh --coverage --e2e` and
   `scripts/run-tests.sh --all`; all green.
-- [ ] Start the app isolated as in `CLAUDE.md` ("Running the real app isolated"), seed through the API (onboarded,
+- [x] Start the app isolated as in `CLAUDE.md` ("Running the real app isolated"), seed through the API (onboarded,
   `POST /api/repertoires/:id/import` with a few lines in both default repertoires, usernames `hero` + sync), and in a
   headless browser at 1440×900 check each screen against its `design-reference/*.dc.html`: Home shows "Today", the
   Opening review card with the White/Black split and the four recent games; `/openings/<id>` shows the switcher, four
@@ -137,9 +137,9 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   own move, "Needs an answer" and the selected-move panel; `/games` shows the table, chips and "Review" links;
   `/games/<id>` shows the board with arrows; `/games/train` and `/settings` show their groups. Assert no element on any
   page has text "local", "Building" or "Practicing" banners, and take a screenshot of each to compare.
-- [ ] At 390 px wide, check the sidebar is a strip above the Home screen and every link is reachable.
-- [ ] With `curl` against the isolated server: `GET /api/games` lists the synced games with `offBook`; `POST
+- [x] At 390 px wide, check the sidebar is a strip above the Home screen and every link is reachable.
+- [x] With `curl` against the isolated server: `GET /api/games` lists the synced games with `offBook`; `POST
   /api/practice/sessions` with `{"repertoireId":…,"all":true,"line":["e2e4"]}` answers 201 with a prompt on the line,
   and with `"line":["e2e4","e2e4"]` answers 400.
-- [ ] In the browser, open `/repertoires/<id>/build?line=e2e4`, `/tree?repertoire=<id>`, `/practice?all=true` and
+- [x] In the browser, open `/repertoires/<id>/build?line=e2e4`, `/tree?repertoire=<id>`, `/practice?all=true` and
   `/train` and record that each lands on its new URL with Back not returning to the old one.

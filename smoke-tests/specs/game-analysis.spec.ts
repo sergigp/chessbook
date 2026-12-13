@@ -1,3 +1,4 @@
+import { dragMove } from '../helpers/board';
 import { expect, test } from '../helpers/fixtures';
 
 test('should analyse synced games with the engine and show the analysis of one', async ({ page }) => {
@@ -17,6 +18,20 @@ test('should analyse synced games with the engine and show the analysis of one',
   await expect(page.getByRole('img', { name: 'Winning chances over the game' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mistakes' })).toBeVisible();
   await expect(page.getByText('a solid game')).toBeVisible({ timeout: 30_000 });
+
+  // leave the game from its start: drag 1.a3, which the game did not play, and analyse it
+  const moves = page.getByRole('list', { name: 'Moves' });
+  await page.getByRole('button', { name: 'First move' }).click();
+  await expect(page.getByRole('button', { name: 'First move' })).toBeDisabled();
+  await dragMove(page, 'a2', 'a3');
+  await expect(moves.getByRole('listitem', { name: 'Variation' })).toHaveText('1.a3');
+  await expect(page.getByRole('meter', { name: 'Engine evaluation' })).toHaveAttribute('aria-valuetext', /\d/);
+  const lines = page.getByRole('list', { name: 'Engine lines' }).getByRole('button');
+  await expect(lines).toHaveCount(5, { timeout: 30_000 });
+  await lines.first().click();
+  await expect(moves.getByRole('listitem', { name: 'Variation' }).getByRole('button')).not.toHaveCount(1);
+  await page.getByRole('button', { name: 'Back to game' }).click();
+  await expect(page.getByRole('button', { name: 'Back to game' })).toBeHidden();
 
   await page.getByRole('textbox', { name: 'Ask your coach' }).fill('What should I do here?');
   await page.getByRole('button', { name: 'Send' }).click();

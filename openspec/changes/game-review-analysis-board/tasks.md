@@ -17,7 +17,7 @@
 
 ## End to end
 
-- [ ] Extend `smoke-tests/specs/game-analysis.spec.ts` `should analyse synced games with the engine and show the analysis of one`: drag a move off the game, assert the variation in the move list, the `Engine evaluation` meter and the engine lines, click a line, click "Back to game", then the coach steps as today (`pnpm smoke game-analysis`).
+- [x] Extend `smoke-tests/specs/game-analysis.spec.ts` `should analyse synced games with the engine and show the analysis of one`: drag a move off the game, assert the variation in the move list, the `Engine evaluation` meter and the engine lines, click a line, click "Back to game", then the coach steps as today (`pnpm smoke game-analysis`).
 
 ## Verification
 

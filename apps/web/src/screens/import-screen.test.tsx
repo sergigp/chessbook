@@ -5,7 +5,7 @@ import { fakeStudyClient } from '@chessbook/server/testing/fake-study-client';
 import { paths, routes } from '../routes';
 import { gameDay, playedGame } from '../test-support/factories';
 import { inProcessApi, type InProcessApi } from '../test-support/in-process-api';
-import { renderApp, renderScreen } from '../test-support/render';
+import { renderScreen } from '../test-support/render';
 import { ImportScreen } from './import-screen';
 
 const ENDPOINTS = [

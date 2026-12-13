@@ -7,7 +7,7 @@ import { START_EPD } from '@chessbook/domain/chess/epd';
 import { fakeExplorerClient } from '@chessbook/server/testing/fake-explorer-client';
 import { paths, routes } from '../routes';
 import { epdAfter, explorerPosition } from '../test-support/factories';
-import { inProcessApi, parseMoves, type InProcessApi } from '../test-support/in-process-api';
+import { inProcessApi, parseMoves } from '../test-support/in-process-api';
 import { renderScreen } from '../test-support/render';
 import { RepertoireOverviewScreen } from './repertoire-overview-screen';
 

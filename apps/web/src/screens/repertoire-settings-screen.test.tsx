@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { paths, routes } from '../routes';
-import { inProcessApi, parseMoves, type InProcessApi } from '../test-support/in-process-api';
+import { inProcessApi, type InProcessApi } from '../test-support/in-process-api';
 import { renderScreen } from '../test-support/render';
 import { RepertoireSettingsScreen } from './repertoire-settings-screen';
 

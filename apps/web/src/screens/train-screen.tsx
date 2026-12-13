@@ -2,7 +2,6 @@ import { TrainOverviewPanel } from '../components/train/train-overview-panel';
 import { TrainSessionView } from '../components/train/train-session-view';
 import { useSettings } from '../queries/settings';
 import { useStartTrainSession, useTrainOverview } from '../queries/train';
-import { routes } from '../routes';
 import styles from './page.module.css';
 
 /** `/games/train`: progress of the analysis and training sessions on positions of my games. */

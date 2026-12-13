@@ -54,16 +54,6 @@ export const appRoutes: RouteObject[] = [
           },
           { path: paths.game, element: <GameScreen /> },
           ...legacyPaths.map((path) => ({ path, element: <LegacyRedirectScreen /> })),
-          { path: paths.repertoireSettings, element: <RepertoireSettingsScreen /> },
-          { path: paths.importInto, element: <ImportScreen /> },
-          { path: paths.practice, element: <PracticeScreen /> },
-          {
-            element: <GamesLayout />,
-            children: [
-              { path: paths.games, element: <GamesScreen /> },
-              { path: paths.train, element: <TrainScreen /> },
-            ],
-          },
           { path: paths.settings, element: <SettingsScreen /> },
           { path: paths.boardDemo, element: <BoardDemoScreen /> },
           { path: '*', element: <NotFoundScreen /> },

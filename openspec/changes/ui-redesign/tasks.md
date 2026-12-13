@@ -93,7 +93,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   sounds and animation under Board and appearance): `should show the settings groups in order`, `should save a coverage
   depth from the select`, `should show a custom coverage depth as a disabled selected option`, `should save a line
   depth from the select`, `should switch the theme from settings`, `should restore the theme if saving it fails`.
-- [ ] Onboarding and import placement, then the unslop sweep (onboarding eyebrow instead of breadcrumb; import under
+- [x] Onboarding and import placement, then the unslop sweep (onboarding eyebrow instead of breadcrumb; import under
   the Openings header; remove the remaining glows, gradients and decorative badges and any component, CSS module or
   `lib/` function no longer imported, checked with `grep` before deleting): `should show the step as an eyebrow`;
   existing import tests on `/openings/:id/import`.

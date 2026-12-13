@@ -14,15 +14,11 @@
 }
 
 .flashCorrect {
-  box-shadow:
-    0 0 0 3px var(--success),
-    0 0 28px 4px var(--success-glow);
+  box-shadow: 0 0 0 3px var(--success);
 }
 
 .flashWrong {
-  box-shadow:
-    0 0 0 3px var(--danger),
-    0 0 28px 4px var(--danger-glow);
+  box-shadow: 0 0 0 3px var(--danger);
 }
 
 @keyframes flash {

@@ -255,7 +255,7 @@
 
 .gapCallout[data-needed] {
   border-left-color: var(--danger);
-  background: linear-gradient(90deg, var(--danger-soft), transparent 70%), var(--panel-raised);
+  background: var(--panel-raised);
 }
 
 .gapTitle {
@@ -458,7 +458,7 @@
   padding: var(--space-12) var(--space-14);
   border-radius: var(--radius-lg);
   border-left: 3px solid var(--success);
-  background: linear-gradient(90deg, var(--success-soft), transparent 70%), var(--panel-raised);
+  background: var(--panel-raised);
 }
 
 .lineEndTitle {

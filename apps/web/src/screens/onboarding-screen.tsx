@@ -34,7 +34,7 @@ export function OnboardingScreen() {
       {step === 'rating' ? (
         <div className={styles.center}>
           <div className={styles.card}>
-            <p className={styles.step}>Step 1 of 2</p>
+            <p className={styles.step}>Getting started · Step 1 of 2</p>
             <h1 className={styles.title}>What’s your rating?</h1>
             <p className={styles.lead}>
               Your repertoire is built from games of players at your level, so the moves you prepare are the ones you
@@ -91,7 +91,7 @@ function GuidedBuilder({ onFinish }: { readonly onFinish: (to: string) => void }
     return (
       <div className={styles.center}>
         <div className={styles.card}>
-          <p className={styles.step}>Step 2 of 2</p>
+          <p className={styles.step}>Getting started · Step 2 of 2</p>
           <h1 className={styles.title}>Let’s add your first move</h1>
           <p className={styles.lead}>{message}</p>
           <div className={styles.actions}>

@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-32) var(--space-16);
-  background: radial-gradient(ellipse at 50% 0%, var(--accent-faint), transparent 60%), var(--bg);
+  background: var(--bg);
 }
 
 .card {
@@ -15,7 +15,6 @@
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--panel);
-  box-shadow: var(--shadow);
 }
 
 .step {

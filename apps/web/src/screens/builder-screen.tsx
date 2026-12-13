@@ -2,7 +2,6 @@ import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { routes } from '../routes';
-import { formatPercent } from '../lib/percent';
 import { parseLineParam } from '../lib/line-param';
 import { useRepertoireOverview } from '../queries/repertoires';
 import { Button } from '../components/ui/button';

@@ -2,12 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { failingGameSource, fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { routes } from '../routes';
-import { aGameListItem, playedGame } from '../test-support/factories';
+import { aGameListItem, gameDay, playedGame } from '../test-support/factories';
 import { FakeWorker } from '../test-support/fake-worker';
 import { inProcessApi } from '../test-support/in-process-api';
 import { renderApp } from '../test-support/render';
 
 const ENDPOINTS = [
+  'GET /api/analysis/status',
   'GET /api/games',
   'GET /api/practice/overview',
   'GET /api/repertoires',
@@ -185,6 +186,55 @@ describe('GamesScreen', () => {
     await view.user.click(screen.getByRole('button', { name: 'Open settings' }));
 
     expect(view.location().pathname).toBe(routes.settings());
+  });
+
+  it('should show my accuracy and a dot counting blunders and mistakes', async () => {
+    await withGames([
+      aGameListItem({
+        analysis: { status: 'done', accuracy: 91, opponentAccuracy: 80, blunders: 1, mistakes: 2, inaccuracies: 4 },
+      }),
+      aGameListItem({
+        gameId: 'g2',
+        analysis: { status: 'done', accuracy: 97.5, opponentAccuracy: 80, blunders: 0, mistakes: 1, inaccuracies: 0 },
+      }),
+      aGameListItem({
+        gameId: 'g3',
+        analysis: { status: 'done', accuracy: 100, blunders: 0, mistakes: 0, inaccuracies: 2 },
+      }),
+    ]);
+
+    renderApp(routes.games());
+
+    expect(
+      (await rows()).map((row) => {
+        const dot = within(row).queryByTitle(/blunders and mistakes$/);
+        return [within(row).getByText(/%$/).textContent, dot?.textContent, dot?.dataset.tone];
+      }),
+    ).toEqual([
+      ['91%3', '3', 'blunder'],
+      ['97.5%1', '1', 'mistake'],
+      ['100%', undefined, undefined],
+    ]);
+  });
+
+  it('should say a game is being analysed until it is done', async () => {
+    const api = await inProcessApi({
+      gameSources: [fakeGameSource('lichess', [playedGame('lichess', 'g1', ['e4', 'e5'], { playedAt: gameDay(28) })])],
+    });
+    await api.seed.settings({ onboarded: true, lichessUsername: 'me' });
+    await api.seed.syncGames();
+    const view = renderApp(routes.games());
+
+    const before = within((await rows())[0]!).getByText('Analysing…').textContent;
+    await api.server.worker.runUntilIdle();
+    await view.queryClient.invalidateQueries();
+    const [row] = await rows();
+
+    expect([
+      before,
+      (await within(row!).findByText('100%')).textContent,
+      within(row!).queryByText('Analysing…'),
+    ]).toEqual(['Analysing…', '100%', null]);
   });
 });
 

@@ -143,7 +143,7 @@ a page from the creation time of its last game.
 #### Scenario: Request shape
 
 - **WHEN** games of `Me` are requested with `max: 100` and a token is configured
-- **THEN** the request is `/api/games/user/Me?max=100&pgnInJson=true&opening=false&clocks=false&evals=true` with
+- **THEN** the request is `/api/games/user/Me?max=100&pgnInJson=true&opening=false&clocks=true&evals=true` with
   `Accept: application/x-ndjson` and `Authorization: Bearer <token>`
 
 #### Scenario: Incremental request
@@ -317,3 +317,20 @@ source errors, as an error toast when there are errors.
 #### Scenario: No account connected
 - **WHEN** no username is configured
 - **THEN** the Games tab shows "Connect your accounts" with a link to settings instead of the table
+
+### Requirement: Scheduled sync
+The system SHALL, while the server runs and at least one username is configured, sync every `autoSyncMinutes`
+minutes (setting; 0 disables it), starting one interval after start-up, skipping a run while a sync is in progress, and
+queue the new games for analysis after each sync.
+
+#### Scenario: Hourly sync
+- **WHEN** `autoSyncMinutes` is 60 and the server has run for 2 hours with no browser open
+- **THEN** two syncs have run and their new games are analysed
+
+#### Scenario: Disabled
+- **WHEN** `autoSyncMinutes` is 0
+- **THEN** games are only synced with "Sync now"
+
+#### Scenario: Interval changed
+- **WHEN** the setting changes from 60 to 15
+- **THEN** the next sync is scheduled 15 minutes after the change

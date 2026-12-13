@@ -1,0 +1,20 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 5210,
+  "num_turns": 1,
+  "result": "You won a sharp game. **12.Nxe5** was the key moment.\n\n- Next time, check every capture.",
+  "session_id": "5f1c2a9e-0d7b-4c11-9a52-1b0f7c3e8d21",
+  "total_cost_usd": 0.0123,
+  "usage": {
+    "input_tokens": 1830,
+    "output_tokens": 212
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 1830,
+      "outputTokens": 212
+    }
+  }
+}

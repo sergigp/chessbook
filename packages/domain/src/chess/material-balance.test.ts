@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { START_EPD } from '@chessbook/domain/chess/epd';
-import { epdAfter } from '../test-support/factories';
+import { START_EPD } from './epd';
+import { epdAfter } from './testing/epd-after';
 import { materialAfterLine, materialBalance, materialCount } from './material-balance';
 
 const full = { pawn: 8, knight: 2, bishop: 2, rook: 2, queen: 1 };

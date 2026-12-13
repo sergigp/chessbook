@@ -4,6 +4,7 @@ import { Username } from '@chessbook/domain/settings/username';
 import type { Theme } from '@chessbook/domain/settings/theme';
 import type { AnimationSpeed } from '@chessbook/domain/settings/animation-speed';
 import type { PauseAfterMove } from '@chessbook/domain/settings/pause-after-move';
+import { useAnalysisStatus } from '../queries/games';
 import { useResetPractice } from '../queries/practice';
 import { useSettings, useUpdateSettings } from '../queries/settings';
 import { CoverageDepthPicker } from '../components/repertoire/coverage-depth-picker';
@@ -18,6 +19,8 @@ import { Card } from '../components/ui/card';
 import { Segmented } from '../components/ui/segmented';
 import { useToast } from '../hooks/use-toast';
 import { Toggle } from '../components/ui/toggle';
+import { AUTO_SYNC_OPTIONS, toAutoSyncMinutes } from '../lib/auto-sync-options';
+import { coachSettingDescription } from '../lib/coach-setting-description';
 import { toWinningThreshold, WINNING_THRESHOLD_OPTIONS } from '../lib/winning-threshold';
 import page from './page.module.css';
 import styles from './settings-screen.module.css';
@@ -67,6 +70,7 @@ export function SettingsScreen() {
   const save = (patch: Parameters<typeof update.mutate>[0]) =>
     update.mutate(patch, { onError: (error) => toast.show(error.message, { tone: 'danger' }) });
   const reset = useResetPractice();
+  const analysisStatus = useAnalysisStatus();
   const resetLearning = () =>
     reset.mutate(undefined, {
       onSuccess: () => {
@@ -166,6 +170,24 @@ export function SettingsScreen() {
           onChange={(sound) => save({ sound })}
           label="Sounds"
           description="Move, capture and practice feedback sounds."
+        />
+      </Card>
+
+      <Card title="Game analysis">
+        <Row title="Sync games automatically" description="Fetch new games in the background and analyse them.">
+          <Segmented
+            label="Sync games automatically"
+            size="sm"
+            options={AUTO_SYNC_OPTIONS}
+            value={String(settings.autoSyncMinutes)}
+            onChange={(id) => save({ autoSyncMinutes: toAutoSyncMinutes(id) })}
+          />
+        </Row>
+        <Toggle
+          checked={settings.aiCoach}
+          onChange={(aiCoach) => save({ aiCoach })}
+          label="AI coach (uses your Claude subscription)"
+          description={coachSettingDescription(analysisStatus.data?.coach)}
         />
       </Card>
 

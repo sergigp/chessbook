@@ -1,4 +1,6 @@
+import type { AnalysisListSummary } from '@chessbook/domain/games/analysis-list-summary';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
+import type { GameId } from '../games/game-id';
 import { isMyGame, myOutcome, opponentOf, type Game } from '../games/game';
 import { pliesOf } from '../games/game-plies';
 import { offBookOf } from '../games/game-review';
@@ -16,19 +18,22 @@ export function createGameLister(deps: {
   readonly games: GameRepository;
   readonly settings: SettingsRepository;
   readonly openingBook: OpeningBook;
+  /** analysis summaries of the listed games; none when not given */
+  readonly analyses?: ((games: readonly Game[]) => Promise<ReadonlyMap<GameId, AnalysisListSummary>>) | undefined;
 }): GameLister {
   return {
     list: async () => {
       const settings = settingsOrDefaults(await deps.settings.get());
-      return (await deps.games.list())
+      const games = (await deps.games.list())
         .filter((game) => isMyGame(game, settings))
-        .toSorted((a, b) => b.playedAt.localeCompare(a.playedAt) || b.id.localeCompare(a.id))
-        .map((game) => toListItem(game, deps.openingBook));
+        .toSorted((a, b) => b.playedAt.localeCompare(a.playedAt) || b.id.localeCompare(a.id));
+      const analyses = (await deps.analyses?.(games)) ?? new Map<GameId, AnalysisListSummary>();
+      return games.map((game) => toListItem(game, deps.openingBook, analyses.get(game.id)));
     },
   };
 }
 
-function toListItem(game: Game, openingBook: OpeningBook): GameListItem {
+function toListItem(game: Game, openingBook: OpeningBook, analysis: AnalysisListSummary | undefined): GameListItem {
   const plies = pliesOf(game.pgn);
   const opponent = opponentOf(game);
   return {
@@ -44,5 +49,6 @@ function toListItem(game: Game, openingBook: OpeningBook): GameListItem {
     moves: plies.map((move) => move.uci),
     sanMoves: plies.map((move) => move.san),
     offBook: offBookOf(game.review, plies),
+    ...(analysis && { analysis }),
   };
 }

@@ -23,6 +23,16 @@ import { createGameRatingsDetector } from '../../domain/services/game-ratings-de
 import { createGameRepertoireImporter } from '../../domain/services/game-repertoire-importer';
 import { createGameReviewer } from '../../domain/services/game-reviewer';
 import { createGameSynchronizer } from '../../domain/services/game-synchronizer';
+import { createGameAnalyser } from '../../domain/services/game-analyser';
+import { createGameAnalysisService } from '../../domain/services/game-analysis-service';
+import { createGameCoach } from '../../domain/services/game-coach';
+import { createGameChat } from '../../domain/services/game-chat';
+import { createSqliteCoachTextRepository } from '../../infrastructure/repositories/sqlite-coach-text-repository';
+import { createSqliteGameChatRepository } from '../../infrastructure/repositories/sqlite-game-chat-repository';
+import { fakeCoachModel } from '../../infrastructure/testing/fake-coach-model';
+import { createSqliteEvaluationRepository } from '../../infrastructure/repositories/sqlite-evaluation-repository';
+import { createSqliteGameAnalysisRepository } from '../../infrastructure/repositories/sqlite-game-analysis-repository';
+import { fakeAnalysisEngine } from '../../infrastructure/testing/fake-analysis-engine';
 import type { ImportedGame } from '../../domain/games/imported-game';
 import { createLichessGameSource } from '../../infrastructure/repositories/lichess-game-source';
 import type { GameRepository } from '../../infrastructure/repositories/sqlite-game-repository';
@@ -309,6 +319,62 @@ describe('games routes', () => {
     // Both syncs may count the same new games (accepted race: the count is find-then-insert in the service).
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
     expect(await games.list()).toEqual([storedGame(b2, 'white'), storedGame(b1, 'white')]);
+  });
+
+  it('should wake the analysis after a sync that stored new games only', async () => {
+    const db = await testDatabase();
+    const games = createSqliteGameRepository(db);
+    const settings = createSqliteSettingsRepository(db);
+    await settings.save(settingsWith({ lichessUsername: 'me' }));
+    const wakeUps: string[] = [];
+    const synchronizer = createGameSynchronizer({
+      sources: [fakeGameSource('lichess', [importedGame('lichess', 'g1')])],
+      games,
+      settings,
+      reviewer: syncReviewer(db, games),
+      onGamesStored: () => wakeUps.push('analyse'),
+    });
+    const app = gamesRouterWith(db, { synchronizer });
+
+    const first = await app.request('/sync', { method: 'POST' });
+    const second = await app.request('/sync', { method: 'POST' });
+
+    expect({ status: first.status, body: await first.json() }).toEqual({
+      status: 200,
+      body: { fetched: 1, added: 1, mistakes: 0, gaps: 0, errors: [] },
+    });
+    expect({ status: second.status, body: await second.json() }).toEqual({
+      status: 200,
+      body: { fetched: 0, added: 0, mistakes: 0, gaps: 0, errors: [] },
+    });
+    expect(wakeUps).toEqual(['analyse']);
+  });
+
+  it('should join a sync already running', async () => {
+    const db = await testDatabase();
+    const games = createSqliteGameRepository(db);
+    const settings = createSqliteSettingsRepository(db);
+    await settings.save(settingsWith({ lichessUsername: 'me' }));
+    const game = importedGame('lichess', 'g1');
+    const source = fakeGameSource('lichess', [game]);
+    const synchronizer = createGameSynchronizer({
+      sources: [source],
+      games,
+      settings,
+      reviewer: syncReviewer(db, games),
+    });
+    const app = gamesRouterWith(db, { synchronizer });
+
+    const [first, second] = await Promise.all([
+      app.request('/sync', { method: 'POST' }),
+      app.request('/sync', { method: 'POST' }),
+    ]);
+
+    const report = { fetched: 1, added: 1, mistakes: 0, gaps: 0, errors: [] };
+    expect({ status: first.status, body: await first.json() }).toEqual({ status: 200, body: report });
+    expect({ status: second.status, body: await second.json() }).toEqual({ status: 200, body: report });
+    expect(source.requests).toEqual(['me']);
+    expect(await games.list()).toEqual([storedGame(game, 'white')]);
   });
 
   it('should fail to sync if no username is configured', async () => {
@@ -1251,8 +1317,59 @@ function gamesRouterWith(db: Database, services: Partial<GamesRouterDeps>) {
       clock,
       ids: sequentialIds(),
     }),
+    ...analysisServicesOf(db),
     ...services,
   });
+}
+
+/** The analysis, coach and chat services over `db`, with default fakes for the engine and the coach model. */
+function analysisServicesOf(db: Database): Pick<GamesRouterDeps, 'analysis' | 'coach' | 'chat'> {
+  const games = createSqliteGameRepository(db);
+  const analyses = createSqliteGameAnalysisRepository(db);
+  const settings = createSqliteSettingsRepository(db);
+  const model = fakeCoachModel();
+  const engine = fakeAnalysisEngine();
+  const clock = fixedClock(NOW);
+  const coach = createGameCoach({
+    games,
+    analyses,
+    texts: createSqliteCoachTextRepository(db),
+    model,
+    settings,
+    openingBook: fakeOpeningBook(),
+    clock,
+    kick: () => undefined,
+  });
+  const analysis = createGameAnalysisService({
+    games,
+    analyses,
+    analyser: createGameAnalyser({
+      games,
+      analyses,
+      evaluations: createSqliteEvaluationRepository(db, clock),
+      engine,
+      settings,
+      clock,
+      depth: 16,
+    }),
+    coach,
+    settings,
+    clock,
+    engineKind: 'wasm',
+    kick: () => undefined,
+    currentJob: () => undefined,
+  });
+  const chat = createGameChat({
+    games,
+    analyses,
+    chats: createSqliteGameChatRepository(db),
+    model,
+    coach,
+    engine,
+    depth: 16,
+    clock,
+  });
+  return { analysis, coach, chat };
 }
 
 /** The reviewer a sync runs, over the asserted `games`; its other ports are real repositories of `db` or empty fakes. */

@@ -8,6 +8,9 @@ import { fixedClock } from '../shared/clock';
 import type { Database } from '../shared/database';
 import { sequentialIds, type IdGenerator } from '../shared/id-generator';
 import { testDatabase } from '../shared/test-database';
+import type { BackgroundWorker } from '../../application/tasks/background-worker';
+import { fakeAnalysisEngine, type FakeAnalysisEngine } from './fake-analysis-engine';
+import { fakeCoachModel, type FakeCoachModel } from './fake-coach-model';
 import { fakeEvaluator } from './fake-evaluator';
 import { fakeExplorerClient } from './fake-explorer-client';
 import { fakeGameSource } from './fake-game-source';
@@ -29,6 +32,10 @@ export interface TestAppOptions {
   readonly ids?: IdGenerator;
   /** practice shuffling; default always 0 */
   readonly random?: () => number;
+  /** default: `{ cp: 0 }` everywhere */
+  readonly engine?: FakeAnalysisEngine;
+  /** default: available, answers `Coach answer N` */
+  readonly coach?: FakeCoachModel;
 }
 
 export interface TestApp {
@@ -40,6 +47,10 @@ export interface TestApp {
   readonly studies: ReturnType<typeof fakeStudyClient>;
   readonly gameSources: readonly GameSource[];
   readonly clock: ReturnType<typeof fixedClock>;
+  readonly engine: FakeAnalysisEngine;
+  readonly coach: FakeCoachModel;
+  /** background analysis; only runs on `worker.runUntilIdle()` */
+  readonly worker: BackgroundWorker;
 }
 
 /**
@@ -62,9 +73,26 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const clock = options.clock ?? fixedClock(TEST_APP_NOW);
   const ids = options.ids ?? sequentialIds();
   const random = options.random ?? (() => 0);
+  const engine = options.engine ?? fakeAnalysisEngine();
+  const coach = options.coach ?? fakeCoachModel();
 
-  const { app } = composeApp({ db, explorer, evaluator, openingBook, studies, gameSources, clock, ids, random });
-  return { app, db, explorer, evaluator, openingBook, studies, gameSources, clock };
+  const { app, worker } = composeApp({
+    db,
+    explorer,
+    evaluator,
+    openingBook,
+    studies,
+    gameSources,
+    clock,
+    ids,
+    random,
+    engine,
+    coach,
+    analysisDepth: 16,
+    autoRun: false,
+    log: () => undefined,
+  });
+  return { app, db, explorer, evaluator, openingBook, studies, gameSources, clock, engine, coach, worker };
 }
 
 /**

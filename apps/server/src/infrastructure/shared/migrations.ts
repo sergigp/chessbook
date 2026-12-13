@@ -164,4 +164,54 @@ export const migrations: Record<string, Migration> = {
       await sql`delete from coverage_cache`.execute(db);
     },
   },
+  '0004_game_analysis': {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable('game_analysis')
+        .addColumn('game_id', 'text', (c) => c.primaryKey().references('game.id').onDelete('cascade'))
+        .addColumn('version', 'integer', (c) => c.notNull())
+        .addColumn('status', 'text', (c) => c.notNull())
+        .addColumn('requested_at', 'text')
+        .addColumn('updated_at', 'text', (c) => c.notNull())
+        .addColumn('error', 'text')
+        .addColumn('accuracy_white', 'real')
+        .addColumn('accuracy_black', 'real')
+        .addColumn('counts_json', 'text')
+        .addColumn('result_json', 'text')
+        .execute();
+    },
+  },
+  '0005_game_coach': {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable('game_coach_text')
+        .addColumn('game_id', 'text', (c) => c.notNull().references('game.id').onDelete('cascade'))
+        // -1 = the game summary, else the 0-based index of the explained move
+        .addColumn('ply', 'integer', (c) => c.notNull())
+        .addColumn('status', 'text', (c) => c.notNull())
+        .addColumn('text', 'text')
+        .addColumn('model', 'text')
+        .addColumn('prompt_version', 'integer', (c) => c.notNull())
+        .addColumn('requested_at', 'text')
+        .addColumn('error', 'text')
+        .addColumn('updated_at', 'text', (c) => c.notNull())
+        .addPrimaryKeyConstraint('game_coach_text_pk', ['game_id', 'ply'])
+        .execute();
+      await db.schema
+        .createTable('game_chat')
+        .addColumn('game_id', 'text', (c) => c.primaryKey().references('game.id').onDelete('cascade'))
+        .addColumn('session_id', 'text', (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createTable('game_chat_message')
+        .addColumn('id', 'integer', (c) => c.primaryKey().autoIncrement())
+        .addColumn('game_id', 'text', (c) => c.notNull().references('game.id').onDelete('cascade'))
+        .addColumn('ply', 'integer', (c) => c.notNull())
+        .addColumn('role', 'text', (c) => c.notNull())
+        .addColumn('text', 'text', (c) => c.notNull())
+        .addColumn('created_at', 'text', (c) => c.notNull())
+        .execute();
+      await db.schema.createIndex('game_chat_message_game').on('game_chat_message').column('game_id').execute();
+    },
+  },
 };

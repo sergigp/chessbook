@@ -124,6 +124,29 @@ describe('settings routes', () => {
     expect(await repository.get()).toEqual(expected);
   });
 
+  it('should update the auto sync interval and turn the AI coach off', async () => {
+    const db = await testDatabase();
+    const repository = createSqliteSettingsRepository(db);
+    const app = settingsRouter(createSettingsManager({ settings: repository, transactor: createSqliteTransactor(db) }));
+
+    const response = await app.request('/', jsonPatch({ autoSyncMinutes: 180, aiCoach: false }));
+
+    const expected = { ...DEFAULT_SETTINGS, autoSyncMinutes: 180, aiCoach: false };
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: expected });
+    expect(await repository.get()).toEqual(expected);
+  });
+
+  it('should fail to update with an auto sync interval outside the choices', async () => {
+    const db = await openDatabaseUnmigrated();
+    const app = settingsRouter(
+      createSettingsManager({ settings: createSqliteSettingsRepository(db), transactor: createSqliteTransactor(db) }),
+    );
+
+    const response = await app.request('/', jsonPatch({ autoSyncMinutes: 7 }));
+
+    expect(response.status).toEqual(400);
+  });
+
   it('should fail to update with a winning threshold outside the choices', async () => {
     const db = await openDatabaseUnmigrated();
     const app = settingsRouter(

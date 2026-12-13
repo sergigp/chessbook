@@ -8,7 +8,13 @@ import { inProcessApi } from '../test-support/in-process-api';
 import { renderApp, renderScreen } from '../test-support/render';
 import { SettingsScreen } from './settings-screen';
 
-const ENDPOINTS = ['GET /api/games/ratings', 'GET /api/settings', 'PATCH /api/settings', 'POST /api/practice/reset'];
+const ENDPOINTS = [
+  'GET /api/analysis/status',
+  'GET /api/games/ratings',
+  'GET /api/settings',
+  'PATCH /api/settings',
+  'POST /api/practice/reset',
+];
 
 describe('SettingsScreen', () => {
   it('should show the settings groups in order', async () => {
@@ -23,9 +29,36 @@ describe('SettingsScreen', () => {
       'Repertoire building',
       'Practice',
       'Board and appearance',
+      'Game analysis',
       'Online accounts',
       'Reset all learning',
     ]);
+  });
+
+  it('should save the auto sync interval and turn the AI coach off', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+    const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
+    await screen.findByText(/Claude CLI ready/);
+
+    await view.user.click(
+      within(screen.getByRole('radiogroup', { name: 'Sync games automatically' })).getByRole('radio', { name: '3 h' }),
+    );
+    await view.user.click(screen.getByRole('switch', { name: /AI coach/ }));
+
+    await waitFor(async () =>
+      expect(await api.read.settings()).toMatchObject({ autoSyncMinutes: 180, aiCoach: false }),
+    );
+  });
+
+  it('should say the Claude CLI is missing', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+    api.server.coach.setStatus('missing');
+
+    renderScreen(<SettingsScreen />, { route: routes.settings() });
+
+    expect(await screen.findByText(/Claude CLI not found: install it and sign in to get AI coaching/)).toBeDefined();
   });
 
   it('should save a coverage depth from the select', async () => {
@@ -104,7 +137,7 @@ describe('SettingsScreen', () => {
     await screen.findByDisplayValue('magnus');
     expect({
       dailyGoal: screen.getByRole('button', { name: 'Decrease value' }).nextElementSibling?.textContent,
-      sound: screen.getByRole('switch').getAttribute('aria-checked'),
+      sound: screen.getByRole('switch', { name: /Sounds/ }).getAttribute('aria-checked'),
       animation: checkedIn('Piece animation'),
       practiceMode: checkedIn('Practice mode'),
       coverage: selectedIn('Coverage depth'),
@@ -129,7 +162,7 @@ describe('SettingsScreen', () => {
     await view.user.click(radioIn('Practice mode', /Complete lines \(every time\)/));
     await view.user.click(screen.getByRole('button', { name: 'Increase value' }));
     await view.user.click(radioIn('Pause after playing a move', 'After mistakes'));
-    await view.user.click(screen.getByRole('switch'));
+    await view.user.click(screen.getByRole('switch', { name: /Sounds/ }));
     await view.user.click(radioIn('Piece animation', 'Slow'));
     await commitText(view.user, 'Chess.com username', 'hikaru');
     await commitText(view.user, 'Lichess username', 'drnykterstein');
@@ -266,11 +299,11 @@ describe('SettingsScreen', () => {
     const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
     await screen.findByDisplayValue('1500');
 
-    await view.user.click(screen.getByRole('switch'));
+    await view.user.click(screen.getByRole('switch', { name: /Sounds/ }));
 
     await screen.findByText('disk full');
     expect({
-      sound: screen.getByRole('switch').getAttribute('aria-checked'),
+      sound: screen.getByRole('switch', { name: /Sounds/ }).getAttribute('aria-checked'),
       saved: (await api.read.settings()).sound,
     }).toEqual({ sound: 'true', saved: true });
   });

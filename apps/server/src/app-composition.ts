@@ -10,6 +10,17 @@ import { createGameRepertoireImporter } from './domain/services/game-repertoire-
 import { createGameLister } from './domain/services/game-lister';
 import { createGameReviewer } from './domain/services/game-reviewer';
 import { createGameSynchronizer } from './domain/services/game-synchronizer';
+import { createGameAnalyser } from './domain/services/game-analyser';
+import { createGameAnalysisService } from './domain/services/game-analysis-service';
+import { createGameCoach } from './domain/services/game-coach';
+import { createGameChat } from './domain/services/game-chat';
+import { createBackgroundWorker, type BackgroundWorker } from './application/tasks/background-worker';
+import { createSyncScheduler, type SyncScheduler } from './application/tasks/sync-scheduler';
+import type { CoachModel } from './infrastructure/repositories/claude-cli-coach-model';
+import { createSqliteCoachTextRepository } from './infrastructure/repositories/sqlite-coach-text-repository';
+import { createSqliteGameChatRepository } from './infrastructure/repositories/sqlite-game-chat-repository';
+import type { AnalysisEngine } from './infrastructure/repositories/uci-analysis-engine';
+import { createSqliteGameAnalysisRepository } from './infrastructure/repositories/sqlite-game-analysis-repository';
 import { createModelGameFinder } from './domain/services/model-game-finder';
 import { createMoveEditor } from './domain/services/move-editor';
 import { createPgnExporter } from './domain/services/pgn-exporter';
@@ -71,12 +82,25 @@ export interface AppAdapters {
   readonly ids: IdGenerator;
   /** practice shuffling */
   readonly random: () => number;
+  /** server-side engine for game analysis */
+  readonly engine: AnalysisEngine;
+  /** the AI coach (Claude CLI) */
+  readonly coach: CoachModel;
+  /** depth of the game analysis sweep */
+  readonly analysisDepth: number;
+  /** whether the background worker runs by itself (production) or only when a test asks */
+  readonly autoRun: boolean;
+  readonly log: (message: string) => void;
 }
 
 export interface ComposedApp {
   readonly app: ReturnType<typeof createApp>;
   /** the services behind the routes, for startup tasks (seeding defaults) */
   readonly services: AppDeps;
+  /** background analysis (and coaching) of games */
+  readonly worker: BackgroundWorker;
+  /** periodic game sync; started by the production server */
+  readonly scheduler: SyncScheduler;
 }
 
 /**
@@ -84,13 +108,50 @@ export interface ComposedApp {
  * production server (`buildServer`) and the test app (`createTestApp`) so their wiring cannot drift.
  */
 export function composeApp(adapters: AppAdapters): ComposedApp {
-  const { db, explorer, evaluator, openingBook, studies, gameSources, clock, ids, random } = adapters;
+  const { db, explorer, evaluator, openingBook, studies, gameSources, clock, ids, random, engine } = adapters;
   const settingsRepository = createSqliteSettingsRepository(db);
   const repertoireRepository = createSqliteRepertoireRepository(db);
   const repertoireMoveRepository = createSqliteRepertoireMoveRepository(db);
   const noteRepository = createSqliteNoteRepository(db);
   const srsCardRepository = createSqliteSrsCardRepository(db);
   const gameRepository = createSqliteGameRepository(db);
+  const analysisRepository = createSqliteGameAnalysisRepository(db);
+  const workerRef: { worker?: BackgroundWorker } = {};
+  const coach = createGameCoach({
+    games: gameRepository,
+    analyses: analysisRepository,
+    texts: createSqliteCoachTextRepository(db),
+    model: adapters.coach,
+    settings: settingsRepository,
+    openingBook,
+    clock,
+    kick: () => workerRef.worker?.kick(),
+  });
+  const analysis = createGameAnalysisService({
+    games: gameRepository,
+    analyses: analysisRepository,
+    analyser: createGameAnalyser({
+      games: gameRepository,
+      analyses: analysisRepository,
+      evaluations: createSqliteEvaluationRepository(db, clock),
+      engine,
+      settings: settingsRepository,
+      clock,
+      depth: adapters.analysisDepth,
+    }),
+    coach,
+    settings: settingsRepository,
+    clock,
+    engineKind: engine.kind,
+    kick: () => workerRef.worker?.kick(),
+    currentJob: () => workerRef.worker?.current(),
+  });
+  const worker = createBackgroundWorker({
+    sources: [analysis.jobs, coach.jobs],
+    log: adapters.log,
+    autoRun: adapters.autoRun,
+  });
+  workerRef.worker = worker;
 
   const gameReviewer = createGameReviewer({
     games: gameRepository,
@@ -241,9 +302,27 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
         games: gameRepository,
         settings: settingsRepository,
         reviewer: gameReviewer,
+        onGamesStored: () => worker.kick(),
       }),
       reviewer: gameReviewer,
-      lister: createGameLister({ games: gameRepository, settings: settingsRepository, openingBook }),
+      lister: createGameLister({
+        games: gameRepository,
+        settings: settingsRepository,
+        openingBook,
+        analyses: (games) => analysis.listSummaries(games),
+      }),
+      analysis,
+      coach,
+      chat: createGameChat({
+        games: gameRepository,
+        analyses: analysisRepository,
+        chats: createSqliteGameChatRepository(db),
+        model: adapters.coach,
+        coach,
+        engine,
+        depth: adapters.analysisDepth,
+        clock,
+      }),
       performance: createGamePerformanceReporter(gameRepository, settingsRepository, openingBook),
       ratings: createGameRatingsDetector(gameSources, settingsRepository),
       importer: createGameRepertoireImporter({
@@ -269,5 +348,12 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
       answerer: createTrainAnswerer({ cards: trainCards, logs: trainLogs, clock }),
     },
   };
-  return { app: createApp(services), services };
+  const scheduler = createSyncScheduler({
+    synchronizer: services.games.synchronizer,
+    settings: services.settings,
+    clock,
+    log: adapters.log,
+    kick: () => worker.kick(),
+  });
+  return { app: createApp(services), services, worker, scheduler };
 }

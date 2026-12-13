@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { startExternalServices, type ExternalServices } from '../stubs/external-services';
 import { ChessbookApi } from './api';
 import { startChessbookServer, type ChessbookServer } from './chessbook-server';
-import { TEST_RESULTS_DIR } from './paths';
+import { REPO_ROOT, TEST_RESULTS_DIR } from './paths';
 
 interface WorkerFixtures {
   /** This worker's stub of Lichess and Chess.com. */
@@ -50,6 +50,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       const server = await startChessbookServer({
         serviceEnv: externalServices.serviceEnv(),
         logFile: join(TEST_RESULTS_DIR, `server-w${workerInfo.workerIndex}.log`),
+        // the real WASM engine analyses synced games in the background: keep it quick
+        extraEnv: { ANALYSIS_DEPTH: '8', CLAUDE_PATH: join(REPO_ROOT, 'smoke-tests/stubs/claude') },
       });
       await use(server);
       await server.stop();

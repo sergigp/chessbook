@@ -4,6 +4,7 @@ import { DEFAULT_LINE_DEPTH, LineDepth } from './line-depth';
 import { RatingSystem } from './rating-system';
 import { TimeControl } from './time-control';
 import { AnimationSpeed } from './animation-speed';
+import { AutoSyncMinutes } from './auto-sync-minutes';
 import { PauseAfterMove } from './pause-after-move';
 import { Theme } from './theme';
 import { Username } from './username';
@@ -26,6 +27,10 @@ export const Settings = z.object({
   lichessUsername: Username.optional(),
   chesscomUsername: Username.optional(),
   onboarded: z.boolean(),
+  /** background game sync interval, 0 = off */
+  autoSyncMinutes: AutoSyncMinutes,
+  /** AI coach (Claude CLI) summaries, explanations and chat */
+  aiCoach: z.boolean(),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -43,4 +48,6 @@ export const DEFAULT_SETTINGS: Settings = Settings.parse({
   animation: 'normal',
   theme: 'dark',
   onboarded: false,
+  autoSyncMinutes: 60,
+  aiCoach: true,
 });

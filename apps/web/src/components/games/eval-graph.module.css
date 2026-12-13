@@ -1,0 +1,78 @@
+.root {
+  position: relative;
+  height: 72px;
+  border-radius: var(--radius);
+}
+
+.root:has(.seek:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.graph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+  overflow: visible;
+}
+
+.black {
+  fill: var(--black-bar);
+}
+
+.white {
+  fill: var(--white-bar);
+}
+
+.middle {
+  stroke: var(--draw-bar);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.cursor {
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The slider covers the graph, invisible: clicking the graph moves it to that ply. */
+.seek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 1.5px solid var(--panel);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dot[data-classification='inaccuracy'] {
+  background: var(--accent);
+}
+
+.dot[data-classification='mistake'] {
+  background: var(--warning);
+}
+
+.dot[data-classification='blunder'] {
+  background: var(--danger);
+}

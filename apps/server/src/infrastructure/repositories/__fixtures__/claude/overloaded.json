@@ -1,0 +1,11 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": true,
+  "result": "API Error: 529 Overloaded",
+  "duration_ms": 14012,
+  "duration_api_ms": 4401,
+  "session_id": "4401a2b3-5401-4c11-9401-401401401401",
+  "total_cost_usd": 0,
+  "usage": { "input_tokens": 401, "output_tokens": 0 }
+}

@@ -26,6 +26,34 @@ describe('sqlite game repository', () => {
     expect(await games.list()).toEqual([aGame({ id: 'lichess:game0002' }), aGame({ result: '1-0' })]);
   });
 
+  it('should list the games without their PGN, newest first', async () => {
+    const db = await testDatabase();
+    const games = createSqliteGameRepository(db);
+    await games.insert([
+      aGame({ id: 'lichess:old', playedAt: playedOnDay(1), white: 'me', black: 'rival' }),
+      aGame({
+        id: 'chesscom:new',
+        source: 'chesscom',
+        playedAt: playedOnDay(2),
+        white: 'rival',
+        black: 'me',
+        mySide: 'black',
+      }),
+    ]);
+
+    expect(await games.summaries()).toEqual([
+      {
+        id: 'chesscom:new',
+        source: 'chesscom',
+        playedAt: playedOnDay(2),
+        mySide: 'black',
+        white: 'rival',
+        black: 'me',
+      },
+      { id: 'lichess:old', source: 'lichess', playedAt: playedOnDay(1), mySide: 'white', white: 'me', black: 'rival' },
+    ]);
+  });
+
   it('should find the latest game of a player whatever the case of the username', async () => {
     const db = await testDatabase();
     const games = createSqliteGameRepository(db);

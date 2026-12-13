@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 describe('lichess game source', () => {
-  it('should request games with the pgn, without openings or clocks, with evals', async () => {
+  it('should request games with the pgn, without openings, with clocks and evals', async () => {
     const body = [standardGame, variantGame, fromPositionGame, drawGame].map((game) => JSON.stringify(game)).join('\n');
     const { baseUrl, requests } = await fakeLichess(() => ({ status: 200, body: `${body}\n` }));
     const source = createLichessGameSource({ baseUrl, token: 'secret' });
@@ -54,7 +54,7 @@ describe('lichess game source', () => {
       requests.map(({ url, headers }) => ({ url, accept: headers.accept, authorization: headers.authorization })),
     ).toEqual([
       {
-        url: '/api/games/user/Me?max=100&pgnInJson=true&opening=false&clocks=false&evals=true',
+        url: '/api/games/user/Me?max=100&pgnInJson=true&opening=false&clocks=true&evals=true',
         accept: 'application/x-ndjson',
         authorization: 'Bearer secret',
       },
@@ -70,7 +70,7 @@ describe('lichess game source', () => {
     expect(games).toEqual([]);
     expect(requests.map((request) => [request.url, request.headers.authorization])).toEqual([
       [
-        '/api/games/user/Me?max=5&pgnInJson=true&opening=false&clocks=false&evals=true&since=1793354700000&sort=dateAsc',
+        '/api/games/user/Me?max=5&pgnInJson=true&opening=false&clocks=true&evals=true&since=1793354700000&sort=dateAsc',
         undefined,
       ],
     ]);

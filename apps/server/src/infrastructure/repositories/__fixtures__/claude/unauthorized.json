@@ -1,0 +1,14 @@
+{
+  "type": "result",
+  "duration_ms": 12,
+  "num_turns": 1,
+  "session_id": "c0c1d2e3-0000-4000-8000-000000000000",
+  "subtype": "success",
+  "is_error": true,
+  "result": "Failed to authenticate. API Error: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\"}}",
+  "total_cost_usd": 0,
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0
+  }
+}

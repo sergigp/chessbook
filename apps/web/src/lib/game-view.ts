@@ -18,6 +18,34 @@ export interface GameView {
   readonly buildLine?: Line | undefined;
 }
 
-export function gameView(game: GameListItem): GameView {
-  return { startPly: 0, arrows: [] };
+export function gameView({ moves, offBook }: GameListItem): GameView {
+  const end = { startPly: moves.length, arrows: [] };
+  if (!offBook) return end;
+  const { repertoireId } = offBook;
+  switch (offBook.kind) {
+    case 'in-book':
+      return { ...end, repertoireId };
+    case 'left':
+      return { startPly: offBook.ply + 1, arrows: [], repertoireId };
+    case 'gap':
+      return { startPly: offBook.ply + 1, arrows: [], repertoireId, buildLine: moves.slice(0, offBook.ply + 1) };
+    case 'mistake':
+      return {
+        startPly: offBook.ply,
+        arrows: [
+          ...moves.slice(offBook.ply, offBook.ply + 1).map((uci) => arrow(uci, 'played')),
+          arrow(offBook.expectedUci, 'expected'),
+        ],
+        repertoireId,
+        practiceLine: moves.slice(0, offBook.ply),
+      };
+    default: {
+      const never: never = offBook;
+      return never;
+    }
+  }
+}
+
+function arrow(uci: string, tone: GameArrow['tone']): GameArrow {
+  return { from: uci.slice(0, 2), to: uci.slice(2, 4), tone };
 }

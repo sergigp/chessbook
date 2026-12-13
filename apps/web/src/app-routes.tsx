@@ -16,6 +16,8 @@ import { TrainScreen } from './screens/train-screen';
 import { TreeScreen } from './screens/tree-screen';
 import { OpeningsLandingScreen } from './screens/openings-landing-screen';
 import { OpeningsLayout } from './components/openings/openings-layout';
+import { GameScreen } from './screens/game-screen';
+import { GamesLayout } from './components/games/games-layout';
 import { AppLayout } from './components/app-layout';
 import { legacyPaths, paths } from './routes';
 
@@ -43,15 +45,25 @@ export const appRoutes: RouteObject[] = [
               { path: paths.importInto, element: <ImportScreen /> },
             ],
           },
-          { path: paths.train, element: <TrainScreen /> },
-          { path: paths.games, element: <GamesScreen /> },
-          { path: paths.game, element: <NotFoundScreen /> },
+          {
+            element: <GamesLayout />,
+            children: [
+              { path: paths.games, element: <GamesScreen /> },
+              { path: paths.train, element: <TrainScreen /> },
+            ],
+          },
+          { path: paths.game, element: <GameScreen /> },
           ...legacyPaths.map((path) => ({ path, element: <LegacyRedirectScreen /> })),
           { path: paths.repertoireSettings, element: <RepertoireSettingsScreen /> },
           { path: paths.importInto, element: <ImportScreen /> },
           { path: paths.practice, element: <PracticeScreen /> },
-          { path: paths.train, element: <TrainScreen /> },
-          { path: paths.games, element: <GamesScreen /> },
+          {
+            element: <GamesLayout />,
+            children: [
+              { path: paths.games, element: <GamesScreen /> },
+              { path: paths.train, element: <TrainScreen /> },
+            ],
+          },
           { path: paths.settings, element: <SettingsScreen /> },
           { path: paths.boardDemo, element: <BoardDemoScreen /> },
           { path: '*', element: <NotFoundScreen /> },

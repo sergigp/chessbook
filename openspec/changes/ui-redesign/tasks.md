@@ -69,18 +69,18 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   the URL`, `should practise every repertoire from the openings review URL`, `should return to the overview when
   leaving a repertoire session`, `should return home when leaving the review of every repertoire`, `should not show a
   mode banner`.
-- [ ] My games table (`GamesLayout` with accounts, game count, Sync now and tabs; table, chips, paging, "Review the N
+- [x] My games table (`GamesLayout` with accounts, game count, Sync now and tabs; table, chips, paging, "Review the N
   fixes"; delete the Mistakes / Gaps / Performance tab components and the `lib/game-review*` code only they used;
   sync invalidates the game list and train overview): `should list every game with where it went off-book`, `should
   filter games by kind and side from the URL`, `should change the filters with the chips and keep them in the URL`,
   `should say no game matches the filters`, `should show twenty games then more`, `should link to review the fixes`,
   `should open a game page from its row`, `should invite to connect accounts` (existing), `should sync games and show
   the new ones`; logic: `off-book.test.ts` (6 tests), `game-filter.test.ts` (4 tests).
-- [ ] Game page (`game-screen.tsx`): `should show a mistake before it is played with both arrows`, `should link a
+- [x] Game page (`game-screen.tsx`): `should show a mistake before it is played with both arrows`, `should link a
   mistake to practise its line`, `should show a gap after the opponent move and build from there`, `should show the
   final position of a game that stayed in book`, `should go back to the list with its filters`, `should say the game
   was not found`; logic: `game-view.test.ts` (3 tests).
-- [ ] Train tab (`/games/train` under `GamesLayout`, restyled per `Train.dc.html`): `should show the train overview
+- [x] Train tab (`/games/train` under `GamesLayout`, restyled per `Train.dc.html`): `should show the train overview
   under the My games tabs` (existing), `should link to the Games tab if there are no games`.
 - [ ] Home "Today" (header, Opening review card, Train from my games card, repertoire rows, recent games; delete the
   hero, checkerboard, `daily-ring.*` and `lib/practice-hero.ts`): `should show the goal and streak of today`, `should

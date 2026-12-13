@@ -43,6 +43,7 @@ export function useSyncGames() {
     mutationFn: syncGames,
     onSuccess: () =>
       Promise.all([
+        client.invalidateQueries({ queryKey: gameKeys.list() }),
         client.invalidateQueries({ queryKey: gameKeys.reviews() }),
         client.invalidateQueries({ queryKey: gameKeys.performance() }),
         client.invalidateQueries({ queryKey: practiceKeys.overview() }),

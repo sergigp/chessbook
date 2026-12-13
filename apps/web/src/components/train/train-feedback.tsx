@@ -3,7 +3,7 @@ import type { Uci } from '@chessbook/domain/chess/uci';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import type { MistakeExplanation } from '../../hooks/use-mistake-explanation';
 import { positionAfter } from '../../lib/position-after';
-import { gameSiteName } from '../../lib/game-review';
+import { gameSiteName } from '../../lib/game-labels';
 import { bestMoveLabel, gradeLabel, playedInGame } from '../../lib/train-copy';
 import { Button } from '../ui/button';
 import { positionGrade } from '../../lib/train-grade';

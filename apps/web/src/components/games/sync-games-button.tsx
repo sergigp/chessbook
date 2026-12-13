@@ -1,4 +1,3 @@
-import { syncButtonLabel } from '../../lib/game-review';
 import { Button } from '../ui/button';
 import styles from './games.module.css';
 
@@ -11,7 +10,7 @@ export interface SyncGamesButtonProps {
 export function SyncGamesButton({ pending, onSync }: SyncGamesButtonProps) {
   return (
     <Button size="sm" variant="primary" icon={<SyncIcon spinning={pending} />} loading={pending} onClick={onSync}>
-      {syncButtonLabel(pending)}
+      {pending ? 'Syncing…' : 'Sync now'}
     </Button>
   );
 }

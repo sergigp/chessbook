@@ -259,3 +259,125 @@
 .score[data-tone='even'] {
   color: var(--text-muted);
 }
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+  max-width: 1120px;
+  padding: var(--space-24) var(--space-32) var(--space-32);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+
+.title {
+  font-size: var(--text-2xl);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 40px;
+  padding: 0 var(--space-12);
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.tab[aria-current='page'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.count {
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+
+.filters,
+.more {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.more {
+  justify-content: space-between;
+}
+
+.chip {
+  min-height: 32px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.fixes,
+.link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.filters .fixes {
+  margin-left: auto;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-12) var(--space-14);
+  text-align: left;
+}
+
+.table th {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.table td[data-result='win'] {
+  color: var(--success);
+}
+
+.table td[data-result='loss'] {
+  color: var(--danger);
+}

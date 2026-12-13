@@ -5,7 +5,7 @@ import { useStartTrainSession, useTrainOverview } from '../queries/train';
 import { routes } from '../routes';
 import styles from './page.module.css';
 
-/** `/train`: progress of the analysis and training sessions on positions of my games. */
+/** `/games/train`: progress of the analysis and training sessions on positions of my games. */
 export function TrainScreen() {
   const overview = useTrainOverview();
   const session = useStartTrainSession();
@@ -26,9 +26,6 @@ export function TrainScreen() {
   return (
     <>
       <div className={`${styles.page} ${styles.narrow}`}>
-        <header className={styles.header}>
-          <h1 className={styles.title}>Train</h1>
-        </header>
         {overview.error && <p role="alert">{overview.error.message}</p>}
         {session.error && <p role="alert">{session.error.message}</p>}
         {overview.data && (

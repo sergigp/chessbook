@@ -131,9 +131,10 @@ and is rolled back on error.
 - **THEN** the previous values are restored and, on the Settings screen, an error toast shows the failure
 
 ### Requirement: Settings screen
-The system SHALL provide a Settings screen at `/settings` (breadcrumb "Settings") with sections Your rating,
-Coverage depth, Line depth, Winning lines, Practice, Board, Online accounts and Reset all learning; every control
-saves its change immediately without a Save button.
+The system SHALL provide a Settings screen at `/settings` headed "Settings" with groups Rating, Repertoire building
+(coverage depth, line depth, winning lines), Practice (daily goal, practice mode, pause after a move), Board and
+appearance (theme, piece animation, sounds), Online accounts and a danger zone "Reset all learning", each setting a
+row with its title, description and control; every control saves its change immediately without a Save button.
 
 #### Scenario: Change daily goal
 - **WHEN** the user presses + on the daily goal stepper showing 10
@@ -142,6 +143,11 @@ saves its change immediately without a Save button.
 #### Scenario: Stepper limits
 - **WHEN** the daily goal is 1 or 500
 - **THEN** the decrease or increase button respectively is disabled
+
+#### Scenario: Groups
+- **WHEN** the Settings screen opens
+- **THEN** it shows the headings "Rating", "Repertoire building", "Practice", "Board and appearance", "Online
+  accounts" and "Reset all learning", in that order
 
 ### Requirement: Rating fields
 The system SHALL let the user pick a rating with a slider from 400 to 3200 in steps of 25, a rating platform
@@ -176,26 +182,36 @@ applies that rating when clicked.
 - **THEN** the error message (or "Could not reach Chess.com.") is shown
 
 ### Requirement: Coverage depth presets
-The system SHALL offer coverage depth as presets "Cover positions seen in 1 in N games": Standard 150, Advanced
-200, Tournament ready 300, Bulletproof 400, Expert 600, Encyclopedic 1000; choosing one saves `coverageThreshold`
-= 1/N. A stored threshold that matches no preset is shown as a selected, non-selectable "Custom" option.
+The system SHALL offer coverage depth as a "Coverage depth" select with the options "Standard · 1 in 150 games",
+"Advanced · 1 in 200 games", "Tournament ready · 1 in 300 games", "Bulletproof · 1 in 400 games", "Expert · 1 in 600
+games" and "Encyclopedic · 1 in 1000 games"; choosing one saves `coverageThreshold` = 1/N. A stored threshold that
+matches no preset is shown as a selected, disabled "Custom · 1 in N games" option.
 
 #### Scenario: Pick a preset
-- **WHEN** the user selects "Expert"
+- **WHEN** the user selects "Expert · 1 in 600 games"
 - **THEN** `coverageThreshold` 1/600 is saved
 
 #### Scenario: Custom threshold
 - **WHEN** the stored threshold is 1/250
-- **THEN** a "Custom — 1 in 250 games" option is shown selected and clicking it does nothing
+- **THEN** the select shows "Custom · 1 in 250 games" selected and that option cannot be chosen again
 
 ### Requirement: Practice, board and account settings controls
 The system SHALL let the user choose the practice mode (Individual moves, Complete lines every time, Complete lines
-once per session), the pause after a move (Never, After mistakes, Always), sounds on/off, piece animation (Off,
-Fast, Normal, Slow) and the Chess.com and Lichess usernames.
+once per session), the pause after a move (Never, After mistakes, Always), the theme (Dark, Light), piece animation
+(Off, Fast, Normal, Slow), sounds on/off and the Chess.com and Lichess usernames. The chosen theme is shown at once;
+if saving it fails the previous theme is shown again with an error toast.
 
 #### Scenario: Turn animation off
 - **WHEN** the user picks "Off" for piece animation
 - **THEN** `animation` `none` is saved and boards stop animating moves
+
+#### Scenario: Switch to light
+- **WHEN** the dark theme is shown and the user picks "Light"
+- **THEN** the app turns light at once and `{"theme": "light"}` is saved
+
+#### Scenario: Theme save fails
+- **WHEN** the user picks "Light" and the settings patch fails
+- **THEN** the dark theme is shown again, "Dark" is selected and an error toast shows the failure
 
 ### Requirement: Username fields commit on Enter or blur
 The system SHALL keep a draft for each username field, commit it on Enter or blur only when it differs from the
@@ -232,7 +248,7 @@ and `onboarded` is false; other screens do not redirect.
 - **THEN** they land on `/onboarding`
 
 ### Requirement: Onboarding step 1, rating
-The system SHALL start onboarding with "What’s your rating?" (breadcrumb "Getting started › Step 1 of 2") showing
+The system SHALL start onboarding with "What’s your rating?" (eyebrow "Getting started · Step 1 of 2") showing
 the rating fields prefilled from settings; "Continue" saves rating, platform and time control and moves to step 2
 once the save succeeds; if the save fails the user stays on step 1 with the chosen values and sees an error message;
 "Skip setup" marks the user onboarded and goes home.
@@ -276,9 +292,9 @@ that marks the user onboarded and goes home.
   "Finish setup" button
 
 ### Requirement: Line depth presets
-The system SHALL offer the line depth as a "Line depth" choice of presets "5 moves", "7 moves", "10 moves",
-"12 moves", "15 moves" and "No limit" (stored as 60); choosing one saves `lineDepth`. A stored depth that matches no
-preset is shown as a selected, non-selectable "Custom — N moves" option.
+The system SHALL offer the line depth as a "Line depth" select of "5 moves", "7 moves", "10 moves", "12 moves", "15
+moves" and "No limit" (stored as 60); choosing one saves `lineDepth`. A stored depth that matches no preset is shown
+as a selected, disabled "Custom · N moves" option.
 
 #### Scenario: Pick a preset
 - **WHEN** the user selects "7 moves"
@@ -290,7 +306,7 @@ preset is shown as a selected, non-selectable "Custom — N moves" option.
 
 #### Scenario: Custom depth
 - **WHEN** the stored depth is 8
-- **THEN** a "Custom — 8 moves" option is shown selected and clicking it does nothing
+- **THEN** the select shows "Custom · 8 moves" selected and that option cannot be chosen again
 
 ### Requirement: Winning threshold setting
 The system SHALL keep a `winningThreshold` setting, in pawns from the repertoire side's point of view, accepting only
@@ -310,10 +326,10 @@ the other settings through `GET /api/settings` and `PATCH /api/settings`.
 - **THEN** the response is 400 and nothing is stored
 
 ### Requirement: Winning lines setting control
-The Settings screen SHALL show a "Winning lines" card explaining "End a line once the engine gives you at least this
-advantage." with a segmented control labelled "Winning threshold" offering +1.0, +1.5, +2.0, +2.5 and +3.0, the saved
-value selected; choosing one saves it at once, and a failed save rolls back and shows the error like the other
-settings.
+The Settings screen SHALL show under Repertoire building a row "End lines at a winning evaluation" described "Stop a
+line once the engine gives you at least this advantage." with a segmented control labelled "Winning threshold"
+offering +1.0, +1.5, +2.0, +2.5 and +3.0, the saved value selected; choosing one saves it at once, and a failed save
+rolls back and shows the error like the other settings.
 
 #### Scenario: Choose a threshold
 - **WHEN** I choose +2.0 on the Settings screen

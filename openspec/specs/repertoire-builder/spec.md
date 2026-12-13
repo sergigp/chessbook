@@ -173,18 +173,15 @@ The system SHALL expose `POST /api/repertoires/:id/trim` with `{ dryRun }`, sele
 - **THEN** it is kept
 
 ### Requirement: Builder URL and position
-The web builder SHALL live at `/repertoires/:id/build?line=<uci,uci,…>`, showing the position reached by the line; a missing, malformed or illegal line shows the start position. Navigating replaces the history entry, and Escape (outside text inputs) returns to the repertoire overview.
+The web builder SHALL live at `/openings/:id/build?line=<uci,uci,…>` under the Openings header, showing the position reached by the line; a missing, malformed or illegal line shows the start position. Navigating replaces the history entry, and Escape (outside text inputs) returns to the repertoire overview `/openings/:id`.
 
 #### Scenario: Illegal line param
 - **WHEN** the URL has `?line=e2e4,e2e4`
 - **THEN** the builder shows the start position
 
-### Requirement: Builder mode banner
-The web builder SHALL show a "Build" mode banner reading "Moves you choose are saved to your repertoire." with a "Practice it" link to practise the repertoire (omitted in onboarding).
-
-#### Scenario: Banner
-- **WHEN** the builder opens for a repertoire
-- **THEN** the build banner and the practice link are shown
+#### Scenario: Escape
+- **WHEN** the user presses Escape in the builder of `r1` outside a text field
+- **THEN** `/openings/r1` opens
 
 ### Requirement: Own-turn panel
 The web builder SHALL, on my turn, title the panel "Choose your first move" or "Choose a response to <move>", list my saved moves, and list candidate moves excluding saved ones (first 6, then "Show N more"), with an optional stats view (Masters %, eval, peer results) remembered across visits.

@@ -154,12 +154,16 @@ clicking a move jumps to it when the list is interactive.
 
 ### Requirement: Board screen layout
 The system SHALL lay out board screens with the board column (optional evaluation bar on its left, content under the
-board) beside a scrollable side panel with a back control, title, subtitle, actions, optional mode banner
-("Building" or "Practicing" with a hint) and a sticky footer; below 900 px wide the columns stack.
+board) beside a scrollable side panel with a back control, title, subtitle, actions and a sticky footer, with no
+coloured mode banner; below 900 px wide the columns stack.
 
 #### Scenario: Practice banner
-- **WHEN** a practice screen shows its mode banner
-- **THEN** it reads "Practicing" with the given hint
+- **WHEN** a practice screen is shown
+- **THEN** its side panel has no "Practicing" banner
+
+#### Scenario: Narrow window
+- **WHEN** the window is narrower than 900 px
+- **THEN** the side panel is shown under the board
 
 ### Requirement: Local engine analysis
 The system SHALL analyse the shown position in the browser with Stockfish 19 lite (single-threaded WebAssembly

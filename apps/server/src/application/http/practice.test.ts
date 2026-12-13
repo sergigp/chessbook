@@ -174,6 +174,42 @@ describe('practice routes', () => {
     ]);
   });
 
+  it('should practise my moves past the opponent replies below a line', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1, 'white:e2e4 e7e5 g1f3': 1, 'white:e2e4 c7c5 b1c3': 1 });
+    const app = practiceRouterWith(db, {});
+
+    await post(app, '/sessions', { all: true, line: ['e2e4'] });
+
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toEqual([
+      { moveId: 'white:e2e4', repertoireId: 'white', retry: false },
+      { moveId: 'white:e2e4 e7e5 g1f3', repertoireId: 'white', retry: false },
+      { moveId: 'white:e2e4 c7c5 b1c3', repertoireId: 'white', retry: false },
+    ]);
+  });
+
+  it('should practise every move of the repertoire for an empty line', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1, 'white:e2e4 e7e5 g1f3': 1, 'white:e2e4 c7c5 b1c3': 1 });
+    const app = practiceRouterWith(db, {});
+
+    await post(app, '/sessions', { all: true, line: [] });
+
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toHaveLength(3);
+  });
+
+  it('should practise only due moves with all if no line is given', async () => {
+    const db = await testDatabase();
+    await seedTwoBranches(db, { 'white:e2e4': 1, 'white:e2e4 e7e5 g1f3': 1 });
+    const app = practiceRouterWith(db, {});
+
+    await post(app, '/sessions', { all: true });
+
+    expect((await createSqlitePracticeSessionRepository(db).findById('id-1'))?.state.pending).toEqual([
+      { moveId: 'white:e2e4 c7c5 b1c3', repertoireId: 'white', retry: false },
+    ]);
+  });
+
   it('should practise only the due moves of a line', async () => {
     const db = await testDatabase();
     await seedTwoBranches(db, { 'white:e2e4': 1 });

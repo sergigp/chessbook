@@ -5,6 +5,7 @@ import {
   boardArrows,
   boardAtFlag,
   boardAtPly,
+  boardAtTarget,
   boardLine,
   boardWithRefutation,
   refutationLine,
@@ -78,6 +79,22 @@ describe('game board', () => {
       boardArrows(boardWithRefutation(MOVES, FLAG), [FLAG], VIEW),
       boardArrows({ ply: 2, variation: { fromPly: 2, moves: ['g1f3'] as Uci[] }, variationPly: 1 }, [FLAG], VIEW),
     ]).toEqual([[], [], [], []]);
+  });
+
+  it('should point a game move at the ply after it', () => {
+    expect(boardAtTarget({ kind: 'ply', ply: 2 })).toEqual(boardAtPly(2));
+  });
+
+  it('should draw a blue arrow per move of a variation', () => {
+    const board = boardAtTarget({ kind: 'variation', ply: 2, moves: ['g1f3', 'b8c6'] as Uci[] });
+
+    expect([board, boardArrows(board, [FLAG], VIEW)]).toEqual([
+      { ply: 2, variation: { fromPly: 2, moves: ['g1f3', 'b8c6'] }, variationPly: 2, fromText: true },
+      [
+        { from: 'g1', to: 'f3', brush: 'blue' },
+        { from: 'b8', to: 'c6', brush: 'blue' },
+      ],
+    ]);
   });
 
   it("should follow the game while the moves played are the game's", () => {

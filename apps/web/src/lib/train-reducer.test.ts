@@ -40,6 +40,19 @@ describe('train reducer', () => {
     expect([state.phase, state.solved]).toEqual(['finished', 0]);
   });
 
+  it("should record each finished position's result", () => {
+    const solved = run({ type: 'contextShown' }, { type: 'moved', uci: 'g1f3', grade: 'good' });
+    const failed = run({ type: 'contextShown' }, { type: 'moved', uci: 'd2d4', grade: 'mistake' });
+
+    expect([solved.results, failed.results]).toEqual([[true], [false]]);
+  });
+
+  it('should keep the results on the next position', () => {
+    const state = run({ type: 'contextShown' }, { type: 'moved', uci: 'd2d4', grade: 'mistake' }, { type: 'next' });
+
+    expect(state).toEqual({ ...initialTrainState, index: 1, results: [false] });
+  });
+
   it('should solve a forcing line when every asked move is best', () => {
     const state = run(
       { type: 'contextShown' },
@@ -56,6 +69,7 @@ describe('train reducer', () => {
       stepGrades: ['best', 'best'],
       moveScores: [undefined, undefined],
       solved: 1,
+      results: [true],
     });
   });
 
@@ -75,6 +89,7 @@ describe('train reducer', () => {
       stepGrades: ['best', 'mistake'],
       moveScores: [undefined, undefined],
       solved: 0,
+      results: [false],
     });
   });
 
@@ -88,6 +103,7 @@ describe('train reducer', () => {
       stepGrades: ['best'],
       moveScores: [undefined],
       solved: 1,
+      results: [true],
     });
   });
 
@@ -122,7 +138,7 @@ describe('train reducer', () => {
   it('should count solved positions', () => {
     const state = run({ type: 'contextShown' }, { type: 'moved', uci: 'b1c3', grade: 'good' }, { type: 'next' });
 
-    expect(state).toEqual({ ...initialTrainState, index: 1, solved: 1 });
+    expect(state).toEqual({ ...initialTrainState, index: 1, solved: 1, results: [true] });
   });
 });
 

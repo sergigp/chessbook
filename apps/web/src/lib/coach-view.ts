@@ -12,8 +12,8 @@ export interface CoachSummaryView {
   readonly error: string | undefined;
   /** why the coach cannot write */
   readonly unavailable: string | undefined;
-  /** the button that writes it again */
-  readonly action: 'Regenerate' | 'Try again' | undefined;
+  /** the button that writes a failed summary again */
+  readonly action: 'Try again' | undefined;
 }
 
 /** What is shown under a selected mistake about the coach's explanation of it. */
@@ -34,18 +34,12 @@ export function isCoachWriting(status: GameCoach['status'] | undefined): boolean
 }
 
 export function coachSummaryView(coach: GameCoach): CoachSummaryView {
-  const finished = coach.status === 'done' || coach.status === 'failed';
   return {
     text: coach.summary || undefined,
     writing: !coach.summary && isCoachWriting(coach.status),
     error: coach.status === 'failed' ? (coach.error ?? 'The coach could not write the summary.') : undefined,
     unavailable: coach.availability === 'available' ? undefined : coachUnavailableMessage(coach.availability),
-    action:
-      coach.availability === 'available' && finished
-        ? coach.status === 'failed'
-          ? 'Try again'
-          : 'Regenerate'
-        : undefined,
+    action: coach.availability === 'available' && coach.status === 'failed' ? 'Try again' : undefined,
   };
 }
 

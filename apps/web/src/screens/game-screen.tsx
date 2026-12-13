@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
@@ -16,6 +16,7 @@ import { EvalGraph } from '../components/games/eval-graph';
 import { MistakesList } from '../components/games/mistakes-list';
 import { CoachSummary } from '../components/games/coach-summary';
 import { CoachChat } from '../components/games/coach-chat';
+import type { CoachMoves } from '../components/games/coach-move-text';
 import { GameEnginePanel } from '../components/games/game-engine-panel';
 import { GameMoveControls } from '../components/games/game-move-controls';
 import { Button } from '../components/ui/button';
@@ -29,10 +30,12 @@ import {
   boardArrows,
   boardBadge,
   boardAtFlag,
+  boardLine,
   boardWithRefutation,
   moveAnnotations,
   showGamePly,
   showVariationPly,
+  type GameBoardState,
 } from '../lib/game-board';
 import { gameView } from '../lib/game-view';
 import { offBookText } from '../lib/off-book';
@@ -75,8 +78,18 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const request = useRequestGameAnalysis(game.gameId);
   const requestCoach = useRequestCoach(game.gameId);
   const requested = useRef(false);
-  const { board, line, animating, path, show, goTo, play } = useGameAnalysisBoard(game.moves, view.startPly);
+  const {
+    board,
+    line: steppedLine,
+    animating,
+    path,
+    show,
+    goTo,
+    play,
+  } = useGameAnalysisBoard(game.moves, view.startPly);
   const showPly = (ply: number) => show(showGamePly(board, ply));
+  // the board a hovered move of a coach text shows over the committed one
+  const [hovered, setHovered] = useState<GameBoardState>();
 
   const status = analysis.data?.status;
   useEffect(() => {
@@ -89,18 +102,37 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const coach = analysis.data?.coach;
   const explanations = new Map(coach?.explanations.map((text) => [text.ply, text]));
   const flagged = result?.flagged ?? [];
+  // a coach-text move on the board: a game ply keeps the variation listed, and the selected mistake stays
+  const onBoard = (next: GameBoardState): GameBoardState => ({
+    ...next,
+    variation: next.variation ?? board.variation,
+    selected: board.selected,
+  });
+  // a preview is drawn at once
+  const shown = hovered ? onBoard(hovered) : board;
+  const line = hovered ? boardLine(game.moves, shown) : steppedLine;
+  const moves: CoachMoves = {
+    game: { moves: game.moves, sans: game.sanMoves },
+    onPreview: setHovered,
+    onSelect: (next) => {
+      setHovered(undefined);
+      show(onBoard(next));
+    },
+  };
   const { variation } = board;
   const variationSans = variation
     ? sanLine(epdAfterLine(game.moves.slice(0, variation.fromPly)) ?? START_EPD, variation.moves)
     : [];
   const epd = epdAfterLine([...line]) ?? START_EPD;
+  // the engine stays on the position picked: a hover preview would reflow the panel under the pointer
+  const pickedEpd = epdAfterLine([...steppedLine]) ?? START_EPD;
   const [engineEnabled, setEngineEnabled] = useStoredFlag('games.engine', true);
-  const engine = useStockfish(epd, { enabled: engineEnabled, multiPv: 5 });
+  const engine = useStockfish(pickedEpd, { enabled: engineEnabled, multiPv: 5 });
   const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
   const back = BackState.safeParse(state).data?.from ?? routes.games();
   const { repertoireId, practiceLine, buildLine } = view;
 
-  const arrows = boardArrows(board, flagged, view);
+  const arrows = boardArrows(shown, flagged, view);
   const annotations = moveAnnotations(result?.moves ?? []);
 
   const select = (flag: FlaggedMove) => show(boardAtFlag(board, flag));
@@ -116,7 +148,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
           onMove={(uci) => play([uci])}
           lastMove={line.at(-1)}
           arrows={arrows}
-          badge={result && !animating ? boardBadge(board, game.moves, result.moves) : undefined}
+          badge={result && !animating ? boardBadge(shown, game.moves, result.moves) : undefined}
           animation={settings.animation}
           sound={false}
         />
@@ -145,7 +177,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
           )}
           <MoveList
             sans={game.sanMoves}
-            currentPly={board.variationPly === 0 ? board.ply : -1}
+            currentPly={shown.variationPly === 0 ? shown.ply : -1}
             onSelectPly={showPly}
             openingName={game.openingName ?? ''}
             annotations={annotations}
@@ -153,7 +185,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
               variation && {
                 fromPly: variation.fromPly,
                 sans: variationSans,
-                currentPly: board.variationPly,
+                currentPly: hovered ? 0 : board.variationPly,
                 onSelectPly: (variationPly) => show(showVariationPly(board, variationPly)),
               }
             }
@@ -175,8 +207,8 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             onToggle={setEngineEnabled}
             engine={engine}
             verdict={result && board.variationPly === 0 ? moveVerdict(result, game.moves, board.ply) : undefined}
-            epd={epd}
-            startPly={line.length}
+            epd={pickedEpd}
+            startPly={steppedLine.length}
             onPlay={play}
           />
           <div className={styles.details}>
@@ -200,18 +232,9 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             <PanelSection title="AI coach">
               <CoachSummary
                 coach={coach}
-                regenerating={requestCoach.isPending}
-                onRegenerate={() => requestCoach.mutate({ force: true })}
-              />
-            </PanelSection>
-          )}
-          {coach?.availability === 'available' && (
-            <PanelSection title="Ask your coach">
-              <CoachChat
-                gameId={game.gameId}
-                ply={board.ply}
-                inVariation={board.variationPly > 0}
-                sans={game.sanMoves}
+                retrying={requestCoach.isPending}
+                onRetry={() => requestCoach.mutate({ force: true })}
+                moves={moves}
               />
             </PanelSection>
           )}
@@ -223,9 +246,21 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
                 onSelect={select}
                 onShowRefutation={showRefutation}
                 explanations={explanations}
+                moves={moves}
                 onExplain={
                   coach?.availability === 'available' ? (flag) => requestCoach.mutate({ ply: flag.ply }) : undefined
                 }
+              />
+            </PanelSection>
+          )}
+          {coach?.availability === 'available' && (
+            <PanelSection title="Ask your coach">
+              <CoachChat
+                gameId={game.gameId}
+                ply={board.ply}
+                inVariation={board.variationPly > 0}
+                sans={game.sanMoves}
+                moves={moves}
               />
             </PanelSection>
           )}

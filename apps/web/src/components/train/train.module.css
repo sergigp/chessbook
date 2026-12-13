@@ -54,3 +54,67 @@
 .line:hover {
   background: var(--panel-hover);
 }
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pip {
+  flex: 1;
+  min-width: 18px;
+  max-width: 40px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--panel-raised);
+  border: 1px solid var(--border-strong);
+}
+
+.pip[data-state='current'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pip[data-state='solved'] {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.pip[data-state='failed'] {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.counts {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.kinds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.reply {
+  display: grid;
+  grid-template-columns: 5ch 7ch 1fr;
+  align-items: center;
+  gap: var(--space-8);
+}

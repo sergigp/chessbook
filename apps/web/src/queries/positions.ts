@@ -4,7 +4,13 @@ import type { Side } from '@chessbook/domain/chess/side';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import type { PositionReport } from '@chessbook/domain/explorer/position-report';
 import { addLine, removeMove, restoreMove, saveNote, setMoveDisabled } from '../api/repertoires';
-import { getPlans, getPositionReport, recordEvaluation, type BrowserEvaluation } from '../api/positions';
+import {
+  getCommonMoves,
+  getPlans,
+  getPositionReport,
+  recordEvaluation,
+  type BrowserEvaluation,
+} from '../api/positions';
 import { lineKey } from '../lib/line-param';
 import { isStreaming, pendingPollDelay, withMoveAction, withSavedMove, type MoveAction } from '../lib/position-report';
 import { repertoireKeys, useInvalidateRepertoire } from './repertoires';
@@ -14,6 +20,7 @@ const REPORT_STALE_MS = 10_000;
 
 export const positionKeys = {
   plans: (side: Side, line: string) => ['plans', side, line] as const,
+  commonMoves: (line: string) => ['common-moves', line] as const,
 };
 
 export interface MoveActionResult {
@@ -117,6 +124,16 @@ export function usePlans(line: readonly Uci[], side: Side, enabled: boolean) {
     select: (answer) => answer.plans,
     enabled,
     staleTime: Number.POSITIVE_INFINITY,
+    refetchInterval: (query) => pendingPollDelay(query.state.data?.pending ?? false, query.state.dataUpdateCount),
+  });
+}
+
+/** The band explorer's moves at the position reached by `line`, refetched while they are still loading. */
+export function useCommonMoves(line: readonly Uci[]) {
+  return useQuery({
+    queryKey: positionKeys.commonMoves(lineKey(line)),
+    queryFn: () => getCommonMoves(line),
+    staleTime: REPORT_STALE_MS,
     refetchInterval: (query) => pendingPollDelay(query.state.data?.pending ?? false, query.state.dataUpdateCount),
   });
 }

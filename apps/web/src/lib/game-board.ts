@@ -4,6 +4,7 @@ import type { Uci } from '@chessbook/domain/chess/uci';
 import type { AnalysedMove } from '@chessbook/domain/games/analysed-move';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import { isFlagged, type MoveClassification } from '@chessbook/domain/games/move-classification';
+import type { CoachMoveTarget } from './coach-moves';
 import type { GameView } from './game-view';
 
 export interface GameVariation {
@@ -21,6 +22,8 @@ export interface GameBoardState {
   readonly variationPly: number;
   /** ply of the selected flagged move */
   readonly selected?: number | undefined;
+  /** the variation is one from a coach text: drawn with an arrow per move */
+  readonly fromText?: boolean | undefined;
 }
 
 /** The classification glyph on the destination square of the game move shown. */
@@ -33,7 +36,7 @@ export interface GameBoardBadge {
 export interface GameBoardArrow {
   readonly from: string;
   readonly to: string;
-  readonly brush: 'red' | 'green';
+  readonly brush: 'red' | 'green' | 'blue';
 }
 
 /** The board at `ply`, no variation, nothing selected. */
@@ -89,6 +92,13 @@ export function playOnBoard(moves: readonly Uci[], board: GameBoardState, played
   return board.variationPly === 0 ? playOnGame(moves, board, played) : playInVariation(board, played);
 }
 
+/** The board a coach-text move points at: the game at its ply, or its variation shown to the end. */
+export function boardAtTarget(target: CoachMoveTarget): GameBoardState {
+  if (target.kind === 'ply') return boardAtPly(target.ply);
+  const variation = { fromPly: target.ply, moves: target.moves };
+  return { ply: target.ply, variation, variationPly: target.moves.length, fromText: true };
+}
+
 /** The moves on the board: the game's up to `ply`, then the variation's shown moves. */
 export function boardLine(moves: readonly Uci[], board: GameBoardState): Uci[] {
   return [...moves.slice(0, board.ply), ...(board.variation?.moves.slice(0, board.variationPly) ?? [])];
@@ -113,13 +123,16 @@ export function boardAtPathPly(board: GameBoardState, pathPly: number): GameBoar
 
 /**
  * The selected flagged move (red) and the best one (green) before it is played; when the page opens, the off-book
- * arrows; nothing otherwise.
+ * arrows; an arrow per move of a variation from a coach text; nothing otherwise.
  */
 export function boardArrows(
   board: GameBoardState,
   flagged: readonly FlaggedMove[],
   view: Pick<GameView, 'startPly' | 'arrows'>,
 ): GameBoardArrow[] {
+  if (board.fromText && board.variation) {
+    return board.variation.moves.slice(0, board.variationPly).map((uci) => arrow(uci, 'blue'));
+  }
   if (board.variationPly > 0) return [];
   const selected = flagged.find((flag) => flag.ply === board.selected);
   if (selected && board.ply === selected.ply) return [arrow(selected.uci, 'red'), arrow(selected.bestUci, 'green')];

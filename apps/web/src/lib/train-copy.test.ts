@@ -1,8 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { trainOverview, trainPuzzle } from '../test-support/factories';
-import { analysisProgress, bestMoveLabel, mistakeScoresLabel, playedInGame } from './train-copy';
+import {
+  analysisProgress,
+  bestMoveLabel,
+  kindResultLabel,
+  mistakeScoresLabel,
+  pipLabel,
+  playedInGame,
+} from './train-copy';
 
 describe('train copy', () => {
+  it('should label the result of each kind', () => {
+    expect([
+      kindResultLabel({ kind: 'blunder', solved: 2, total: 3 }),
+      kindResultLabel({ kind: 'missed-chance', solved: 1, total: 1 }),
+      kindResultLabel({ kind: 'ordinary', solved: 0, total: 2 }),
+      kindResultLabel({ kind: 'opening', solved: 2, total: 2 }),
+    ]).toEqual(['Blunders 2/3', 'Missed chances 1/1', 'Ordinary 0/2', 'Opening 2/2']);
+  });
+
+  it('should label each pip with its position and state', () => {
+    expect([pipLabel(0, 'todo'), pipLabel(1, 'current'), pipLabel(2, 'solved'), pipLabel(3, 'failed')]).toEqual([
+      'Position 1: to do',
+      'Position 2: current',
+      'Position 3: solved',
+      'Position 4: failed',
+    ]);
+  });
+
   it('should describe analysis progress', () => {
     expect(analysisProgress(trainOverview({ totalGames: 100, analysedGames: 34 }))).toEqual('Analysed 34/100 games');
   });

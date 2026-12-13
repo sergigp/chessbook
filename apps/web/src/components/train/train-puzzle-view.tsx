@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Uci } from '@chessbook/domain/chess/uci';
+import { Uci } from '@chessbook/domain/chess/uci';
 import type { TrainPuzzle } from '@chessbook/domain/train/train-puzzle';
 import type { Settings } from '@chessbook/domain/settings/settings';
 import { useAnalysisBoard } from '../../hooks/use-analysis-board';
@@ -13,6 +13,10 @@ import { Chessboard, type ChessboardProps } from '../board/chessboard';
 import { EvalBar } from '../board/eval-bar';
 import { MoveList } from '../board/move-list';
 import { SidePanel } from '../board/side-panel';
+import { PanelSection } from '../ui/panel-section';
+import { trainSessionProgress } from '../../lib/train-session-progress';
+import { SessionProgress } from './session-progress';
+import { CommonReplies } from './common-replies';
 import { TrainAnalysisPanel } from './train-analysis-panel';
 import { TrainFeedback } from './train-feedback';
 import styles from './train.module.css';
@@ -24,40 +28,43 @@ export interface TrainPuzzleViewProps {
   readonly streak: number;
   readonly animation: Settings['animation'];
   readonly dispatch: (event: TrainEvent) => void;
+  readonly onExit: () => void;
 }
 
 /** One position of a session: the board, the prompt and, once it ends, the feedback. */
-export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispatch }: TrainPuzzleViewProps) {
+export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispatch, onExit }: TrainPuzzleViewProps) {
   const { start, uncheckable, move } = useTrainPuzzle(puzzle, state, dispatch);
   const finished = state.phase === 'finished';
   const board = boardOf(puzzle, state, start);
   const explanation = useMistakeExplanation(puzzle, state);
-  const [analysis, setAnalysis] = useState<{ readonly initialMoves?: readonly Uci[] | undefined }>();
+  // the refutation "Show on board" asked to see
+  const [shownMoves, setShownMoves] = useState<readonly Uci[]>();
   const analysisBoard = useAnalysisBoard(positionAfter(puzzle.id, state.moves.slice(0, -1)), {
-    open: analysis !== undefined,
+    open: finished,
     engineEnabled: !explanation?.searching,
-    ...(analysis?.initialMoves && { initialMoves: analysis.initialMoves }),
+    ...(shownMoves && { initialMoves: shownMoves }),
   });
 
   const startPly = puzzle.line.length + state.moves.length - 1;
-  const { engine } = analysisBoard;
+  const { engine, line } = analysisBoard;
 
   return (
     <BoardLayout
       board={
-        analysis ? (
+        finished ? (
           <Chessboard
+            // a fresh board drops the piece I moved
             key="analysis"
             epd={analysisBoard.epd}
             orientation={puzzle.mySide}
-            lastMove={analysisBoard.line.moves[analysisBoard.line.ply - 1] ?? board.lastMove}
+            lastMove={line.moves[line.ply - 1] ?? board.lastMove}
+            arrows={line.ply === 0 ? (board.arrows ?? []) : []}
             animation={animation}
             onMove={(uci) => analysisBoard.play([uci])}
           />
         ) : (
           <Chessboard
-            // a finished position goes back to before my move: a fresh board drops the piece I moved
-            key={finished ? 'finished' : 'playing'}
+            key="playing"
             {...board}
             orientation={puzzle.mySide}
             movableColor={state.phase === 'awaiting' ? puzzle.mySide : 'none'}
@@ -67,7 +74,7 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
         )
       }
       evalBar={
-        analysis &&
+        finished &&
         engine.available && (
           <EvalBar
             cp={engine.cp}
@@ -79,42 +86,58 @@ export function TrainPuzzleView({ puzzle, state, total, streak, animation, dispa
         )
       }
       underBoard={
-        analysis && (
+        finished && (
           <MoveList
             sans={analysisBoard.sans}
             startPly={startPly}
-            currentPly={startPly + analysisBoard.line.ply}
+            currentPly={startPly + line.ply}
             onSelectPly={(ply) => analysisBoard.goTo(ply - startPly)}
           />
         )
       }
       panel={
-        <SidePanel title="Train" subtitle={`Position ${state.index + 1} of ${total}`}>
+        <SidePanel title="Train" subtitle={`Position ${state.index + 1} of ${total}`} onBack={onExit}>
           <div className={styles.panel}>
-            <p className={styles.streak}>Streak: {streak}</p>
+            <PanelSection title="Session">
+              <SessionProgress progress={trainSessionProgress(total, state.results, state.index)} />
+              <p className={styles.streak}>Streak: {streak}</p>
+            </PanelSection>
             {state.phase === 'awaiting' && <p>Find a good move</p>}
             {state.phase === 'checking' && <p>Checking your move…</p>}
             {uncheckable && state.phase === 'awaiting' && (
               <p role="alert">This move can't be checked here, try another one</p>
             )}
-            {analysis && (
-              <TrainAnalysisPanel board={analysisBoard} startPly={startPly} onClose={() => setAnalysis(undefined)} />
-            )}
             {finished && (
-              <TrainFeedback
-                puzzle={puzzle}
-                state={state}
-                explanation={explanation}
-                onShowOnBoard={(initialMoves) => setAnalysis({ initialMoves })}
-                onAnalyse={() => setAnalysis((open) => open ?? {})}
-                onNext={() => dispatch({ type: 'next' })}
-              />
+              <>
+                <TrainFeedback
+                  puzzle={puzzle}
+                  state={state}
+                  explanation={explanation}
+                  // a copy, so that asking again shows them again
+                  onShowOnBoard={(moves) => setShownMoves([...moves])}
+                  onNext={() => dispatch({ type: 'next' })}
+                />
+                <PanelSection title="Analysis">
+                  <TrainAnalysisPanel board={analysisBoard} startPly={startPly} />
+                </PanelSection>
+                <CommonReplies
+                  line={[
+                    ...puzzle.line,
+                    ...parsedUcis([...state.moves.slice(0, -1), ...line.moves.slice(0, line.ply)]),
+                  ]}
+                  onPlay={(uci) => analysisBoard.play([uci])}
+                />
+              </>
             )}
           </div>
         </SidePanel>
       }
     />
   );
+}
+
+function parsedUcis(moves: readonly string[]): Uci[] {
+  return moves.map((move) => Uci.parse(move));
 }
 
 /** Before the context move: the position before it. Finished: before my last move, with the best one as an arrow. */

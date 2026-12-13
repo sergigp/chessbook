@@ -5,12 +5,96 @@ import { LineDepth } from '@chessbook/domain/settings/line-depth';
 import { fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { routes } from '../routes';
 import { inProcessApi } from '../test-support/in-process-api';
-import { renderScreen } from '../test-support/render';
+import { renderApp, renderScreen } from '../test-support/render';
 import { SettingsScreen } from './settings-screen';
 
 const ENDPOINTS = ['GET /api/games/ratings', 'GET /api/settings', 'PATCH /api/settings', 'POST /api/practice/reset'];
 
 describe('SettingsScreen', () => {
+  it('should show the settings groups in order', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+
+    renderScreen(<SettingsScreen />, { route: routes.settings() });
+
+    await screen.findByDisplayValue('1500');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Rating',
+      'Repertoire building',
+      'Practice',
+      'Board and appearance',
+      'Online accounts',
+      'Reset all learning',
+    ]);
+  });
+
+  it('should save a coverage depth from the select', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+    const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
+    await screen.findByDisplayValue('1500');
+
+    await pick(view.user, 'Coverage depth', 'Tournament ready · 1 in 300 games');
+
+    await waitFor(async () => expect((await api.read.settings()).coverageThreshold).toBe(1 / 300));
+    expect(selectedIn('Coverage depth')).toBe('Tournament ready · 1 in 300 games');
+  });
+
+  it('should show a custom coverage depth as a disabled selected option', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true, coverageThreshold: 1 / 42 });
+
+    renderScreen(<SettingsScreen />, { route: routes.settings() });
+
+    const custom = await screen.findByRole<HTMLOptionElement>('option', { name: 'Custom · 1 in 42 games' });
+    expect({ selected: selectedIn('Coverage depth'), disabled: custom.disabled }).toEqual({
+      selected: 'Custom · 1 in 42 games',
+      disabled: true,
+    });
+  });
+
+  it('should save a line depth from the select', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+    const view = renderScreen(<SettingsScreen />, { route: routes.settings() });
+    await screen.findByDisplayValue('1500');
+
+    await pick(view.user, 'Line depth', '7 moves');
+
+    await waitFor(async () => expect((await api.read.settings()).lineDepth).toBe(7));
+  });
+
+  it('should switch the theme from settings', async () => {
+    const api = await inProcessApi();
+    await api.seed.settings({ onboarded: true });
+    const view = renderApp(routes.settings());
+    await screen.findByDisplayValue('1500');
+
+    await view.user.click(radioIn('Theme', 'Light'));
+
+    await waitFor(async () => expect((await api.read.settings()).theme).toBe('light'));
+    expect({
+      theme: document.documentElement.dataset.theme,
+      sent: api.requestsTo('PATCH', '/api/settings').map((request) => request.body),
+    }).toEqual({ theme: 'light', sent: [{ theme: 'light' }] });
+  });
+
+  it('should restore the theme if saving it fails', async () => {
+    const api = await inProcessApi();
+    await api.seed.settings({ onboarded: true });
+    api.failRoute('PATCH', '/api/settings', 500);
+    const view = renderApp(routes.settings());
+    await screen.findByDisplayValue('1500');
+
+    await view.user.click(radioIn('Theme', 'Light'));
+
+    await screen.findByText('Server error');
+    expect({ theme: document.documentElement.dataset.theme, dark: checkedIn('Theme') }).toEqual({
+      theme: 'dark',
+      dark: 'Dark',
+    });
+  });
+
   it('should show the saved settings', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true, dailyGoal: 25, sound: false, lichessUsername: 'magnus' });
@@ -84,7 +168,7 @@ describe('SettingsScreen', () => {
     });
   });
 
-  it('should save the line depth', async () => {
+  it('should send only the changed line depth', async () => {
     const api = await inProcessApi({ endpoints: ENDPOINTS });
     await api.seed.settings({ onboarded: true });
     const view = renderScreen(<SettingsScreen />, { route: routes.settings() });

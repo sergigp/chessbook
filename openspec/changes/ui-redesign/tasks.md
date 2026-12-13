@@ -89,7 +89,7 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   games that left the repertoire`, `should invite to connect an account to train from games`, `should list the
   repertoires with coverage, mastery and due moves`, `should list the four most recent games`, `should send first-time
   users to onboarding` (existing); logic: `opening-review.test.ts` (3 tests), `today-line.test.ts` (3 tests).
-- [ ] Settings regrouped (grouped rows per `Settings.dc.html`, depth selects, winning lines row, theme Dark/Light,
+- [x] Settings regrouped (grouped rows per `Settings.dc.html`, depth selects, winning lines row, theme Dark/Light,
   sounds and animation under Board and appearance): `should show the settings groups in order`, `should save a coverage
   depth from the select`, `should show a custom coverage depth as a disabled selected option`, `should save a line
   depth from the select`, `should switch the theme from settings`, `should restore the theme if saving it fails`.

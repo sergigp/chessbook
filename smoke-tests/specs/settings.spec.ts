@@ -8,7 +8,7 @@ test('should keep settings across a reload', async ({ page, request }) => {
   await page.getByRole('radiogroup', { name: 'Time control' }).getByRole('radio', { name: 'Rapid' }).click();
   await page.getByRole('radiogroup', { name: 'Piece animation' }).getByRole('radio', { name: 'Fast' }).click();
   await page.getByRole('radiogroup', { name: 'Winning threshold' }).getByRole('radio', { name: '+2.0' }).click();
-  await page.getByRole('radiogroup', { name: 'Line depth' }).getByRole('radio', { name: '7 moves' }).click();
+  await page.getByRole('combobox', { name: 'Line depth' }).selectOption({ label: '7 moves' });
   await page.getByRole('button', { name: 'Increase value' }).click();
   await page.getByRole('button', { name: 'Increase value' }).click();
   await page.getByRole('textbox', { name: 'Lichess username' }).fill('hero');
@@ -40,17 +40,15 @@ test('should keep settings across a reload', async ({ page, request }) => {
   await expect(
     page.getByRole('radiogroup', { name: 'Winning threshold' }).getByRole('radio', { name: '+2.0' }),
   ).toBeChecked();
-  await expect(
-    page.getByRole('radiogroup', { name: 'Line depth' }).getByRole('radio', { name: '7 moves' }),
-  ).toBeChecked();
+  await expect(page.getByRole('combobox', { name: 'Line depth' }).locator('option:checked')).toHaveText('7 moves');
   await expect(page.getByRole('status').filter({ hasText: /^12$/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Lichess username' })).toHaveValue('hero');
 });
 
-test('should keep the theme chosen in the top bar across a reload', async ({ page, request }) => {
+test('should keep the theme chosen in settings across a reload', async ({ page, request }) => {
   await page.goto('/settings');
 
-  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
   await expect
     .poll(async () => ((await (await request.get('/api/settings')).json()) as Record<string, unknown>).theme)
     .toBe('light');
@@ -58,16 +56,15 @@ test('should keep the theme chosen in the top bar across a reload', async ({ pag
   await page.reload();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' })).toBeChecked();
 });
 
 test('should export a repertoire as a PGN download', async ({ page, api }) => {
   const name = uniqueName('Exported');
-  await api.importPgn(await api.createRepertoire(name, 'white'), '1. e4 e5 2. Nf3 Nc6 3. Bc4 *');
-  await page.goto('/');
+  const id = await api.createRepertoire(name, 'white');
+  await api.importPgn(id, '1. e4 e5 2. Nf3 Nc6 3. Bc4 *');
+  await page.goto(`/openings/${id}/settings`);
 
-  await page.getByRole('link', { name: new RegExp(name) }).click();
-  await page.getByRole('tab', { name: 'Settings' }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('link', { name: 'Download PGN' }).click(),

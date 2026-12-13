@@ -14,10 +14,8 @@ test('should practice the due moves of a line and show the summary', async ({ pa
   await api.importPgn(id, '1. e4 e5 2. Nf3 Nc6 3. Bc4 *');
   await page.goto('/');
 
-  await page.getByRole('link', { name: new RegExp(name) }).click();
-  await page.getByRole('link', { name: 'Continue learning (3 due)' }).click();
+  await page.getByRole('link', { name: 'Review 3 moves' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Practicing moves' })).toBeVisible();
   await expect(page.getByText('Play your first move on the board.')).toBeVisible();
   await expectTurn(page, 1);
   await dragMove(page, 'e2', 'e4');

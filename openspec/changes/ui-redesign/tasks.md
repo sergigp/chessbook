@@ -100,29 +100,29 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
 
 ## End to end
 
-- [ ] `navigation.spec.ts`: `should move between the four sections from the sidebar and land old URLs on the new ones`.
-- [ ] `tree.spec.ts`: `should practise a line selected in the tree`.
-- [ ] `games.spec.ts`: `should sync games, filter those that left the repertoire and review one`.
-- [ ] `repertoire.spec.ts`: `should create a repertoire from the openings header, rename it and set its own coverage
+- [x] `navigation.spec.ts`: `should move between the four sections from the sidebar and land old URLs on the new ones`.
+- [x] `tree.spec.ts`: `should practise a line selected in the tree`.
+- [x] `games.spec.ts`: `should sync games, filter those that left the repertoire and review one`.
+- [x] `repertoire.spec.ts`: `should create a repertoire from the openings header, rename it and set its own coverage
   depth`.
-- [ ] `repertoire.spec.ts`: `should delete a repertoire`.
-- [ ] `repertoire.spec.ts`: `should autofill the gaps of a repertoire and remove the autofilled moves`.
-- [ ] `practice.spec.ts`: `should practice the due moves of a line and show the summary` (from Home's "Review N
+- [x] `repertoire.spec.ts`: `should delete a repertoire`.
+- [x] `repertoire.spec.ts`: `should autofill the gaps of a repertoire and remove the autofilled moves`.
+- [x] `practice.spec.ts`: `should practice the due moves of a line and show the summary` (from Home's "Review N
   moves").
-- [ ] `settings.spec.ts`: `should keep settings across a reload`.
-- [ ] `settings.spec.ts`: `should keep the theme chosen in settings across a reload`.
-- [ ] `settings.spec.ts`: `should export a repertoire as a PGN download`.
-- [ ] `tree.spec.ts`: `should trim a branch from the tree and rebuild it` on the Tree tab.
-- [ ] `train.spec.ts`: `should train a position from my synced games` from My games › Train.
-- [ ] `builder.spec.ts`: `should build a line from explorer candidates and the board, then browse it`.
-- [ ] `builder.spec.ts`: `should end a winning line and explain the position`.
-- [ ] `import.spec.ts`: `should import a pasted PGN and a Lichess study into a repertoire`.
-- [ ] `onboarding.spec.ts`: `should onboard a first-time user and land on home with the moves they added`.
-- [ ] `model-games.spec.ts`: `should open a master game from the builder and play through it`.
+- [x] `settings.spec.ts`: `should keep settings across a reload`.
+- [x] `settings.spec.ts`: `should keep the theme chosen in settings across a reload`.
+- [x] `settings.spec.ts`: `should export a repertoire as a PGN download`.
+- [x] `tree.spec.ts`: `should trim a branch from the tree and rebuild it` on the Tree tab.
+- [x] `train.spec.ts`: `should train a position from my synced games` from My games › Train.
+- [x] `builder.spec.ts`: `should build a line from explorer candidates and the board, then browse it`.
+- [x] `builder.spec.ts`: `should end a winning line and explain the position`.
+- [x] `import.spec.ts`: `should import a pasted PGN and a Lichess study into a repertoire`.
+- [x] `onboarding.spec.ts`: `should onboard a first-time user and land on home with the moves they added`.
+- [x] `model-games.spec.ts`: `should open a master game from the builder and play through it`.
 
 ## Documentation
 
-- [ ] `README.md`: describe the four sections and the new URLs where it names screens; `smoke-tests/README.md` if it
+- [x] `README.md`: describe the four sections and the new URLs where it names screens; `smoke-tests/README.md` if it
   names old routes.
 
 ## Verification

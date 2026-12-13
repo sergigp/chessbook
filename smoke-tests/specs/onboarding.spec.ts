@@ -23,10 +23,10 @@ test('should onboard a first-time user and land on home with the moves they adde
   await page.getByRole('button', { name: 'Finish' }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: '2 moves to practice' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /White openings 2 moves saved/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Review 2 moves' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /White openings\s*2 moves/ })).toBeVisible();
 
   await page.reload();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Your repertoires' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });

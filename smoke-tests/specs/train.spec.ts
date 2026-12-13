@@ -31,10 +31,10 @@ test('should train a position from my synced games', async ({ page, api }) => {
   }
   const main = page.getByRole('navigation', { name: 'Main' });
   await main.getByRole('link', { name: 'My games' }).click();
-  await page.getByRole('button', { name: 'Sync games' }).first().click();
+  await page.getByRole('button', { name: 'Sync now' }).first().click();
   await expect(page.getByRole('status').filter({ hasText: /6 new games/ })).toBeVisible();
 
-  await main.getByRole('link', { name: 'Train' }).click();
+  await page.getByRole('navigation', { name: 'My games sections' }).getByRole('link', { name: 'Train' }).click();
   await expect(page.getByText('All 6 recent games analysed')).toBeVisible({ timeout: ANALYSIS_TIMEOUT_MS });
   const started = page.waitForResponse((response) => response.url().endsWith('/api/train/sessions'));
   await page.getByRole('button', { name: 'Start training' }).click();

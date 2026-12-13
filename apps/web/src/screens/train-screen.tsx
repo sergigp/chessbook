@@ -2,6 +2,7 @@ import { TrainOverviewPanel } from '../components/train/train-overview-panel';
 import { TrainSessionView } from '../components/train/train-session-view';
 import { useSettings } from '../queries/settings';
 import { useStartTrainSession, useTrainOverview } from '../queries/train';
+import games from '../components/games/games.module.css';
 import styles from './page.module.css';
 
 /** `/games/train`: progress of the analysis and training sessions on positions of my games. */
@@ -12,25 +13,23 @@ export function TrainScreen() {
 
   if (session.data) {
     return (
-      <>
+      <div className={games.board}>
         <TrainSessionView
           key={session.submittedAt}
           session={session.data}
           animation={settings.animation}
           onRestart={() => session.mutate()}
         />
-      </>
+      </div>
     );
   }
   return (
-    <>
-      <div className={`${styles.page} ${styles.narrow}`}>
-        {overview.error && <p role="alert">{overview.error.message}</p>}
-        {session.error && <p role="alert">{session.error.message}</p>}
-        {overview.data && (
-          <TrainOverviewPanel overview={overview.data} onStart={() => session.mutate()} starting={session.isPending} />
-        )}
-      </div>
-    </>
+    <div className={`${styles.page} ${styles.narrow}`}>
+      {overview.error && <p role="alert">{overview.error.message}</p>}
+      {session.error && <p role="alert">{session.error.message}</p>}
+      {overview.data && (
+        <TrainOverviewPanel overview={overview.data} onStart={() => session.mutate()} starting={session.isPending} />
+      )}
+    </div>
   );
 }

@@ -63,9 +63,9 @@ web test moves to the new URLs as its screen moves; a test listed below as "(exi
   move with its replies`, `should describe a selected opponent move`, `should link the selected move to practise its
   line and build from it`, `should not offer to practise a line without moves of mine`; logic:
   `tree-move-summary.test.ts` (5 tests).
-- [ ] Build tab without banner (delete `mode-banner.tsx` and its uses in builder and practice): `should return to the
+- [x] Build tab without banner (delete `mode-banner.tsx` and its uses in builder and practice): `should return to the
   overview on Escape` (existing), `should not show a mode banner`.
-- [ ] Practice tab and review of every repertoire (`?line=`, leave targets): `should start a session on a line from
+- [x] Practice tab and review of every repertoire (`?line=`, leave targets): `should start a session on a line from
   the URL`, `should practise every repertoire from the openings review URL`, `should return to the overview when
   leaving a repertoire session`, `should return home when leaving the review of every repertoire`, `should not show a
   mode banner`.

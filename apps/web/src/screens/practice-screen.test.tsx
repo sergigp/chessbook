@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpeningBook } from '@chessbook/server/testing/fake-opening-book';
@@ -7,7 +7,7 @@ import { paths, routes } from '../routes';
 import { boardGestures, playOnBoard } from '../test-support/board';
 import { installFakeAudio, uninstallFakeAudio } from '../test-support/fake-audio-context';
 import { runFakeTime, useFakeTime } from '../test-support/fake-time';
-import { inProcessApi, type InProcessApi, type RecordedRequest } from '../test-support/in-process-api';
+import { parseMoves, inProcessApi, type InProcessApi, type RecordedRequest } from '../test-support/in-process-api';
 import { renderScreen, type RenderedScreen } from '../test-support/render';
 import { PracticeScreen } from './practice-screen';
 
@@ -469,6 +469,56 @@ describe('PracticeScreen', () => {
     }).toEqual({ error: true, hintDisabled: false });
   });
 
+  it('should start a session on a line from the URL', async () => {
+    const { api, repertoireId } = await italian();
+    openPractice(undefined, routes.practice(repertoireId, { all: true, line: parseMoves('1.e4 e5') }));
+
+    await promptShown();
+
+    expect(bodies(api.requestsTo('POST', '/api/practice/sessions'))).toEqual([
+      { repertoireId, all: true, line: ['e2e4', 'e7e5'], mode: 'individual' },
+    ]);
+  });
+
+  it('should practise every repertoire from the openings review URL', async () => {
+    const { api } = await italian();
+    openPractice(undefined, routes.openingsPractice());
+
+    await promptShown();
+
+    expect(bodies(api.requestsTo('POST', '/api/practice/sessions'))).toEqual([{ mode: 'individual' }]);
+  });
+
+  it('should return to the overview when leaving a repertoire session', async () => {
+    const { repertoireId } = await italian();
+    const view = openPractice({ repertoireId });
+    await promptShown();
+
+    await type('{Escape}');
+
+    await waitFor(() => expect(view.location().pathname).toBe(routes.repertoire(repertoireId)));
+  });
+
+  it('should return home when leaving the review of every repertoire', async () => {
+    await italian();
+    const view = openPractice();
+    await promptShown();
+
+    await type('{Escape}');
+
+    await screen.findByText('Home');
+    expect(view.location().pathname).toBe(routes.home());
+  });
+
+  it('should not show a mode banner', async () => {
+    const { repertoireId } = await italian();
+    openPractice({ repertoireId });
+
+    await promptShown();
+
+    expect(screen.queryByText('Practicing')).toBeNull();
+  });
+
   it('should leave without asking before the first answer', async () => {
     const { repertoireId } = await italian();
     const view = openPractice({ repertoireId });
@@ -476,8 +526,7 @@ describe('PracticeScreen', () => {
 
     await type('{Escape}');
 
-    await screen.findByText('Home');
-    expect(view.location().pathname).toBe(routes.home());
+    await waitFor(() => expect(view.location().pathname).toBe(routes.repertoire(repertoireId)));
   });
 
   it('should ask before leaving a session in progress', async () => {
@@ -494,8 +543,7 @@ describe('PracticeScreen', () => {
     await type('{Escape}');
     await click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave' }));
 
-    await screen.findByText('Home');
-    expect(view.location().pathname).toBe(routes.home());
+    await waitFor(() => expect(view.location().pathname).toBe(routes.repertoire(repertoireId)));
   });
 
   it('should go home from the summary', async () => {

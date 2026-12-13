@@ -9,7 +9,6 @@ import type { Gap } from '@chessbook/domain/repertoire/gap';
 import { routes } from '../../routes';
 import { useSettings } from '../../queries/settings';
 import { BoardLayout } from '../board/board-layout';
-import { ModeBanner } from '../board/mode-banner';
 import { SidePanel } from '../board/side-panel';
 import { Chessboard } from '../board/chessboard';
 import { EvalBar } from '../board/eval-bar';
@@ -258,13 +257,6 @@ export function BuilderView(props: BuilderViewProps) {
 
   const panel = (
     <SidePanel
-      banner={
-        <ModeBanner
-          mode="build"
-          hint="Moves you choose are saved to your repertoire."
-          action={tools ? <Link to={routes.practice(repertoireId)}>Practice it</Link> : undefined}
-        />
-      }
       title={title}
       subtitle={subtitle}
       backTo={props.backTo}

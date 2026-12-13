@@ -859,6 +859,16 @@ describe('BuilderScreen', () => {
       await waitFor(() => expect(lineOf(view)).toBe('e2e4,e7e5,g1f3'));
     });
 
+    it('should not show a mode banner', async () => {
+      const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
+      const white = await api.seed.repertoire('white');
+      renderBuilder(white.id);
+
+      await screen.findByRole('list', { name: 'Candidate moves' });
+
+      expect(screen.queryByText('Building')).toBeNull();
+    });
+
     it('should go back to the repertoire on Escape', async () => {
       const api = await inProcessApi({ endpoints: ENDPOINTS, recorded: true });
       const white = await api.seed.repertoire('white');

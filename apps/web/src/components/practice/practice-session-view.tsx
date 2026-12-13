@@ -3,7 +3,6 @@ import { epdAfterLine, playLine } from '@chessbook/domain/chess/position';
 import type { PracticeMode } from '@chessbook/domain/practice/practice-mode';
 import type { Settings } from '@chessbook/domain/settings/settings';
 import { BoardLayout } from '../board/board-layout';
-import { ModeBanner } from '../board/mode-banner';
 import { SidePanel } from '../board/side-panel';
 import { Chessboard } from '../board/chessboard';
 import { MoveList } from '../board/move-list';
@@ -111,7 +110,6 @@ export function PracticeSessionView(props: PracticeSessionViewProps) {
         underBoard={<ShortcutBar phase={state.phase} />}
         panel={
           <SidePanel
-            banner={<ModeBanner mode="practice" hint="Play the moves you saved. Your repertoire is not changed." />}
             title={practiceTitle(state.phase)}
             subtitle={state.board ? props.scopeLabel(state.board.repertoireId) : undefined}
             onBack={exit}

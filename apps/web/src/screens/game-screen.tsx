@@ -27,6 +27,7 @@ import { formatGameDate, gameSiteName, RESULT_LABELS } from '../lib/game-labels'
 import {
   backToGame,
   boardArrows,
+  boardBadge,
   boardAtFlag,
   boardWithRefutation,
   moveAnnotations,
@@ -35,6 +36,7 @@ import {
 } from '../lib/game-board';
 import { gameView } from '../lib/game-view';
 import { offBookText } from '../lib/off-book';
+import { moveVerdict } from '../lib/move-verdict';
 import { useGameAnalysis, useGames, useRequestCoach, useRequestGameAnalysis } from '../queries/games';
 import { useSettings } from '../queries/settings';
 import { useStockfish } from '../hooks/use-stockfish';
@@ -114,6 +116,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
           onMove={(uci) => play([uci])}
           lastMove={line.at(-1)}
           arrows={arrows}
+          badge={result && !animating ? boardBadge(board, game.moves, result.moves) : undefined}
           animation={settings.animation}
           sound={false}
         />
@@ -171,6 +174,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
             enabled={engineEnabled}
             onToggle={setEngineEnabled}
             engine={engine}
+            verdict={result && board.variationPly === 0 ? moveVerdict(result, game.moves, board.ply) : undefined}
             epd={epd}
             startPly={line.length}
             onPlay={play}

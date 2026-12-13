@@ -19,6 +19,7 @@ import {
   type PromotionRole,
 } from '../../lib/board-position';
 import { ANIMATION_MS } from '../../lib/animation-duration';
+import { CLASSIFICATION_GLYPHS } from '../../lib/analysis-labels';
 import { PromotionPicker } from './promotion-picker';
 import { runRejection } from '../../lib/rejection';
 import { playSound } from '../../adapters/sounds';
@@ -245,6 +246,7 @@ export function Chessboard(props: ChessboardProps) {
     <div className={`${styles.root} ${props.className ?? ''}`}>
       <div className={styles.square}>
         <div ref={boardElement} className={styles.board} data-orientation={orientation} />
+        {props.badge && <SquareBadge badge={props.badge} orientation={orientation} />}
         {promotion && (
           <PromotionPicker
             square={promotion.to}
@@ -255,6 +257,25 @@ export function Chessboard(props: ChessboardProps) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The glyph in the top right corner of its square. */
+function SquareBadge({ badge, orientation }: { readonly badge: BoardBadge; readonly orientation: Side }) {
+  const file = badge.square.charCodeAt(0) - 'a'.charCodeAt(0);
+  const rank = Number(badge.square[1]) - 1;
+  const column = orientation === 'white' ? file : 7 - file;
+  const row = orientation === 'white' ? 7 - rank : rank;
+  return (
+    <span
+      className={styles.badge}
+      data-classification={badge.classification}
+      style={{ left: `${(column + 1) * 12.5}%`, top: `${row * 12.5}%` }}
+      role="img"
+      aria-label={`${badge.classification} on ${badge.square}`}
+    >
+      {CLASSIFICATION_GLYPHS[badge.classification]}
+    </span>
   );
 }
 

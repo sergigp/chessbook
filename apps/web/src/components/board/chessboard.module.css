@@ -186,3 +186,32 @@
 .promotion .promotionChoice:hover :global(piece) {
   transform: scale(1.08);
 }
+
+/* a move's classification, sitting inside the top right corner of its square */
+.badge {
+  position: absolute;
+  z-index: 12;
+  width: 5.5%;
+  aspect-ratio: 1;
+  translate: -100% 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-size: clamp(8px, 2.6cqmin, 18px);
+  font-weight: 800;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+
+.badge[data-classification='inaccuracy'] {
+  background: var(--accent);
+}
+
+.badge[data-classification='mistake'] {
+  background: var(--warning);
+}
+
+.badge[data-classification='blunder'] {
+  background: var(--danger);
+}

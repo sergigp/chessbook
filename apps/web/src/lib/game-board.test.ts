@@ -12,10 +12,15 @@ import {
   backToGame,
   boardPath,
   boardAtPathPly,
+  boardBadge,
+  moveAnnotations,
 } from './game-board';
 
 const MOVES = ['e2e4', 'e7e5', 'f1c4'] as Uci[];
 const FLAG = aGameAnalysis().result!.flagged[0]!;
+const ANALYSED = aGameAnalysis().result!.moves.map((move, index) =>
+  index === 1 ? { ...move, classification: 'mistake' as const } : move,
+);
 const VIEW = {
   startPly: 2,
   arrows: [
@@ -138,6 +143,28 @@ describe('game board', () => {
       { ply: 1, variation, variationPly: 0 },
       { ply: 2, variation, variationPly: 0 },
     ]);
+  });
+
+  it('should annotate the flagged moves of both sides by the ply after them', () => {
+    expect([...moveAnnotations(ANALYSED)]).toEqual([
+      [2, 'mistake'],
+      [3, 'blunder'],
+    ]);
+  });
+
+  it('should put the badge of a flagged game move on its destination square', () => {
+    expect([boardBadge(boardAtPly(2), MOVES, ANALYSED), boardBadge(boardAtPly(3), MOVES, ANALYSED)]).toEqual([
+      { square: 'e5', classification: 'mistake' },
+      { square: 'c4', classification: 'blunder' },
+    ]);
+  });
+
+  it('should skip the badge in a variation and on unflagged moves', () => {
+    expect([
+      boardBadge(boardWithRefutation(MOVES, FLAG), MOVES, ANALYSED),
+      boardBadge(boardAtPly(1), MOVES, ANALYSED),
+      boardBadge(boardAtPly(0), MOVES, ANALYSED),
+    ]).toEqual([undefined, undefined, undefined]);
   });
 });
 

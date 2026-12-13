@@ -652,3 +652,22 @@
   background: var(--black-bar);
   color: var(--white-bar);
 }
+
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  font-size: var(--text-sm);
+}
+
+.verdict .score {
+  margin-right: var(--space-8);
+}
+
+.verdictGlyph {
+  margin-right: var(--space-6);
+}
+
+.verdict .classification {
+  margin-left: 0;
+}

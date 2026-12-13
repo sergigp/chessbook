@@ -139,7 +139,11 @@ export function boardBadge(
   moves: readonly Uci[],
   analysed: readonly AnalysedMove[],
 ): GameBoardBadge | undefined {
-  return undefined;
+  if (board.variationPly > 0) return undefined;
+  const classification = analysed[board.ply - 1]?.classification;
+  const uci = moves[board.ply - 1];
+  if (!uci || !isBadge(classification)) return undefined;
+  return { square: uci.slice(2, 4), classification };
 }
 
 /** The refutation's moves (UCI) from the position after the flagged move, up to the first illegal one. */
@@ -168,6 +172,10 @@ function playInVariation(board: GameBoardState, played: readonly Uci[]): GameBoa
 function sharedPlies(line: readonly Uci[], other: readonly Uci[]): number {
   const differs = line.findIndex((move, index) => other[index] !== move);
   return differs === -1 ? line.length : differs;
+}
+
+function isBadge(classification: MoveClassification | undefined): classification is GameBoardBadge['classification'] {
+  return isFlagged(classification);
 }
 
 function arrow(uci: string, brush: GameBoardArrow['brush']): GameBoardArrow {

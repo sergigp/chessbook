@@ -11,9 +11,17 @@ export const CLASSIFICATION_GLYPHS: Partial<Record<MoveClassification, string>> 
   blunder: '??',
 };
 
+const PHRASES: Readonly<Record<MoveClassification, string>> = {
+  best: 'best',
+  good: 'good',
+  inaccuracy: 'an inaccuracy',
+  mistake: 'a mistake',
+  blunder: 'a blunder',
+};
+
 /** `best`, `good`, `an inaccuracy`, `a mistake`, `a blunder` */
 export function classificationPhrase(classification: MoveClassification): string {
-  return '';
+  return PHRASES[classification];
 }
 
 const PIECES: Record<string, string> = { K: 'King', Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' };

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { routes } from '../routes';
@@ -85,16 +85,17 @@ describe('GameScreen analysis', () => {
     ]).toEqual(['71.5% my accuracy', '96% opponent', '1 Blunder', '0 Mistakes', '0 Inaccuracies']);
   });
 
-  it('should mark my flagged moves in the move list', async () => {
-    await openGame(aGameListItem(), routes.game('lichess:g1'), aGameAnalysis());
+  it('should mark the flagged moves of both sides in the move list', async () => {
+    await openGame(aGameListItem(), routes.game('lichess:g1'), opponentMistake());
 
     await screen.findByText('71.5%');
 
     expect(
       within(screen.getByRole('list', { name: 'Moves' }))
-        .getByText('??')
-        .closest('li')?.textContent,
-    ).toBe('2.Bc4??');
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['1.e4e5?', '2.Bc4??']);
+    expect(within(screen.getByRole('list', { name: 'Mistakes' })).getAllByRole('button')).toHaveLength(1);
   });
 
   it('should show the position after a flagged move when its dot is clicked', async () => {
@@ -166,16 +167,15 @@ describe('GameScreen moves', () => {
   it('should follow the game when the game move is played', async () => {
     await openAt('e4');
 
-    playOnBoard('e7', 'e5');
+    await moveOnBoard('e7', 'e5', () => expect(currentMove()).toBe('e5'));
 
-    await waitFor(() => expect(currentMove()).toBe('e5'));
     expect(screen.queryByRole('listitem', { name: 'Variation' })).toBeNull();
   });
 
   it('should start a variation from a game position', async () => {
     await openAt('e4');
 
-    playOnBoard('c7', 'c5');
+    await playInTurn(['c7', 'c5']);
 
     await waitFor(() => expect(squaresHeld('c5', 'c7')).toEqual(['c5']));
     expect(variationMoves()).toEqual(['1…c5']);
@@ -183,14 +183,11 @@ describe('GameScreen moves', () => {
 
   it('should replace the variation when another one is started', async () => {
     await openAt('e4');
-    playOnBoard('c7', 'c5');
-    await waitFor(() => expect(squaresHeld('c5')).toEqual(['c5']));
+    await playInTurn(['c7', 'c5']);
     await current!.user.click(screen.getByRole('button', { name: /^Bc4/ }));
     await waitFor(() => expect(squaresHeld('c4', 'e5')).toEqual(['c4', 'e5']));
 
-    playOnBoard('d7', 'd6');
-
-    await waitFor(() => expect(variationMoves()).toEqual(['2…d6']));
+    await moveOnBoard('d7', 'd6', () => expect(variationMoves()).toEqual(['2…d6']));
   });
 
   it('should play on and change moves inside the variation', async () => {
@@ -200,9 +197,8 @@ describe('GameScreen moves', () => {
     await current!.user.click(screen.getByRole('button', { name: '1…c5' }));
     await waitFor(() => expect(squaresHeld('d6', 'f3')).toEqual([]));
 
-    playOnBoard('c2', 'c3');
+    await moveOnBoard('c2', 'c3', () => expect(variationMoves()).toEqual(['1…c5', '2.c3']));
 
-    await waitFor(() => expect(variationMoves()).toEqual(['1…c5', '2.c3']));
     expect(playedOn).toEqual(['1…c5', '2.Nf3', 'd6']);
   });
 });
@@ -380,6 +376,63 @@ describe('GameScreen engine', () => {
   });
 });
 
+describe('GameScreen verdict', () => {
+  beforeEach(() => boardGestures());
+
+  it('should show the verdict and the best move of a flagged game move', async () => {
+    await openAt('Bc4');
+
+    expect(verdict()).toEqual(['-1.16??Bc4 is a blunder', '-0.67Nf3 is best 2.♘f3 ♞c6']);
+  });
+
+  it("should show only the move when the engine's move was played", async () => {
+    await openAt('e4', scoredAnalysis());
+
+    expect(verdict()).toEqual(['+0.20e4 is best']);
+  });
+
+  it('should show no verdict in a variation or at the start', async () => {
+    await openAt('e4', scoredAnalysis());
+    await playInTurn(['c7', 'c5']);
+    const inVariation = screen.queryByLabelText('Verdict');
+
+    await current!.user.keyboard('{Home}');
+
+    expect([inVariation, screen.queryByLabelText('Verdict')]).toEqual([null, null]);
+  });
+
+  it('should show the verdict with the engine off', async () => {
+    localStorage.setItem('chessbook.games.engine', '0');
+
+    await openAt('Bc4');
+
+    expect(verdict()[0]).toBe('-1.16??Bc4 is a blunder');
+  });
+});
+
+describe('GameScreen board icon', () => {
+  beforeEach(() => boardGestures());
+
+  it('should show the icon of the move shown on its square', async () => {
+    await openAt('Bc4', opponentMistake());
+    const mine = (await screen.findByRole('img', { name: 'blunder on c4' })).textContent;
+
+    await current!.user.keyboard('{ArrowLeft}');
+    const theirs = (await screen.findByRole('img', { name: 'mistake on e5' })).textContent;
+
+    expect([mine, theirs]).toEqual(['??', '?']);
+  });
+
+  it('should show no icon on the board in a variation', async () => {
+    await openAt('e5', opponentMistake());
+    await screen.findByRole('img', { name: 'mistake on e5' });
+
+    await playInTurn(['d2', 'd4']);
+
+    expect(screen.queryByRole('img', { name: / on [a-h][1-8]$/ })).toBeNull();
+  });
+});
+
 describe('GameScreen coach', () => {
   const coach = (overrides: object = {}) =>
     aGameAnalysis({
@@ -527,7 +580,7 @@ function currentMove(): string | null | undefined {
 }
 
 /** Opens `aGameListItem()` with its analysis and shows the game position after `san`. */
-async function openAt(san: string, analysis = aGameAnalysis()) {
+async function openAt(san: string, analysis = scoredAnalysis()) {
   const api = await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), analysis);
   await current!.user.click(await screen.findByRole('button', { name: san }));
   await waitFor(() => expect(currentMove()?.startsWith(san)).toBe(true));
@@ -537,15 +590,20 @@ async function openAt(san: string, analysis = aGameAnalysis()) {
 /** Plays each move on the board once the one before is in the variation. */
 async function playInTurn(...moves: [string, string][]) {
   for (const [index, [from, to]] of moves.entries()) {
-    playOnBoard(from, to);
-    await waitFor(() => expect(variationMoves()).toHaveLength(index + 1));
-    await boardSettled();
+    await moveOnBoard(from, to, () => expect(variationMoves()).toHaveLength(index + 1));
   }
 }
 
-/** The board takes moves again on the tick after it shows one. */
-async function boardSettled() {
-  await act(() => new Promise((resolve) => setTimeout(resolve)));
+/** Repeats the gesture until `played` passes: the board ignores one made before it takes moves again. */
+async function moveOnBoard(from: string, to: string, played: () => void) {
+  await waitFor(() => {
+    try {
+      played();
+    } catch (error) {
+      playOnBoard(from, to);
+      throw error;
+    }
+  });
 }
 
 /** The engine's answers: five lines after 1.e4, one after 1…c5, none elsewhere. */
@@ -579,6 +637,39 @@ function evaluation(): string | null {
 
 async function press(name: string) {
   await current!.user.click(screen.getByRole('button', { name }));
+}
+
+/** `aGameAnalysis()` with scores and the line after Nf3. */
+function scoredAnalysis() {
+  const { result } = aGameAnalysis();
+  const scores = [{ cp: 30 }, { cp: 20 }, { cp: -67 }, { cp: -116 }];
+  return aGameAnalysis({
+    result: {
+      ...result!,
+      positions: result!.positions.map((position, index) => ({
+        ...position,
+        score: scores[index]!,
+        ...(index === 2 && { pv: ['g1f3', 'b8c6'] as Uci[] }),
+      })),
+    },
+  });
+}
+
+/** `aGameAnalysis()` where 1…e5 is a mistake too. */
+function opponentMistake() {
+  const { result } = scoredAnalysis();
+  return aGameAnalysis({
+    result: {
+      ...result!,
+      moves: result!.moves.map((move, index) => (index === 1 ? { ...move, classification: 'mistake' } : move)),
+    },
+  });
+}
+
+function verdict(): (string | null)[] {
+  return within(screen.getByLabelText('Verdict'))
+    .getAllByRole('paragraph')
+    .map((line) => line.textContent);
 }
 
 function variationMoves(): (string | null)[] {

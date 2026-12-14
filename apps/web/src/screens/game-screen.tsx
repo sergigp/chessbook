@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { z } from 'zod';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
+import type { Score } from '@chessbook/domain/chess/score';
 import type { Uci } from '@chessbook/domain/chess/uci';
 import { START_EPD } from '@chessbook/domain/chess/epd';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
@@ -170,15 +171,26 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   // a line of my own is always analysed
   const engineRuns = engineEnabled || inVariation;
   const engine = useStockfish(pickedEpd, { enabled: engineRuns, multiPv: 3 });
-  const gradable = board.variationPly === 1 && !animating && engine.depth >= GRADING_DEPTH;
+  const atFirstMove = board.variationPly === 1;
+  const gradable = atFirstMove && !animating && engine.depth >= GRADING_DEPTH;
+  const firstUci = variation?.moves[0];
+  const gradedScore = gradable ? recordableScore(engine) : undefined;
+  // my first move's score, kept while I explore the line past it
+  const [kept, setKept] = useState<{ readonly fromPly: number; readonly uci: Uci; readonly score: Score }>();
+  const keptFor = kept && kept.fromPly === variation?.fromPly && kept.uci === firstUci ? kept : undefined;
+  if (variation && firstUci && gradedScore && JSON.stringify(keptFor?.score) !== JSON.stringify(gradedScore)) {
+    setKept({ fromPly: variation.fromPly, uci: firstUci, score: gradedScore });
+  }
+  const keptScore = keptFor?.score;
   const verdict =
     variation && inVariation
       ? yourLineVerdict({
           moves: game.moves,
           result,
           variation,
-          firstMoveScore: gradable ? recordableScore(engine) : undefined,
-          engineAvailable: engine.available,
+          firstMoveScore: gradedScore ?? keptScore,
+          // the engine only checks my move while the position after it is shown
+          engineAvailable: engine.available && atFirstMove,
         })
       : undefined;
   const attempt = usePracticeAttempt(game, flagged, verdict, inVariation ? variation : undefined);

@@ -500,6 +500,21 @@ describe('GameScreen your line', () => {
     expect(lineButtons(card)).toEqual(['-2.50 2…exd4', '-2.60 2…♞c6', '-2.70 2…d6']);
   });
 
+  it('should keep the grade of my move once I play a reply', async () => {
+    await openMoment();
+    await playOwn('d2', 'd4');
+    const card = await yourLine();
+    await waitFor(() => expect(card.textContent).toContain('Mistake.'));
+
+    await playOwn('e5', 'd4');
+
+    const text = (await yourLine()).textContent;
+    expect([
+      text.includes('Mistake. Drops to −2.5; the game move dropped to −1.2.'),
+      text.includes('Checking'),
+    ]).toEqual([true, false]);
+  });
+
   it('should say it is checking my move until the engine reaches depth 12', async () => {
     FakeWorker.answerSearches((epd) => ({
       info: epd === epdAfter('1.e4 e5 2.d4') ? ['info depth 11 multipv 1 score cp -250 pv e5d4'] : [],

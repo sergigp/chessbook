@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { z } from 'zod';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
 import type { Score } from '@chessbook/domain/chess/score';
@@ -61,9 +60,6 @@ import { useSettings } from '../queries/settings';
 import { routes } from '../routes';
 import styles from '../components/games/games.module.css';
 
-/** Router state of a game opened from the list: where "My games" goes back to. */
-const BackState = z.object({ from: z.string().startsWith('/games') });
-
 /** The depth from which the engine's score of my move grades it. */
 const GRADING_DEPTH = 12;
 
@@ -94,7 +90,6 @@ export function GameScreen() {
 }
 
 function GameBoard({ game }: { readonly game: GameListItem }) {
-  const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const tab = gameTabOf(params.get('tab'));
   const { settings } = useSettings();
@@ -225,7 +220,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   const setTab = (next: GameTab) => {
     setAsking(false);
     setHovered(undefined);
-    setParams({ tab: next }, { state, replace: true });
+    setParams({ tab: next }, { replace: true });
   };
   const tryBest = (flag: FlaggedMove) =>
     showStopped(playOnBoard(game.moves, boardAtFlag(board, flag), [flag.bestUci]), true);
@@ -234,7 +229,6 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
     setTab('coach');
     setAsking(true);
   };
-  const back = BackState.safeParse(state).data?.from ?? routes.games();
 
   return (
     <BoardLayout
@@ -270,7 +264,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
       belowBoard={flipped ? theirs : mine}
       panel={
         <div className={styles.review}>
-          <GameHeader game={game} backTo={back} />
+          <GameHeader game={game} />
           {result && (
             <div className={styles.reviewGraph}>
               <EvalGraph positions={result.positions} flagged={flagged} currentPly={board.ply} onSelectPly={showPly} />

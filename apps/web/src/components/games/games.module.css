@@ -699,12 +699,6 @@
   padding: var(--space-14) var(--space-20) var(--space-10);
 }
 
-.reviewLinks {
-  display: flex;
-  gap: var(--space-16);
-  margin-top: var(--space-6);
-}
-
 .reviewGraph {
   padding: 0 var(--space-20) var(--space-8);
 }

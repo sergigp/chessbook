@@ -105,11 +105,7 @@ describe('GamesScreen', () => {
 
     await view.user.click(within(row!).getByText('magnus'));
 
-    const back = await within(await screen.findByRole('main')).findByRole('link', { name: 'My games' });
-    expect([view.location().pathname, back.getAttribute('href')]).toEqual([
-      routes.game('lichess:g1'),
-      routes.games({ kind: 'gap' }),
-    ]);
+    expect(view.location().pathname).toBe(routes.game('lichess:g1'));
   });
 
   it('should say if the games cannot be loaded', async () => {

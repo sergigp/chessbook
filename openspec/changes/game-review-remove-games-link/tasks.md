@@ -7,7 +7,7 @@
 
 ## Behaviour
 
-- [ ] Game page header without a way back to the list: remove `GameHeader`'s `backTo` prop and "My games" link, put
+- [x] Game page header without a way back to the list: remove `GameHeader`'s `backTo` prop and "My games" link, put
       the site link inline after the result line, drop `BackState` in `game-screen.tsx` and the `state` the games
       table and `setTab` pass. Tests: `should link to the game on its site on the result line`, `should show no link
     back to my games` (replacing the two tests named in the design).

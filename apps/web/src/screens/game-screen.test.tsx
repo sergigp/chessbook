@@ -25,22 +25,21 @@ describe('GameScreen header and off-book box', () => {
     expect(screen.getByText(/^Won · resignation · 10 min · Nov 28.* · White$/)).toBeDefined();
   });
 
-  it('should link to the game on its site', async () => {
-    await openGame(aGameListItem());
+  it('should link to the game on its site on the result line', async () => {
+    await openGame(aGameListItem({ result: 'win' }));
 
-    const link = await screen.findByRole('link', { name: 'Open on Lichess' });
+    const line = await screen.findByText(/^Won · .*White/);
+    const link = within(line.closest('p')!).getByRole('link', { name: 'Open on Lichess' });
 
     expect([link.getAttribute('href'), link.textContent]).toEqual(['https://lichess.org/g1', 'Lichess ↗']);
   });
 
-  it('should go back to the list with its filters after switching tab', async () => {
+  it('should show no link back to my games', async () => {
     await openGame(aGameListItem(), routes.games({ kind: 'mistake' }));
     await current!.user.click(await screen.findByRole('link', { name: 'Review' }));
-    await openTab('Moves');
+    await screen.findByRole('link', { name: 'Open on Lichess' });
 
-    await current!.user.click(within(screen.getByRole('main')).getByRole('link', { name: 'My games' }));
-
-    expect(`${current!.location().pathname}${current!.location().search}`).toBe(routes.games({ kind: 'mistake' }));
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'My games' })).toBeNull();
   });
 
   it('should show a mistake before it is played with both arrows and link to practise its line', async () => {

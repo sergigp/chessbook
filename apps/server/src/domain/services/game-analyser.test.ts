@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { toEpd } from '@chessbook/domain/chess/position';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
+import { gameAccuracy } from '../analysis/accuracy';
 import { ANALYSIS_VERSION } from '../analysis/analysis-version';
+import { winPercent } from '../analysis/win-percent';
+import { pliesOf } from '../games/game-plies';
 import { GameId } from '../games/game-id';
 import type { AnalysisEngine } from '../../infrastructure/repositories/uci-analysis-engine';
 import { createSqliteGameAnalysisRepository } from '../../infrastructure/repositories/sqlite-game-analysis-repository';
@@ -31,6 +34,8 @@ const AFTER_NF3 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 
 const AFTER_NC6 = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
 const AFTER_BC4 = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
 const AFTER_BC5 = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+const RUY_LOPEZ =
+  '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
 /** Sam Loyd's ten-move stalemate: Black to move has none. */
 const STALEMATE =
   '1. e3 a5 2. Qh5 Ra6 3. Qxa5 h5 4. h4 Rah6 5. Qxc7 f6 6. Qxd7+ Kf7 7. Qxb7 Qd3 8. Qxb8 Qh7 9. Qxc8 Kg6 10. Qe6 1/2-1/2';
@@ -68,7 +73,7 @@ describe('game analyser', () => {
     expect(result).toEqual({
       depth: 16,
       engine: 'wasm',
-      accuracy: { white: 100, black: 69.5 },
+      accuracy: { white: 100, black: 18.7 },
       counts: { white: NO_ERRORS, black: { blunders: 1, mistakes: 0, inaccuracies: 0 } },
       positions: [
         EQUAL,
@@ -131,7 +136,7 @@ describe('game analyser', () => {
     const result = (await analyser.analyse(GAME)).unwrap().result;
 
     expect({ accuracy: result?.accuracy, counts: result?.counts }).toEqual({
-      accuracy: { white: 100, black: 69.5 },
+      accuracy: { white: 100, black: 18.7 },
       counts: { white: NO_ERRORS, black: { blunders: 1, mistakes: 0, inaccuracies: 0 } },
     });
   });
@@ -297,6 +302,37 @@ describe('game analyser', () => {
     });
   });
 
+  it('should rate a side with several mistakes well below the mean of its moves', async () => {
+    const db = await testDatabase();
+    await seedMyGame(db, RUY_LOPEZ);
+    const engine = fakeAnalysisEngine();
+    // White's edge jumps with my 3rd, 6th and 9th moves and every other move keeps it
+    pliesOf(RUY_LOPEZ).forEach((ply, index) => {
+      const played = index + 1;
+      const edge = played >= 18 ? 700 : played >= 12 ? 350 : played >= 6 ? 150 : 0;
+      engine.setLines(ply.epdAfter, [{ score: { cp: played % 2 === 0 ? edge : -edge }, pv: [] }]);
+    });
+    const analyser = analyserOver(db, engine);
+
+    const result = (await analyser.analyse(GAME)).unwrap().result!;
+
+    const whiteWins = result.positions.map((position) => winPercent(position.score));
+    expect(result.accuracy).toEqual(gameAccuracy(whiteWins, 'white'));
+    const mine = result.moves.flatMap((move) => move.accuracy ?? []);
+    const mean = mine.reduce((sum, accuracy) => sum + accuracy, 0) / mine.length;
+    expect(mean - result.accuracy.black).toBeGreaterThanOrEqual(10);
+  });
+
+  it('should rate a clean game 100 for both sides', async () => {
+    const db = await testDatabase();
+    await seedMyGame(db, RUY_LOPEZ);
+    const analyser = analyserOver(db, fakeAnalysisEngine());
+
+    const result = (await analyser.analyse(GAME)).unwrap().result;
+
+    expect(result?.accuracy).toEqual({ white: 100, black: 100 });
+  });
+
   it('should analyse a game without moves', async () => {
     const db = await testDatabase();
     await seedMyGame(db, '*');
@@ -327,7 +363,7 @@ describe('game analyser', () => {
     expect(result).toEqual({
       depth: 16,
       engine: 'wasm',
-      accuracy: { white: 72.7, black: 100 },
+      accuracy: { white: 32.1, black: 100 },
       counts: { white: { blunders: 1, mistakes: 0, inaccuracies: 0 }, black: NO_ERRORS },
       positions: [EQUAL, EQUAL, EQUAL, EQUAL, EQUAL, { score: { cp: -500 }, winWhite: 13.7, pv: [] }],
       moves: [
@@ -356,7 +392,7 @@ describe('game analyser', () => {
     expect(result).toEqual({
       depth: 16,
       engine: 'wasm',
-      accuracy: { white: 94.5, black: 85.1 },
+      accuracy: { white: 91.3, black: 80.8 },
       counts: { white: NO_ERRORS, black: { blunders: 0, mistakes: 1, inaccuracies: 1 } },
       positions: [
         EQUAL,

@@ -159,6 +159,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   };
   const { variation } = board;
   const inVariation = board.variationPly > 0;
+  const momentOpen = board.selected !== undefined;
   const variationSans = variation
     ? sanLine(epdAfterLine(game.moves.slice(0, variation.fromPly)) ?? START_EPD, variation.moves)
     : [];
@@ -272,7 +273,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
                 game={game}
                 view={view}
                 analysis={analysis.data}
-                momentOpen={board.selected !== undefined}
+                momentOpen={momentOpen}
                 summary={
                   coach && (
                     <CoachSummary
@@ -280,7 +281,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
                       retrying={requestCoach.isPending}
                       onRetry={() => requestCoach.mutate({ force: true })}
                       moves={moves}
-                      compact={board.selected !== undefined}
+                      compact={momentOpen}
                     />
                   )
                 }

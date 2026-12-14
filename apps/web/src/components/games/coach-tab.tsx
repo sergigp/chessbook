@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { coachUnavailableMessage } from '@chessbook/domain/games/coach-unavailable-message';
 import type { CoachAvailability } from '@chessbook/domain/games/coach-availability';
 import { useAskCoach, useGameChat } from '../../queries/games';
@@ -33,6 +33,7 @@ function Chat({ gameId, ply, onMyFlag, sans, moves, focused }: Omit<CoachTabProp
   const ask = useAskCoach(gameId);
   const [question, setQuestion] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
+  const askedAtId = useId();
   useEffect(() => {
     if (focused) field.current?.focus();
   }, [focused]);
@@ -82,7 +83,7 @@ function Chat({ gameId, ply, onMyFlag, sans, moves, focused }: Omit<CoachTabProp
           </Button>
         ))}
       </div>
-      <p className={styles.hint} id="coach-asked-at">
+      <p className={styles.hint} id={askedAtId}>
         {askedAtLabel(ply, sans)}
       </p>
       <form className={styles.chatForm} onSubmit={send}>
@@ -90,7 +91,7 @@ function Chat({ gameId, ply, onMyFlag, sans, moves, focused }: Omit<CoachTabProp
           ref={field}
           className={styles.chatInput}
           aria-label="Ask your coach"
-          aria-describedby="coach-asked-at"
+          aria-describedby={askedAtId}
           placeholder="Ask about this position"
           rows={2}
           value={question}

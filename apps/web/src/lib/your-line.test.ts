@@ -15,6 +15,41 @@ describe('your line', () => {
     ]).toEqual(['2. Nf3 instead of 2. Bc4??', '2… Nc6']);
   });
 
+  it('should title the game move without a glyph if it was not flagged or not analysed', () => {
+    expect([
+      yourLineTitle(MOVES, SANS, RESULT.moves, { fromPly: 0, moves: ['d2d4' as Uci] }),
+      yourLineTitle(MOVES, SANS, undefined, { fromPly: 2, moves: ['g1f3' as Uci] }),
+      yourLineTitle(MOVES, SANS, [], { fromPly: 2, moves: ['g1f3' as Uci] }),
+    ]).toEqual(['1. d4 instead of 1. e4', '2. Nf3 instead of 2. Bc4', '2. Nf3 instead of 2. Bc4']);
+  });
+
+  it('should word good moves and inaccuracies', () => {
+    expect([0, -60].map((cp) => yourLineVerdict(input('d2d4', { firstMoveScore: { cp } })))).toEqual([
+      { kind: 'graded', grade: 'good', text: 'Good move. Keeps 0.0; the game move dropped to −2.5.' },
+      { kind: 'graded', grade: 'inaccuracy', text: 'Inaccuracy. Drops to −0.6; the game move dropped to −2.5.' },
+    ]);
+  });
+
+  it("should grade Black's move from Black's side and say the game move kept its eval if it was not flagged", () => {
+    expect(
+      yourLineVerdict(
+        input('c7c5', { variation: { fromPly: 1, moves: ['c7c5' as Uci] }, firstMoveScore: { cp: 300 } }),
+      ),
+    ).toEqual({ kind: 'graded', grade: 'mistake', text: 'Mistake. Drops to +3.0; the game move kept +0.4.' });
+  });
+
+  it("should grade a move after the game's last move without the game move", () => {
+    const positions = RESULT.positions.map((position, index) =>
+      index === 3 ? { ...position, bestUci: 'b8c6' as Uci } : position,
+    );
+
+    expect(
+      yourLineVerdict(
+        input('b8c6', { result: { ...RESULT, positions }, variation: { fromPly: 3, moves: ['b8c6' as Uci] } }),
+      ),
+    ).toEqual({ kind: 'graded', grade: 'best', text: 'Best move. Keeps −2.5.' });
+  });
+
   it('should grade my move against the stored best score', () => {
     const grades = [-250, 0].map((cp) => yourLineVerdict(input('d2d4', { firstMoveScore: { cp } })));
 

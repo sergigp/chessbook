@@ -62,6 +62,18 @@ describe('GameScreen header and off-book box', () => {
     await waitFor(() => expect(squaresHeld('c4', 'e5')).toEqual(['e5']));
   });
 
+  it('should offer only the action of its kind in the off-book box', async () => {
+    await openGame(aGameListItem({ offBook: { kind: 'gap', repertoireId: 'rep-white', ply: 1 } }));
+    await screen.findByRole('link', { name: 'Build' });
+    const gap = screen.queryByRole('link', { name: 'Practice line' });
+    current!.unmount();
+
+    await openGame(aGameListItem());
+    await screen.findByRole('link', { name: 'Practice line' });
+
+    expect([gap, screen.queryByRole('link', { name: 'Build' })]).toEqual([null, null]);
+  });
+
   it('should show the final position of a game that stayed in book without an off-book box', async () => {
     await openGame(aGameListItem({ offBook: { kind: 'in-book', repertoireId: 'rep-white' } }));
 
@@ -146,6 +158,27 @@ describe('GameScreen player bars', () => {
         ['magnus (1620)♟+1', 'me'],
       ]),
     );
+  });
+
+  it('should name me with my Chess.com username on a Chess.com game', async () => {
+    const api = await inProcessApi();
+    await api.seed.settings({ onboarded: true, lichessUsername: 'me', chesscomUsername: 'me-on-chesscom' });
+    const game = aGameListItem({ gameId: 'chesscom:g1', source: 'chesscom', url: 'https://www.chess.com/game/live/1' });
+    api.overrideRoute('GET', '/api/games', () => Response.json([game]));
+    api.overrideRoute('GET', '/api/games/:gameId/analysis', () => Response.json(aGameAnalysis()));
+    current = renderApp(routes.game('chesscom:g1'));
+
+    expect((await screen.findByRole('group', { name: 'You' })).textContent).toBe('me-on-chesscom');
+  });
+
+  it("should show Black's captures on my bar when I play Black", async () => {
+    await openGame(aGameListItem({ mySide: 'black', offBook: undefined }), movesTab(), scoredAnalysis());
+    await current!.user.click(await screen.findByRole('button', { name: 'e5' }));
+    await waitFor(() => expect(currentMove()?.startsWith('e5')).toBe(true));
+
+    await playInTurn(['d2', 'd4'], ['e5', 'd4']);
+
+    await waitFor(() => expect(bars().map((bar) => bar.textContent)).toEqual(['magnus (1620)', 'me♟+1']));
   });
 
   it('should show no clock for a game without clocks', async () => {
@@ -446,6 +479,80 @@ describe('GameScreen open key moment', () => {
     expect([screen.queryByLabelText('Why Bc4 is a blunder'), shownPly()]).toEqual([null, '2']);
   });
 
+  it('should mark the open moment as pressed', async () => {
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), twoMoments());
+
+    await current!.user.click(await moment(/2\. Bc4/));
+
+    expect([(await moment(/2\. Bc4/)).ariaPressed, (await moment(/1\. e4/)).ariaPressed]).toEqual(['true', 'false']);
+  });
+
+  it('should say the coach is explaining the moment', async () => {
+    await openGame(
+      aGameListItem({ offBook: undefined }),
+      routes.game('lichess:g1'),
+      coach({ explanations: [{ ply: 2, status: 'writing' }] }),
+    );
+
+    await current!.user.click(await moment(/2\. Bc4/));
+
+    const why = screen.getByLabelText('Why Bc4 is a blunder');
+    expect([why.textContent.includes('Explaining…'), within(why).queryByRole('button', { name: 'Explain' })]).toEqual([
+      true,
+      null,
+    ]);
+  });
+
+  it('should say why the coach could not explain the moment', async () => {
+    await openGame(
+      aGameListItem({ offBook: undefined }),
+      routes.game('lichess:g1'),
+      coach({ explanations: [{ ply: 2, status: 'failed', error: 'The coach took too long' }] }),
+    );
+
+    await current!.user.click(await moment(/2\. Bc4/));
+
+    const why = screen.getByLabelText('Why Bc4 is a blunder');
+    expect([why.textContent.includes('The coach took too long'), why.textContent.includes('Explaining…')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('should offer neither Explain nor Ask the coach when the coach is unavailable', async () => {
+    await openGame(
+      aGameListItem({ offBook: undefined }),
+      routes.game('lichess:g1'),
+      coach({ availability: 'off', status: 'unavailable', summary: undefined }),
+    );
+
+    await current!.user.click(await moment(/2\. Bc4/));
+
+    const why = within(screen.getByLabelText('Why Bc4 is a blunder'));
+    expect(
+      ['Explain', 'Show refutation', 'Ask the coach'].map((name) => why.queryByRole('button', { name }) !== null),
+    ).toEqual([false, true, false]);
+  });
+
+  it('should show the close alternatives and no refutation when there is none', async () => {
+    const { result } = aGameAnalysis();
+    const [bc4] = result!.flagged;
+    const facts = { ...bc4!.facts, alternatives: [{ san: 'Nc3', winPercent: 54 }], refutation: [] };
+    await openGame(
+      aGameListItem({ offBook: undefined }),
+      routes.game('lichess:g1'),
+      aGameAnalysis({ result: { ...result!, flagged: [{ ...bc4!, facts }] } }),
+    );
+
+    await current!.user.click(await moment(/2\. Bc4/));
+
+    const why = within(screen.getByLabelText('Why Bc4 is a blunder'));
+    expect([
+      why.getAllByRole('paragraph').map((p) => p.textContent),
+      why.queryByRole('button', { name: 'Show refutation' }),
+    ]).toEqual([['Loses a bishop', 'Best was Nf3 (the only good move): 2.Nf3 Nc6', 'Also good: Nc3 (54%)'], null]);
+  });
+
   it('should try the best move on the board without recording practice', async () => {
     const api = await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), aGameAnalysis());
     await current!.user.click(await moment(/2\. Bc4/));
@@ -498,9 +605,18 @@ describe('GameScreen your line', () => {
     await waitFor(() => expect(card.textContent).toContain('Mistake. Drops to −2.5; the game move dropped to −1.2.'));
     expect(within(card).getByRole('heading').textContent).toBe('2. d4 instead of 2. Bc4??');
     expect(lineButtons(card)).toEqual(['-2.50 2…exd4', '-2.60 2…♞c6', '-2.70 2…d6']);
+    expect([card.textContent.includes('Engine on for this line'), within(card).queryByRole('alert')]).toEqual([
+      false,
+      null,
+    ]);
   });
 
   it('should keep the grade of my move once I play a reply', async () => {
+    FakeWorker.answerSearches((epd) =>
+      epd === epdAfter('1.e4 e5 2.d4 exd4')
+        ? { info: ['info depth 18 multipv 1 score cp 0 pv g1f3'], bestMove: 'g1f3' }
+        : searched(epd),
+    );
     await openMoment();
     await playOwn('d2', 'd4');
     const card = await yourLine();
@@ -525,6 +641,31 @@ describe('GameScreen your line', () => {
     await playOwn('d2', 'd4');
 
     expect((await yourLine()).textContent).toContain('Checking your move…');
+  });
+
+  it('should grade my move once the engine reaches depth 12', async () => {
+    FakeWorker.answerSearches((epd) => ({
+      info: epd === epdAfter('1.e4 e5 2.d4') ? ['info depth 12 multipv 1 score cp 250 pv e5d4'] : [],
+      bestMove: '(none)',
+    }));
+    await openMoment();
+
+    await playOwn('d2', 'd4');
+
+    const card = await yourLine();
+    await waitFor(() => expect(card.textContent).toContain('Mistake. Drops to −2.5'));
+  });
+
+  it('should not say it is checking a move it never graded once I play past it', async () => {
+    FakeWorker.answerSearches(() => ({ info: [], bestMove: '(none)' }));
+    await openMoment();
+    await playOwn('d2', 'd4');
+    const checking = (await yourLine()).textContent.includes('Checking your move…');
+
+    await playOwn('e5', 'd4');
+
+    const text = (await yourLine()).textContent;
+    expect([checking, text.includes('Checking your move…'), text.includes('Mistake.')]).toEqual([true, false, false]);
   });
 
   it('should run the engine for the line when it is switched off', async () => {
@@ -561,6 +702,15 @@ describe('GameScreen your line', () => {
 
     expect([screen.queryByRole('region', { name: 'Your line' }), shownPly()]).toEqual([null, '2']);
     expect(screen.getByLabelText('Why Bc4 is a blunder')).toBeDefined();
+  });
+
+  it('should show my line on a game not analysed yet', async () => {
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'));
+    await screen.findByText('Analysing this game…');
+
+    await playOwn('b8', 'c6');
+
+    expect(within(await yourLine()).getByRole('heading').textContent).toBe('2… Nc6');
   });
 
   it('should name my move without the game move after the last move', async () => {
@@ -1255,6 +1405,44 @@ describe('GameScreen play and flip', () => {
     expect([shownPly(), screen.getByRole('button', { name: 'Play' }).hasAttribute('disabled')]).toEqual(['3', true]);
   });
 
+  it('should not play until Play is pressed', async () => {
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), aGameAnalysis());
+    await screen.findByRole('slider', { name: 'Move' });
+    await press('First move');
+
+    await runFakeTime(2000);
+
+    expect([shownPly(), screen.getByRole('button', { name: 'Play' }).hasAttribute('disabled')]).toEqual(['0', false]);
+  });
+
+  it('should keep playing on a key that does not navigate', async () => {
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), aGameAnalysis());
+    await screen.findByRole('slider', { name: 'Move' });
+    await press('First move');
+
+    await press('Play');
+    await current!.user.keyboard('a');
+    await runFakeTime(1000);
+
+    expect([shownPly(), screen.queryByRole('button', { name: 'Pause' }) !== null]).toEqual(['1', true]);
+  });
+
+  it('should stop playing when a move button or a key moment is clicked', async () => {
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), aGameAnalysis());
+    await screen.findByRole('slider', { name: 'Move' });
+    await press('First move');
+    await press('Play');
+
+    await press('Next move');
+    await runFakeTime(2000);
+    const afterButton = shownPly();
+    await press('Play');
+    await current!.user.click(await moment(/2\. Bc4/));
+    await runFakeTime(2000);
+
+    expect([afterButton, shownPly(), screen.queryByRole('button', { name: 'Pause' })]).toEqual(['1', '2', null]);
+  });
+
   it('should flip the board and swap the player bars', async () => {
     await openGame(aGameListItem());
     await screen.findByText('me');
@@ -1337,6 +1525,37 @@ describe('GameScreen coach tab', () => {
       screen.queryByRole('button', { name: 'Why is this bad?' }),
       screen.getByRole('button', { name: 'Explain all my mistakes' }).textContent,
     ]).toEqual([null, 'Explain all my mistakes']);
+  });
+
+  it('should offer why a move is bad on my flagged move among several', async () => {
+    const analysis = twoMoments();
+    await openGame(
+      aGameListItem({ offBook: undefined }),
+      routes.game('lichess:g1', { tab: 'coach' }),
+      aGameAnalysis({ result: analysis.result, coach: coach().coach }),
+    );
+
+    expect(await screen.findByRole('button', { name: 'Why is this bad?' })).toBeDefined();
+  });
+
+  it('should not focus the question field when the Coach tab is opened by hand', async () => {
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), coach());
+    await current!.user.click(await moment(/2\. Bc4/));
+    await press('Ask the coach');
+    await openTab('Moves');
+
+    await openTab('Coach');
+
+    const field = await screen.findByRole('textbox', { name: 'Ask your coach' });
+    expect(document.activeElement === field).toBe(false);
+  });
+
+  it('should show an empty Coach tab while the game has no coach', async () => {
+    await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1', { tab: 'coach' }), aGameAnalysis());
+
+    await screen.findByRole('tab', { name: 'Coach', selected: true });
+
+    expect(screen.getByRole('tabpanel').textContent).toBe('');
   });
 
   it('should say why the coach is unavailable', async () => {

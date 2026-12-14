@@ -6,6 +6,8 @@ import type { CoachAvailability } from '@chessbook/domain/games/coach-availabili
 import { analysisQueue } from '../analysis/analysis-queue';
 import type { AnalysisSummary } from '../analysis/analysis-summary';
 import { ANALYSIS_VERSION, backlogSince } from '../analysis/analysis-version';
+import { thresholdsBySide } from '../analysis/classification';
+import { withOpponentClassifications } from '../analysis/opponent-classification';
 import { GameNotFound } from '../games/errors';
 import { isMyGame, type Game } from '../games/game';
 import type { GameId } from '../games/game-id';
@@ -94,7 +96,11 @@ export function createGameAnalysisService(deps: GameAnalysisServiceDeps): GameAn
         const game = yield* await findGame(deps.games, gameId);
         const stored = await deps.analyses.find(gameId);
         const status: GameAnalysisView['status'] = statusOf(game, stored) ?? 'none';
-        const result = stored?.version === ANALYSIS_VERSION ? stored.result : undefined;
+        const current = stored?.version === ANALYSIS_VERSION ? stored.result : undefined;
+        const settings = settingsOrDefaults(await deps.settings.get());
+        const opponent = game.mySide === 'white' ? 'black' : 'white';
+        const result =
+          current && withOpponentClassifications(current, opponent, thresholdsBySide(game, settings)[opponent]);
         // the coach writes about finished analyses only
         const coach = status === 'done' ? await deps.coach.read(gameId) : undefined;
         return Result.ok({ status, result, coach });

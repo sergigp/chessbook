@@ -15,6 +15,8 @@ export interface TrainState {
   /** score (White's view) each graded move of mine was graded with, parallel to stepGrades */
   readonly moveScores: readonly (Score | undefined)[];
   readonly solved: number;
+  /** solved or not, per finished position, by index */
+  readonly results: readonly boolean[];
 }
 
 export type TrainEvent =
@@ -38,6 +40,7 @@ export const initialTrainState: TrainState = {
   stepGrades: [],
   moveScores: [],
   solved: 0,
+  results: [],
 };
 
 /** The state of a session over `puzzles`, one position at a time. */
@@ -62,7 +65,7 @@ export function trainReducer(puzzles: readonly TrainPuzzle[]): (state: TrainStat
         return { ...state, phase: 'awaiting', step: state.step + 1, moves: [...state.moves, reply] };
       }
       case 'next':
-        return { ...initialTrainState, index: state.index + 1, solved: state.solved };
+        return { ...initialTrainState, index: state.index + 1, solved: state.solved, results: state.results };
       default: {
         const never: never = event;
         return never;
@@ -84,11 +87,13 @@ function graded(
   if (grade === 'best' && onLine && solution.length > 2 * state.step + 1) {
     return { ...state, stepGrades, moveScores, phase: 'replying' };
   }
+  const solved = stepGrades.every(isSolved);
   return {
     ...state,
     stepGrades,
     moveScores,
     phase: 'finished',
-    solved: state.solved + (stepGrades.every(isSolved) ? 1 : 0),
+    solved: state.solved + (solved ? 1 : 0),
+    results: [...state.results, solved],
   };
 }

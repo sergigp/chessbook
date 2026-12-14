@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coachBlocks } from './coach-markdown';
+import { coachBlocks, coachPreview } from './coach-markdown';
 
 describe('coach markdown', () => {
   it('should split paragraphs and join their lines with bold spans', () => {
@@ -52,5 +52,36 @@ describe('coach markdown', () => {
 
   it('should skip blank blocks', () => {
     expect(coachBlocks('\n\n  \n\n')).toEqual([]);
+  });
+
+  it('should preview the first block of a long text', () => {
+    expect(coachPreview('One.\n\n- two')).toEqual({
+      blocks: [{ kind: 'paragraph', spans: [{ text: 'One.', bold: false }] }],
+      truncated: true,
+    });
+  });
+
+  it('should not truncate a single short block', () => {
+    expect(coachPreview('One.')).toEqual({
+      blocks: [{ kind: 'paragraph', spans: [{ text: 'One.', bold: false }] }],
+      truncated: false,
+    });
+  });
+
+  it('should truncate a single paragraph that may take more than 4 lines', () => {
+    const long = 'a'.repeat(181);
+
+    expect([coachPreview(long).truncated, coachPreview(long.slice(1)).truncated]).toEqual([true, false]);
+  });
+
+  it('should truncate a single list that may take more than 4 lines, each item on a line of its own', () => {
+    const short = '- a\n- b\n- c\n- d';
+    const wrapped = `- ${'a'.repeat(46)}\n- b\n- c\n- d`;
+
+    expect([short, `${short}\n- e`, wrapped].map((text) => coachPreview(text).truncated)).toEqual([false, true, true]);
+  });
+
+  it('should preview nothing of an empty text', () => {
+    expect(coachPreview('')).toEqual({ blocks: [], truncated: false });
   });
 });

@@ -21,7 +21,7 @@ interface Puzzle {
 test.use({ serverGroup: 'train' });
 
 test('should train a position from my synced games', async ({ page, api }) => {
-  test.setTimeout(ANALYSIS_TIMEOUT_MS + 3 * SEARCH_TIMEOUT_MS);
+  test.setTimeout(ANALYSIS_TIMEOUT_MS + 5 * SEARCH_TIMEOUT_MS);
   const username = `hero-${Math.random().toString(36).slice(2, 8)}`;
   await api.importPgn(await api.repertoireId('White openings'), '1. e4 e5 2. Nf3 Nc6 3. Bc4 *');
   await page.goto('/settings');
@@ -41,19 +41,26 @@ test('should train a position from my synced games', async ({ page, api }) => {
   const { puzzles } = (await (await started).json()) as { readonly puzzles: readonly Puzzle[] };
 
   const target = puzzles.findIndex((puzzle) => puzzle.kind === 'blunder' || puzzle.kind === 'missed-chance');
-  const solved = puzzles.findIndex((_, index) => index !== target);
-  expect([target, solved]).not.toContain(-1);
-  for (const [index, puzzle] of puzzles.slice(0, Math.max(target, solved) + 1).entries()) {
+  const analysed = puzzles.findIndex((_, index) => index !== target);
+  expect([target, analysed]).not.toContain(-1);
+  for (const [index, puzzle] of puzzles.entries()) {
     await expect(page.getByText(`Position ${index + 1} of ${puzzles.length}`)).toBeVisible();
     await expect(page.getByText('Find a good move')).toBeVisible();
     if (index === target) {
       await failAndExplain(page, puzzle);
     } else {
       await solve(page, puzzle);
-      if (index === solved) await analyse(page);
+      if (index === analysed) await analyse(page);
     }
-    if (index < Math.max(target, solved)) await page.getByRole('button', { name: 'Next position' }).click();
+    const failed = index >= target ? 1 : 0;
+    await expect(page.getByText(`${index + 1} done · ${index + 1 - failed} solved · ${failed} failed`)).toBeVisible();
+    await page.getByRole('button', { name: 'Next position' }).click();
   }
+
+  await expect(page.getByRole('heading', { name: `Solved ${puzzles.length - 1} of ${puzzles.length}` })).toBeVisible();
+  await expect(page.getByText(/^Accuracy \d+%$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Train' }).click();
+  await expect(page.getByRole('button', { name: 'Start training' })).toBeVisible();
 });
 
 /** Plays the solution, its further moves after the engine's replies, and checks the feedback and the answer. */
@@ -67,11 +74,11 @@ async function solve(page: Page, puzzle: Puzzle): Promise<void> {
   }
   await expect(page.getByText('Best', { exact: true })).toBeVisible();
   await expect(page.getByText(/In the game you played .+ vs /)).toBeVisible();
-  await expect(page.getByRole('link', { name: /Open the game on/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Analyse on / })).toBeVisible();
   expect((await answered).postDataJSON()).toEqual({ puzzleId: puzzle.id, grade: 'best' });
 }
 
-/** Repeats the game's mistake: the scores, the refutation, and the analysis board it opens on. */
+/** Repeats the game's mistake: the scores, the refutation, and showing it on the analysis board. */
 async function failAndExplain(page: Page, puzzle: Puzzle): Promise<void> {
   await play(page, puzzle, puzzle.playedUci);
   await expect(page.getByText(/^Your move .+: .+ · Best .+: .+/)).toBeVisible({ timeout: SEARCH_TIMEOUT_MS });
@@ -80,15 +87,12 @@ async function failAndExplain(page: Page, puzzle: Puzzle): Promise<void> {
   await expect(page.getByRole('list', { name: 'Moves' }).getByRole('button').first()).toHaveText(puzzle.playedSan);
 }
 
-/** Opens the analysis board, plays an engine line on it and closes it. */
+/** The analysis board of a finished position: plays an engine line on it. */
 async function analyse(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Analyse' }).click();
   await expect(page.getByRole('meter', { name: 'Engine evaluation' })).toBeVisible();
   const line = page.getByRole('list', { name: 'Engine lines' }).getByRole('button').first();
   await line.click({ timeout: SEARCH_TIMEOUT_MS });
   await expect(page.getByRole('list', { name: 'Moves' }).getByRole('button').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Close analysis' }).click();
-  await expect(page.getByRole('list', { name: 'Moves' })).toBeHidden();
 }
 
 async function play(page: Page, puzzle: Puzzle, uci: string): Promise<void> {

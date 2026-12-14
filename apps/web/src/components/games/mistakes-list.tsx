@@ -5,6 +5,7 @@ import { moveNumberLabel } from '@chessbook/domain/chess/move-number';
 import { alternativesLabel, criticalityNote, flaggedLabel, numberedLine, pieceOfSan } from '../../lib/analysis-labels';
 import { coachExplanationView } from '../../lib/coach-view';
 import { CoachMarkdown } from './coach-markdown';
+import { CoachMoveText, type CoachMoves } from './coach-move-text';
 import { Button } from '../ui/button';
 import styles from './games.module.css';
 
@@ -21,6 +22,8 @@ export interface MistakesListProps {
   readonly explanations?: ReadonlyMap<number, CoachExplanation>;
   /** asks the coach to explain a move; omit when the coach is unavailable */
   readonly onExplain?: ((flag: FlaggedMove) => void) | undefined;
+  /** the numbered moves of the explanations */
+  readonly moves: CoachMoves;
 }
 
 /** My flagged moves in game order; the selected one is explained under it. */
@@ -32,6 +35,7 @@ export function MistakesList({
   onShowRefutation,
   explanations,
   onExplain,
+  moves,
 }: MistakesListProps) {
   if (flagged.length === 0) return <p className={styles.hint}>No inaccuracies, mistakes or blunders. Well played!</p>;
   return (
@@ -58,6 +62,7 @@ export function MistakesList({
               coach={explanations?.get(flag.ply)}
               onShowRefutation={() => onShowRefutation(flag)}
               onExplain={onExplain && (() => onExplain(flag))}
+              moves={moves}
             />
           )}
         </li>
@@ -71,17 +76,23 @@ function MistakeFactsView({
   coach,
   onShowRefutation,
   onExplain,
+  moves,
 }: {
   readonly flag: FlaggedMove;
   readonly coach: CoachExplanation | undefined;
   readonly onShowRefutation: () => void;
   readonly onExplain: (() => void) | undefined;
+  readonly moves: CoachMoves;
 }) {
   const { refutation } = flag.facts;
   const view = coachExplanationView(coach, onExplain !== undefined);
   return (
     <div className={styles.explanation} aria-label={`Why ${flag.san} is a ${flag.classification}`}>
-      {view.text ? <CoachMarkdown className={styles.markdown} text={view.text} /> : <FactsView flag={flag} />}
+      {view.text ? (
+        <CoachMarkdown className={styles.markdown} text={view.text} moves={moves} />
+      ) : (
+        <FactsView flag={flag} moves={moves} />
+      )}
       {view.writing && <p className={styles.hint}>Explaining…</p>}
       {view.failed && <p className={styles.hint}>{view.error}</p>}
       {view.explainable && (
@@ -99,17 +110,21 @@ function MistakeFactsView({
 }
 
 /** The engine's facts: proven reason, best line, close alternatives and the refutation. */
-function FactsView({ flag }: { readonly flag: FlaggedMove }) {
+function FactsView({ flag, moves }: { readonly flag: FlaggedMove; readonly moves: CoachMoves }) {
   const { reason, bestLine, alternatives, criticality, refutation } = flag.facts;
   return (
     <>
       {reason && <p className={styles.reason}>{reason}</p>}
       <p>
         Best was {flag.bestSan}
-        {criticalityNote(criticality)}: {numberedLine(bestLine, flag.ply)}
+        {criticalityNote(criticality)}: <CoachMoveText text={numberedLine(bestLine, flag.ply)} moves={moves} />
       </p>
       {alternatives.length > 0 && <p>Also good: {alternativesLabel(alternatives)}</p>}
-      {refutation.length > 0 && <p>Refutation: {numberedLine(refutation, flag.ply + 1)}</p>}
+      {refutation.length > 0 && (
+        <p>
+          Refutation: <CoachMoveText text={numberedLine(refutation, flag.ply + 1)} moves={moves} />
+        </p>
+      )}
     </>
   );
 }

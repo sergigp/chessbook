@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { failingGameSource, fakeGameSource } from '@chessbook/server/testing/fake-game-source';
 import { routes } from '../routes';
-import { aGameListItem, gameDay, playedGame } from '../test-support/factories';
+import { aGameListItem, gameDay, playedGame, trainOverview } from '../test-support/factories';
 import { FakeWorker } from '../test-support/fake-worker';
 import { inProcessApi } from '../test-support/in-process-api';
 import { renderApp } from '../test-support/render';
@@ -95,6 +95,23 @@ describe('GamesScreen', () => {
     expect(view.location().pathname).toBe(routes.game('lichess:g1'));
   });
 
+  it('should open a game page by clicking anywhere on its row', async () => {
+    await withGames([
+      aGameListItem({ offBook: { kind: 'gap', repertoireId: 'rep-white', ply: 1 } }),
+      aGameListItem({ gameId: 'lichess:g2', opponent: 'bob', offBook: undefined }),
+    ]);
+    const view = renderApp(routes.games({ kind: 'gap' }));
+    const [row] = await rows();
+
+    await view.user.click(within(row!).getByText('magnus'));
+
+    const back = await within(await screen.findByRole('main')).findByRole('link', { name: 'My games' });
+    expect([view.location().pathname, back.getAttribute('href')]).toEqual([
+      routes.game('lichess:g1'),
+      routes.games({ kind: 'gap' }),
+    ]);
+  });
+
   it('should say if the games cannot be loaded', async () => {
     const api = await withGames([]);
     api.failRoute('GET', '/api/games', 500, { error: 'disk full' });
@@ -103,6 +120,31 @@ describe('GamesScreen', () => {
 
     expect(await screen.findByRole('heading', { name: 'Could not load your games' })).toBeDefined();
     expect(screen.getByText('disk full')).toBeDefined();
+  });
+
+  it('should show my accounts, the game count and the positions ready to train in the header', async () => {
+    const api = await withGames([aGameListItem(), aGameListItem({ gameId: 'g2' })]);
+    await api.seed.settings({ chesscomUsername: 'mine' });
+    api.overrideRoute('GET', '/api/train/overview', () => Response.json(trainOverview({ duePuzzles: 3 })));
+
+    renderApp(routes.games());
+
+    await waitFor(() =>
+      expect(header()).toEqual({ hint: 'me on Lichess, mine on Chess.com · 2 games', sync: true, train: 'Train3' }),
+    );
+  });
+
+  it('should say no account is connected and show no train count without positions ready', async () => {
+    const api = await inProcessApi({ endpoints: ENDPOINTS });
+    await api.seed.settings({ onboarded: true });
+
+    renderApp(routes.games());
+
+    await screen.findByText('Connect your accounts');
+
+    await waitFor(() =>
+      expect(header()).toEqual({ hint: 'No accounts connected · 0 games', sync: false, train: 'Train' }),
+    );
   });
 
   it('should invite to connect accounts', async () => {
@@ -269,6 +311,16 @@ function pressed(): (string | null)[] {
 
 async function headerSyncButton(): Promise<HTMLElement> {
   return (await screen.findAllByRole('button', { name: 'Sync now' }))[0]!;
+}
+
+/** The My games header: its accounts line, whether it offers a sync, the Train tab. */
+function header() {
+  const tabs = screen.getByRole('navigation', { name: 'My games sections' });
+  return {
+    hint: screen.queryByText(/ · \d+ games?$/)?.textContent,
+    sync: screen.queryAllByRole('button', { name: 'Sync now' }).length > 0,
+    train: within(tabs).getByRole('link', { name: /^Train/ }).textContent,
+  };
 }
 
 /** the text of the toasts shown */

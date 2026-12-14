@@ -12,7 +12,10 @@ import type { PositionReport } from '@chessbook/domain/explorer/position-report'
 import type { Repertoire } from '@chessbook/domain/repertoire/repertoire';
 import type { RepertoireId } from '@chessbook/domain/repertoire/repertoire-id';
 import type { RepertoireMove } from '@chessbook/domain/repertoire/repertoire-move';
+import { ratingBandFor, type RatingBand } from '../../domain/explorer/rating-band';
+import { settingsOrDefaults } from '../../domain/settings/stored-settings';
 import type { ExplorerPosition } from '../../domain/explorer/explorer-position';
+import { createCommonMoveFinder } from '../../domain/services/common-move-finder';
 import { createEvaluationFinder } from '../../domain/services/evaluation-finder';
 import { createEvaluationRecorder } from '../../domain/services/evaluation-recorder';
 import { createModelGameFinder } from '../../domain/services/model-game-finder';
@@ -843,6 +846,11 @@ describe('positions routes', () => {
       ),
       plans: createPlanFinder({ explorer, budget: settledOnlyBudget() }),
       modelGames: createModelGameFinder({ explorer, budget: settledOnlyBudget() }),
+      commonMoves: createCommonMoveFinder({
+        explorer,
+        settings: createSqliteSettingsRepository(db),
+        budget: settledOnlyBudget(),
+      }),
     });
 
     const withoutLine = await app.request(path);
@@ -984,6 +992,141 @@ describe('positions routes', () => {
       },
     });
   });
+
+  it('should list the band moves of a position most played first', async () => {
+    const db = await testDatabase();
+    const explorer = fakeExplorerClient({
+      lichess: {
+        [AFTER_E4]: bandMoves([
+          ['c7c5', 'c5', 900],
+          ['e7e5', 'e5', 1200],
+        ]),
+      },
+    });
+    const app = positionsRouterWith({ commonMoves: commonMoveFinderWith(db, explorer) });
+
+    const response = await app.request('/explorer?line=e2e4');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: {
+        moves: [
+          { uci: 'e7e5', san: 'e5', games: 1200, results: { white: 1200, draws: 0, black: 0 } },
+          { uci: 'c7c5', san: 'c5', games: 900, results: { white: 900, draws: 0, black: 0 } },
+        ],
+        pending: false,
+      },
+    });
+  });
+
+  it('should leave out explorer moves without games', async () => {
+    const db = await testDatabase();
+    const explorer = fakeExplorerClient({
+      lichess: {
+        [AFTER_E4]: bandMoves([
+          ['e7e5', 'e5', 3],
+          ['g7g5', 'g5', 0],
+        ]),
+      },
+    });
+    const app = positionsRouterWith({ commonMoves: commonMoveFinderWith(db, explorer) });
+
+    const response = await app.request('/explorer?line=e2e4');
+
+    expect(await response.json()).toEqual({
+      moves: [{ uci: 'e7e5', san: 'e5', games: 3, results: { white: 3, draws: 0, black: 0 } }],
+      pending: false,
+    });
+  });
+
+  it('should list the band moves of the initial position without a line', async () => {
+    const db = await testDatabase();
+    const explorer = fakeExplorerClient({ lichess: { [START_EPD]: bandMoves([['e2e4', 'e4', 5]]) } });
+    const app = positionsRouterWith({ commonMoves: commonMoveFinderWith(db, explorer) });
+
+    const response = await app.request('/explorer');
+
+    expect(await response.json()).toEqual({
+      moves: [{ uci: 'e2e4', san: 'e4', games: 5, results: { white: 5, draws: 0, black: 0 } }],
+      pending: false,
+    });
+  });
+
+  it('should list the band moves Lichess answers within the network budget if they are not cached', async () => {
+    const network = fakeExplorerClient({ lichess: { [AFTER_E4]: bandMoves([['e7e5', 'e5', 7]]) } });
+    const explorer = {
+      ...network,
+      lichess: (position: Epd, band: RatingBand, options?: { cacheOnly?: boolean }) =>
+        options?.cacheOnly ? Promise.resolve(undefined) : network.lichess(position, band),
+    };
+    const settings = createSqliteSettingsRepository(await testDatabase());
+    const app = positionsRouterWith({
+      commonMoves: createCommonMoveFinder({ explorer, settings, budget: settledOnlyBudget() }),
+    });
+
+    const response = await app.request('/explorer?line=e2e4');
+
+    expect(await response.json()).toEqual({
+      moves: [{ uci: 'e7e5', san: 'e5', games: 7, results: { white: 7, draws: 0, black: 0 } }],
+      pending: false,
+    });
+  });
+
+  it('should answer pending if Lichess is slower than the network budget', async () => {
+    const cached = fakeExplorerClient();
+    const explorer = {
+      ...cached,
+      lichess: (position: Epd, band: RatingBand, options?: { cacheOnly?: boolean }) =>
+        options?.cacheOnly ? cached.lichess(position, band) : new Promise<never>(() => undefined),
+    };
+    const settings = createSqliteSettingsRepository(await testDatabase());
+    const app = positionsRouterWith({
+      commonMoves: createCommonMoveFinder({ explorer, settings, budget: settledOnlyBudget() }),
+    });
+
+    const response = await app.request('/explorer?line=e2e4');
+
+    expect(await response.json()).toEqual({ moves: [], pending: true });
+  });
+
+  it('should answer pending and fetch the moves in the background if they are not cached', async () => {
+    const db = await testDatabase();
+    const explorer = fakeExplorerClient();
+    const app = positionsRouterWith({ commonMoves: commonMoveFinderWith(db, explorer) });
+
+    const response = await app.request('/explorer?line=e2e4');
+
+    expect({ status: response.status, body: await response.json(), prefetched: explorer.prefetched }).toEqual({
+      status: 200,
+      body: { moves: [], pending: true },
+      prefetched: [{ source: 'lichess', epd: AFTER_E4, band: ratingBandFor(settingsOrDefaults({})) }],
+    });
+  });
+
+  it('should answer no moves for a position without games', async () => {
+    const db = await testDatabase();
+    const explorer = fakeExplorerClient({ lichess: { [AFTER_E4]: bandMoves([]) } });
+    const app = positionsRouterWith({ commonMoves: commonMoveFinderWith(db, explorer) });
+
+    const response = await app.request('/explorer?line=e2e4');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: { moves: [], pending: false },
+    });
+  });
+
+  it('should fail to list the moves of an illegal line', async () => {
+    const commonMoves = commonMoveFinderWith(await openDatabaseUnmigrated(), fakeExplorerClient());
+    const app = positionsRouterWith({ commonMoves });
+
+    const response = await app.request('/explorer?line=e2e5');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 400,
+      body: { error: 'Illegal line' },
+    });
+  });
 });
 
 const NXE5 = ['e2e4', 'e7e5', 'g1f3', 'f7f6', 'f3e5'];
@@ -1014,6 +1157,7 @@ function otherServices(): PositionsRouterDeps {
     evaluationRecorder: { record: notUnderTest },
     plans: { find: notUnderTest },
     modelGames: { list: notUnderTest, find: notUnderTest },
+    commonMoves: { find: notUnderTest },
   };
 }
 
@@ -1153,4 +1297,24 @@ function epd(line: string[]): Epd {
 
 function jsonPost(body: unknown): RequestInit {
   return { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } };
+}
+
+function commonMoveFinderWith(db: Database, explorer: ReturnType<typeof fakeExplorerClient>) {
+  return createCommonMoveFinder({
+    explorer,
+    settings: createSqliteSettingsRepository(db),
+    budget: settledOnlyBudget(),
+  });
+}
+
+function bandMoves(moves: readonly (readonly [string, string, number])[]): ExplorerPosition {
+  return {
+    results: { white: 0, draws: 0, black: 0 },
+    moves: moves.map(([uci, san, games]) => ({
+      uci: uci as Uci,
+      san: san as San,
+      results: { white: games, draws: 0, black: 0 },
+    })),
+    topGames: [],
+  };
 }

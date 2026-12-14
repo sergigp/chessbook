@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { AnalysisListSummary } from '@chessbook/domain/games/analysis-list-summary';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
 import { formatAccuracy } from '../../lib/analysis-labels';
@@ -7,9 +7,11 @@ import { offBookText } from '../../lib/off-book';
 import { routes } from '../../routes';
 import styles from './games.module.css';
 
-/** One row per game, each with the way to its page. */
+/** One row per game; clicking anywhere on it opens its page, like its "Review" link. */
 export function GamesTable({ games }: { readonly games: readonly GameListItem[] }) {
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const back = { from: `${pathname}${search}` };
   return (
     <div className={styles.tableScroll}>
       <table className={styles.table}>
@@ -26,7 +28,15 @@ export function GamesTable({ games }: { readonly games: readonly GameListItem[] 
         </thead>
         <tbody>
           {games.map((game) => (
-            <tr key={game.gameId}>
+            <tr
+              key={game.gameId}
+              className={styles.clickableRow}
+              onClick={(event) => {
+                // the link navigates by itself
+                if (event.target instanceof Element && event.target.closest('a')) return;
+                void navigate(routes.game(game.gameId), { state: back });
+              }}
+            >
               <td>
                 <strong>{game.opponent}</strong> <span className={styles.hint}>{game.opponentRating}</span>
               </td>
@@ -38,7 +48,7 @@ export function GamesTable({ games }: { readonly games: readonly GameListItem[] 
               <td>{offBookText(game)}</td>
               <td>{formatGameDate(game.playedAt, new Date())}</td>
               <td>
-                <Link className={styles.link} to={routes.game(game.gameId)} state={{ from: `${pathname}${search}` }}>
+                <Link className={styles.link} to={routes.game(game.gameId)} state={back}>
                   Review
                 </Link>
               </td>

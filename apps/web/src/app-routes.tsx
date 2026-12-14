@@ -45,13 +45,9 @@ export const appRoutes: RouteObject[] = [
               { path: paths.importInto, element: <ImportScreen /> },
             ],
           },
-          {
-            element: <GamesLayout />,
-            children: [
-              { path: paths.games, element: <GamesScreen /> },
-              { path: paths.train, element: <TrainScreen /> },
-            ],
-          },
+          { element: <GamesLayout />, children: [{ path: paths.games, element: <GamesScreen /> }] },
+          // outside the layout: a training session takes the whole screen
+          { path: paths.train, element: <TrainScreen /> },
           { path: paths.game, element: <GameScreen /> },
           ...legacyPaths.map((path) => ({ path, element: <LegacyRedirectScreen /> })),
           { path: paths.settings, element: <SettingsScreen /> },

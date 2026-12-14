@@ -15,13 +15,13 @@ describe('coach view', () => {
     ]);
   });
 
-  it('should show a written summary with a way to regenerate it', () => {
+  it('should offer no action for a done summary', () => {
     expect(coachSummaryView(aCoach({ summary: 'You missed **Nf3**.' }))).toEqual({
       text: 'You missed **Nf3**.',
       writing: false,
       error: undefined,
       unavailable: undefined,
-      action: 'Regenerate',
+      action: undefined,
     });
   });
 
@@ -35,7 +35,7 @@ describe('coach view', () => {
     });
   });
 
-  it('should show why the summary failed with a way to try again', () => {
+  it('should offer to try again after a failure', () => {
     expect([
       coachSummaryView(aCoach({ status: 'failed', error: 'The coach took too long' })),
       coachSummaryView(aCoach({ status: 'failed' })),
@@ -101,6 +101,16 @@ describe('coach view', () => {
       failed: true,
       error: 'Claude is busy',
       explainable: true,
+    });
+  });
+
+  it('should not offer to try again a failed summary when the coach is unavailable', () => {
+    expect(coachSummaryView(aCoach({ availability: 'missing', status: 'failed', error: 'Claude not found' }))).toEqual({
+      text: undefined,
+      writing: false,
+      error: 'Claude not found',
+      unavailable: 'Install and sign in to the Claude CLI to get AI coaching',
+      action: undefined,
     });
   });
 });

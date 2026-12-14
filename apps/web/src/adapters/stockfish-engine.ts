@@ -38,6 +38,7 @@ export interface StockfishEngine {
   analyse(request: AnalysisRequest): () => void;
 }
 
+export const ENGINE_NAME = 'Stockfish 19 Lite';
 export const STOCKFISH_URL = '/stockfish/stockfish-19-lite-single.js';
 
 let shared: { readonly workerType: typeof Worker; readonly engine: StockfishEngine } | undefined;

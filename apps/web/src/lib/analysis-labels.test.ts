@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   alternativesLabel,
+  classificationPhrase,
   countLabel,
   criticalityNote,
   flaggedLabel,
@@ -77,5 +78,15 @@ describe('analysis labels', () => {
       ]),
       alternativesLabel([]),
     ]).toEqual(['Nf3 (55%), d4 (52.5%)', '']);
+  });
+
+  it('should phrase each classification', () => {
+    expect((['best', 'good', 'inaccuracy', 'mistake', 'blunder'] as const).map(classificationPhrase)).toEqual([
+      'best',
+      'good',
+      'an inaccuracy',
+      'a mistake',
+      'a blunder',
+    ]);
   });
 });

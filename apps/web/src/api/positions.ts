@@ -1,5 +1,6 @@
 import type { Side } from '@chessbook/domain/chess/side';
 import type { Uci } from '@chessbook/domain/chess/uci';
+import { CommonMovesResponse } from '@chessbook/domain/explorer/common-moves-response';
 import { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import { ModelGame } from '@chessbook/domain/explorer/model-game';
 import { PlansResponse } from '@chessbook/domain/explorer/plans-response';
@@ -26,6 +27,11 @@ export function getPositionReport(repertoireId: string, line: readonly Uci[]): P
 
 export function getPlans(line: readonly Uci[], side: Side): Promise<PlansAnswer> {
   return parsed(client.api.positions.plans.$get({ query: { line: lineKey(line), side } }), PlansAnswer);
+}
+
+/** The band explorer's moves at the position reached by `line`. */
+export function getCommonMoves(line: readonly Uci[]): Promise<CommonMovesResponse> {
+  return parsed(client.api.positions.explorer.$get({ query: { line: lineKey(line) } }), CommonMovesResponse);
 }
 
 /** Sends a deeper browser evaluation to the server cache. */

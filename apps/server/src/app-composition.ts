@@ -1,5 +1,6 @@
 import { createApp, type AppDeps } from './application/http/app';
 import type { PositionsRouterDeps } from './application/http/positions';
+import { createCommonMoveFinder } from './domain/services/common-move-finder';
 import { createAutofiller } from './domain/services/autofiller';
 import { createCoverageCalculator } from './domain/services/coverage-calculator';
 import { createEvaluationFinder } from './domain/services/evaluation-finder';
@@ -199,6 +200,7 @@ export function composeApp(adapters: AppAdapters): ComposedApp {
     evaluationRecorder: createEvaluationRecorder(createSqliteEvaluationRepository(db, clock)),
     plans: createPlanFinder({ explorer, budget: networkBudget }),
     modelGames: createModelGameFinder({ explorer, budget: networkBudget }),
+    commonMoves: createCommonMoveFinder({ explorer, settings: settingsRepository, budget: networkBudget }),
   };
 
   const trainCatalog = createTrainCatalogLoader({

@@ -9,11 +9,10 @@ export interface TrainAnalysisPanelProps {
   readonly board: AnalysisBoard;
   /** plies played before the training position */
   readonly startPly: number;
-  readonly onClose: () => void;
 }
 
-/** The engine's lines of the analysis board and its controls. */
-export function TrainAnalysisPanel({ board, startPly, onClose }: TrainAnalysisPanelProps) {
+/** The engine's lines of the analysis board and the way back to the training position. */
+export function TrainAnalysisPanel({ board, startPly }: TrainAnalysisPanelProps) {
   const { engine, epd, line } = board;
   return (
     <div className={styles.analysis}>
@@ -35,7 +34,6 @@ export function TrainAnalysisPanel({ board, startPly, onClose }: TrainAnalysisPa
         </ul>
       )}
       <Button onClick={board.reset}>Back to the position</Button>
-      <Button onClick={onClose}>Close analysis</Button>
     </div>
   );
 }

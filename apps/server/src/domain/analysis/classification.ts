@@ -1,6 +1,8 @@
 import type { MoveClassification } from '@chessbook/domain/games/move-classification';
 import type { GameSourceName } from '@chessbook/domain/games/game-source';
 import type { Settings } from '@chessbook/domain/settings/settings';
+import type { Side } from '@chessbook/domain/chess/side';
+import type { Game } from '../games/game';
 import { round1 } from '@chessbook/domain/games/round1';
 
 /** Win-% drops from which a move is an inaccuracy, a mistake and a blunder. */
@@ -32,6 +34,17 @@ export function thresholdsFor(elo: number | undefined, speed: Speed): Thresholds
   const speedFactor = SPEED_FACTORS[speed];
   const scale = (value: number) => round1(round1(value * skill) * speedFactor);
   return { inaccuracy: scale(BASE.inaccuracy), mistake: scale(BASE.mistake), blunder: scale(BASE.blunder) };
+}
+
+/** Thresholds of each side of `game`: its player's rating (else mine from settings) and the game's speed. */
+export function thresholdsBySide(
+  game: Pick<Game, 'source' | 'timeClass' | 'whiteRating' | 'blackRating'>,
+  settings: Settings,
+): Readonly<Record<Side, Thresholds>> {
+  const speed = speedOf(game.timeClass);
+  const rating = (side: Side) => (side === 'white' ? game.whiteRating : game.blackRating);
+  const of = (side: Side) => thresholdsFor(skillElo(game.source, rating(side), settings), speed);
+  return { white: of('white'), black: of('black') };
 }
 
 /** Classifies a move by the drop of its player's win % (best available before minus after it). */

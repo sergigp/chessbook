@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import type { AnalysedMove } from '@chessbook/domain/games/analysed-move';
+import { GameAnalysisResult } from '@chessbook/domain/games/game-analysis-result';
 import { GameAnalysisResponse } from '@chessbook/domain/games/game-analysis-response';
 import { GameListItem } from '@chessbook/domain/games/game-list-item';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
@@ -33,11 +35,19 @@ const QUIET_ANALYSIS = {
   positions: [EQUAL, EQUAL, EQUAL, EQUAL],
   moves: [
     { san: 'e4', uci: 'e2e4', classification: 'best', accuracy: 100 },
-    { san: 'e5', uci: 'e7e5' },
+    { san: 'e5', uci: 'e7e5', classification: 'best' },
     { san: 'Nf3', uci: 'g1f3', classification: 'best', accuracy: 100 },
   ],
   flagged: [],
 };
+const MY_MOVES_AND_THEIRS = [
+  { san: 'e4', uci: 'e2e4', classification: 'good', accuracy: 80 },
+  { san: 'e5', uci: 'e7e5' },
+  { san: 'Nf3', uci: 'g1f3', classification: 'best', accuracy: 100 },
+  { san: 'Nc6', uci: 'b8c6' },
+] as const;
+const THINK_TIME_HEADER =
+  "The user's think time on each of their moves (time spent, then clock left after the move); use it for questions about time or the clock:";
 const SUMMARISED = { availability: 'available', status: 'done', summary: 'Coach answer 1', explanations: [] };
 
 describe('game analysis endpoints', () => {
@@ -76,6 +86,71 @@ describe('game analysis endpoints', () => {
     });
   });
 
+  it("should classify the opponent's moves when serving an analysis", async () => {
+    const { app, db } = await createTestApp();
+    await seedMyGames(db, [myGame('recent', 10, { pgn: '1. e4 e5 2. Nf3 Nc6 1-0' })]);
+    await storeAnalysis(db, 'recent', [50, 40, 70, 70, 70], MY_MOVES_AND_THEIRS);
+
+    const response = await app.request('/api/games/lichess:recent/analysis');
+
+    expect(GameAnalysisResponse.parse(await response.json()).result?.moves).toEqual([
+      { san: 'e4', uci: 'e2e4', classification: 'good', accuracy: 80 },
+      { san: 'e5', uci: 'e7e5', classification: 'blunder' },
+      { san: 'Nf3', uci: 'g1f3', classification: 'best', accuracy: 100 },
+      { san: 'Nc6', uci: 'b8c6', classification: 'best' },
+    ]);
+  });
+
+  it("should classify White's moves when I played Black", async () => {
+    const { app, db } = await createTestApp();
+    await seedMyGames(db, [myGame('recent', 10, { pgn: '1. e4 e5 2. Nf3 Nc6 0-1', mySide: 'black', result: '0-1' })]);
+    const [e5, nc6] = [
+      { san: 'e5', uci: 'e7e5', classification: 'best', accuracy: 100 },
+      { san: 'Nc6', uci: 'b8c6', classification: 'good', accuracy: 90 },
+    ] as const;
+    const theirs = [
+      { san: 'e4', uci: 'e2e4' },
+      { san: 'Nf3', uci: 'g1f3' },
+    ] as const;
+    await storeAnalysis(db, 'recent', [50, 47, 47, 17, 17], [theirs[0], e5, theirs[1], nc6]);
+
+    const response = await app.request('/api/games/lichess:recent/analysis');
+
+    expect(GameAnalysisResponse.parse(await response.json()).result?.moves).toEqual([
+      { ...theirs[0], classification: 'good' },
+      e5,
+      { ...theirs[1], classification: 'blunder' },
+      nc6,
+    ]);
+  });
+
+  it('should classify an opponent move that was the stored best move as best', async () => {
+    const { app, db } = await createTestApp();
+    await seedMyGames(db, [myGame('recent', 10, { pgn: '1. e4 e5 1-0' })]);
+    await storeAnalysis(db, 'recent', [50, 40, 43], MY_MOVES_AND_THEIRS.slice(0, 2), 'e7e5');
+
+    const response = await app.request('/api/games/lichess:recent/analysis');
+
+    expect(GameAnalysisResponse.parse(await response.json()).result?.moves).toEqual([
+      { san: 'e4', uci: 'e2e4', classification: 'good', accuracy: 80 },
+      { san: 'e5', uci: 'e7e5', classification: 'best' },
+    ]);
+  });
+
+  it('should classify the opponent by their own rating', async () => {
+    const { app, db } = await createTestApp();
+    await seedMyGames(db, [myGame('recent', 10, { pgn: '1. e4 e5 1-0', blackRating: 2500 })]);
+    const mine = { san: 'e4', uci: 'e2e4', classification: 'inaccuracy', accuracy: 70 } as const;
+    await storeAnalysis(db, 'recent', [50, 42, 50], [mine, MY_MOVES_AND_THEIRS[1]!]);
+
+    const response = await app.request('/api/games/lichess:recent/analysis');
+
+    expect(GameAnalysisResponse.parse(await response.json()).result?.moves).toEqual([
+      mine,
+      { san: 'e5', uci: 'e7e5', classification: 'mistake' },
+    ]);
+  });
+
   it('should analyse a requested old game first', async () => {
     const { app, db, worker, engine } = await createTestApp();
     await seedMyGames(db, [myGame('recent', 10), myGame('old', 90, { pgn: '1. d4 d5 2. c4 1-0' })]);
@@ -104,7 +179,7 @@ describe('game analysis endpoints', () => {
           ...QUIET_ANALYSIS,
           moves: [
             { san: 'd4', uci: 'd2d4', classification: 'best', accuracy: 100 },
-            { san: 'd5', uci: 'd7d5' },
+            { san: 'd5', uci: 'd7d5', classification: 'best' },
             { san: 'c4', uci: 'c2c4', classification: 'best', accuracy: 100 },
           ],
         },
@@ -475,7 +550,83 @@ describe('game chat endpoints', () => {
       ]),
     });
   });
+
+  it('should tell the chat my think time on each move, my longest thinks and my average', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [clockedGame()]);
+
+    await app.request('/api/games/chesscom:clocked/chat', ask('where did I spend most of my time?', 6));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([
+      THINK_TIME_HEADER,
+      '1.e4 2s (2m58s left), 2.Nf3 13s (2m45s left), 3.Bc4 1m20s (1m25s left)',
+      'Longest thinks: 3.Bc4 1m20s, 2.Nf3 13s, 1.e4 2s.',
+      'Average 32s per move; 1m25s left after the last move.',
+    ]);
+  });
+
+  it('should tell the chat my think time as Black', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [clockedGame({ white: 'rival', black: 'me', mySide: 'black' })]);
+
+    await app.request('/api/games/chesscom:clocked/chat', ask('where did I spend most of my time?', 6));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([
+      THINK_TIME_HEADER,
+      '1...e5 5s (2m55s left), 2...Nc6 25s (2m30s left), 3...Bc5 10s (2m20s left)',
+      'Longest thinks: 2...Nc6 25s, 3...Bc5 10s, 1...e5 5s.',
+      'Average 13s per move; 2m20s left after the last move.',
+    ]);
+  });
+
+  it('should leave out the time spent on my first move if the time control is unknown', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [clockedGame({ pgn: clockedPgn('-') })]);
+
+    await app.request('/api/games/chesscom:clocked/chat', ask('where did I spend most of my time?', 6));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([
+      THINK_TIME_HEADER,
+      '1.e4 (2m58s left), 2.Nf3 13s (2m45s left), 3.Bc4 1m20s (1m25s left)',
+      'Longest thinks: 3.Bc4 1m20s, 2.Nf3 13s.',
+      'Average 47s per move; 1m25s left after the last move.',
+    ]);
+  });
+
+  it('should not tell the chat any think time if the game has no clocks', async () => {
+    const { app, db, coach } = await createTestApp();
+    await seedMyGames(db, [myGame('recent', 10)]);
+
+    await app.request('/api/games/lichess:recent/chat', ask('where did I spend most of my time?', 3));
+
+    expect(thinkTimeOf(coach.prompts[0]?.prompt)).toEqual([]);
+  });
 });
+
+/** Stores a done analysis of game `id` with White winning chances `wins` before each move and at the end. */
+async function storeAnalysis(
+  db: Database,
+  id: string,
+  wins: readonly number[],
+  moves: readonly z.input<typeof AnalysedMove>[],
+  secondBestUci?: string,
+) {
+  await createSqliteGameAnalysisRepository(db).save({
+    gameId: GameId.parse(`lichess:${id}`),
+    version: ANALYSIS_VERSION,
+    status: 'done',
+    updatedAt: TEST_APP_NOW,
+    result: GameAnalysisResult.parse({
+      ...QUIET_ANALYSIS,
+      positions: wins.map((winWhite, index) => ({
+        score: { cp: 0 },
+        winWhite,
+        ...(index === 1 && secondBestUci && { bestUci: secondBestUci }),
+      })),
+      moves,
+    }),
+  });
+}
 
 /** A blitz game I won with White against `rival`, played `days` before `TEST_APP_NOW`. */
 function myGame(id: string, days: number, overrides: Partial<z.input<typeof Game>> = {}): Game {
@@ -493,6 +644,33 @@ function myGame(id: string, days: number, overrides: Partial<z.input<typeof Game
     pgn: '1. e4 e5 2. Nf3 1-0',
     ...overrides,
   });
+}
+
+/** A Chess.com 3+0 game with a clock reading after every move, mine with White by default. */
+function clockedGame(overrides: Partial<z.input<typeof Game>> = {}): Game {
+  return myGame('clocked', 10, {
+    id: 'chesscom:clocked',
+    source: 'chesscom',
+    url: 'https://www.chess.com/game/live/clocked',
+    pgn: clockedPgn('180'),
+    ...overrides,
+  });
+}
+
+function clockedPgn(timeControl: string): string {
+  return (
+    `[TimeControl "${timeControl}"]\n\n` +
+    '1. e4 {[%clk 0:02:58]} e5 {[%clk 0:02:55]} 2. Nf3 {[%clk 0:02:45]} Nc6 {[%clk 0:02:30]} ' +
+    '3. Bc4 {[%clk 0:01:25]} Bc5 {[%clk 0:02:20]} 1-0'
+  );
+}
+
+/** The prompt's think-time block: its header and the lines of moves and totals. */
+function thinkTimeOf(prompt: string | undefined): string[] {
+  const lines = (prompt ?? '').split('\n');
+  const start = lines.findIndex((line) => line.startsWith("The user's think time"));
+  const end = lines.findIndex((line) => line.startsWith('Current position'));
+  return start < 0 ? [] : lines.slice(start, end);
 }
 
 /** Stores `games` as mine, with `me` as my Lichess username. */

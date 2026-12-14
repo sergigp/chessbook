@@ -12,7 +12,7 @@ Playwright drives the built web app, served by the real server, through the gold
 | `navigation.spec.ts` | the four sidebar sections; old URLs land on the new ones                                                    |
 | `tree.spec.ts`       | trim a branch and rebuild it; practise the line selected in the tree                                        |
 | `settings.spec.ts`   | settings survive a reload; a repertoire exports as a PGN download                                           |
-| `train.spec.ts`      | sync games, browser Stockfish analyses them, fail a position (explanation), analyse another                 |
+| `train.spec.ts`      | sync games, browser Stockfish analyses them, a whole session: fail one (explanation), analyse, summary      |
 
 ## Running
 

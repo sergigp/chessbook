@@ -337,6 +337,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
                 onBackToGame={inVariation ? () => showStopped(backToGame(board)) : undefined}
                 moveList={
                   <MoveList
+                    layout="rows"
                     sans={game.sanMoves}
                     currentPly={shown.variationPly === 0 ? shown.ply : -1}
                     onSelectPly={showPly}

@@ -38,9 +38,14 @@ test('should review a Chess.com game with clocks, ratings and material and pract
   await expect(moments).toBeVisible({ timeout: 30_000 });
   const gameId = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1) ?? '');
   const analysis = (await (await request.get(`/api/games/${encodeURIComponent(gameId)}/analysis`)).json()) as {
-    result: { flagged: { bestUci: string }[] };
+    result: { flagged: { bestUci: string; classification: string }[] };
   };
-  const best = analysis.result.flagged[0]?.bestUci ?? '';
+  // the first row is the first of the worst severity, as the list groups them
+  const severities = ['blunder', 'mistake', 'inaccuracy'];
+  const [worst] = analysis.result.flagged.toSorted(
+    (a, b) => severities.indexOf(a.classification) - severities.indexOf(b.classification),
+  );
+  const best = worst?.bestUci ?? '';
   await moments.getByRole('button').first().click();
   await expect(page.getByRole('button', { name: /^Try .+ on the board$/ })).toBeVisible();
 
@@ -59,6 +64,15 @@ test('should review a Chess.com game with clocks, ratings and material and pract
   await page.getByRole('tab', { name: 'Moves' }).click();
   await expect(page).toHaveURL(/tab=moves/);
   await expect(page.getByTestId('move-time').first()).toBeVisible();
+  // one move number per line, White's moves in a column
+  const numbered = page.getByRole('list', { name: 'Moves' }).getByRole('listitem');
+  const firstMove = async (index: number) => {
+    const box = await numbered.nth(index).getByRole('button').first().boundingBox();
+    return { x: Math.round(box?.x ?? -1), y: Math.round(box?.y ?? -1) };
+  };
+  const [first, second] = [await firstMove(0), await firstMove(1)];
+  expect(second.y).toBeGreaterThan(first.y);
+  expect(second.x).toBe(first.x);
   await page.getByRole('tab', { name: 'Coach' }).click();
   await expect(page.getByText(/^at \d+/)).toBeVisible();
 });

@@ -40,7 +40,7 @@ export interface MoveListVariation {
 }
 
 /**
- * Inline numbered move list: `1. e4 e5 2. Nf3 ＿`, with the opening name above it.
+ * Numbered move list, inline (`1. e4 e5 2. Nf3 ＿`) or one move number per line, with the opening name above it.
  *
  * @example <MoveList sans={['e4', 'e5', 'Nf3']} currentPly={ply} onSelectPly={setPly} openingName="King's Knight Opening" />
  */
@@ -55,6 +55,7 @@ export function MoveList({
   annotations,
   times,
   variation,
+  layout = 'inline',
 }: MoveListProps) {
   const rows = toMoveRows(sans, { placeholder, startPly });
   const cell = (move: MoveCell | undefined) => {
@@ -132,13 +133,13 @@ export function MoveList({
       {rows.length === 0 ? (
         <p className={styles.empty}>Starting position</p>
       ) : (
-        <ol className={styles.moves} aria-label="Moves">
+        <ol className={styles.moves} data-layout={layout} aria-label="Moves">
           {rows.map((row, index) => (
             <Fragment key={row.moveNumber}>
               <li className={styles.row}>
                 <span className={styles.number}>{row.moveNumber}.</span>
-                {cell(row.white)}
-                {row.black && cell(row.black)}
+                <span className={styles.cell}>{cell(row.white)}</span>
+                {row.black && <span className={styles.cell}>{cell(row.black)}</span>}
               </li>
               {index === variationAt && line}
             </Fragment>

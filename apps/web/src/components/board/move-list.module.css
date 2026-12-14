@@ -44,6 +44,28 @@
   gap: 1px;
 }
 
+.cell {
+  display: contents;
+}
+
+/* one move number per line: number | White's move | Black's move */
+.moves[data-layout='rows'] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.moves[data-layout='rows'] .row {
+  display: grid;
+  grid-template-columns: 3.5ch minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--space-8);
+}
+
+.moves[data-layout='rows'] .cell {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
 .number {
   color: var(--text-faint);
   font-size: var(--text-sm);
@@ -121,6 +143,10 @@ button.move:hover {
   padding-left: var(--space-10);
   border-left: 2px solid var(--border);
   font-size: var(--text-sm);
+}
+
+.moves[data-layout='rows'] .variation {
+  flex-basis: auto;
 }
 
 .time {

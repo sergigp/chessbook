@@ -17,7 +17,7 @@
 - [x] Key moments grouped by severity: `KeyMoments` renders `keyMomentGroups(...)` as headed groups with counts.
       Tests: `should group my flagged moves by severity with the worst first`, `should leave out a severity without
     flagged moves`; logic: `should group moments by severity in game order`, `should leave out empty groups`.
-- [ ] Moves tab one move number per line: implement `MoveList`'s `layout: 'rows'` (a grid: number | White move + time
+- [x] Moves tab one move number per line: implement `MoveList`'s `layout: 'rows'` (a grid: number | White move + time
       | Black move + time; the variation row spans every column) and pass it from the game screen's Moves tab only.
       No unit test (layout); proven by the `game-review.spec.ts` step below and the Verification check.
 - [ ] Games table by colour: columns White, Black, Result, Accuracy, Opening, Date, Review via `gamePlayers` (the
@@ -33,9 +33,9 @@
 
 - [ ] `smoke-tests/specs/games.spec.ts`: assert the villain2 row by its players instead of the off-book wording, and
       no "My games" link in the game's side panel.
-- [ ] `smoke-tests/specs/game-analysis.spec.ts`: replace the "My moves" counts assertion with no "My moves" list and
+- [x] `smoke-tests/specs/game-analysis.spec.ts`: replace the "My moves" counts assertion with no "My moves" list and
       the Key moments heading.
-- [ ] `smoke-tests/specs/game-review.spec.ts`: on the Moves tab, assert the first two move-number rows are on
+- [x] `smoke-tests/specs/game-review.spec.ts`: on the Moves tab, assert the first two move-number rows are on
       different lines with their White moves left-aligned.
 
 ## Verification

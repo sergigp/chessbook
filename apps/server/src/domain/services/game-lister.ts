@@ -1,9 +1,11 @@
 import type { AnalysisListSummary } from '@chessbook/domain/games/analysis-list-summary';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
 import type { GameId } from '../games/game-id';
-import { isMyGame, myOutcome, opponentOf, type Game } from '../games/game';
+import { isMyGame, myOutcome, myRatingOf, opponentOf, type Game } from '../games/game';
 import { pliesOf } from '../games/game-plies';
 import { offBookOf } from '../games/game-review';
+import { plyClocksOf } from '../games/ply-clocks';
+import { pgnClockControl } from '../pgn/pgn-clocks';
 import { settingsOrDefaults } from '../settings/stored-settings';
 import type { GameRepository } from '../../infrastructure/repositories/sqlite-game-repository';
 import type { SettingsRepository } from '../../infrastructure/repositories/sqlite-settings-repository';
@@ -44,6 +46,9 @@ function toListItem(game: Game, openingBook: OpeningBook, analysis: AnalysisList
     mySide: game.mySide,
     opponent: opponent.name,
     opponentRating: opponent.rating,
+    myRating: myRatingOf(game),
+    clockControl: pgnClockControl(game.pgn),
+    clocks: plyClocksOf(game.pgn, plies.length),
     result: myOutcome(game),
     openingName: openingBook.nameAlong(plies.map((move) => move.epdAfter))?.name,
     moves: plies.map((move) => move.uci),

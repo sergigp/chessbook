@@ -189,6 +189,7 @@ describe('analysis in the game list', () => {
         listItem('black', 11, {
           mySide: 'black',
           opponentRating: 1500,
+          myRating: 1480,
           result: 'loss',
           analysis: { status: 'done', accuracy: 86.9, opponentAccuracy: 91, blunders: 0, mistakes: 1, inaccuracies: 4 },
         }),
@@ -230,6 +231,7 @@ function listItem(id: string, days: number, overrides: Partial<z.input<typeof Ga
     playedAt: daysAgo(days),
     mySide: 'white',
     opponent: 'rival',
+    myRating: 1500,
     opponentRating: 1480,
     result: 'win',
     moves: ['e2e4', 'e7e5', 'g1f3'],

@@ -1011,6 +1011,51 @@ describe('games routes', () => {
     expect(await response.json()).toEqual([listItem('a')]);
   });
 
+  it('should list my rating with the opponent rating', async () => {
+    const [item] = await listOne(listedGame('a', { whiteRating: 1209, blackRating: 1176 }));
+
+    expect(item).toEqual(listItem('a', { myRating: 1209, opponentRating: 1176 }));
+  });
+
+  it('should list the clock and time spent of every ply of both sides', async () => {
+    const pgn = clockedPgn('1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Bc4 {[%clk 0:09:50]}');
+
+    const [item] = await listOne(listedGame('a', { pgn }));
+
+    expect(item).toEqual(
+      listItem('a', {
+        clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+        clocks: [
+          { clock: 600, spent: 5 },
+          { clock: 598, spent: 7 },
+          { clock: 590, spent: 15 },
+        ],
+      }),
+    );
+  });
+
+  it('should list an empty clock where a move has no reading', async () => {
+    const pgn = clockedPgn(
+      '1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Bc4 2... Nc6 {[%clk 0:09:50]} 3. Qh5 {[%clk 0:09:40]}',
+    );
+
+    const [item] = await listOne(listedGame('a', { pgn }));
+
+    expect(item?.clocks).toEqual([
+      { clock: 600, spent: 5 },
+      { clock: 598, spent: 7 },
+      {},
+      { clock: 590, spent: 13 },
+      { clock: 580 },
+    ]);
+  });
+
+  it('should list no clocks for a game without clock readings', async () => {
+    const [item] = await listOne(listedGame('a'));
+
+    expect(item).toEqual(listItem('a'));
+  });
+
   it('should list no games if none is stored', async () => {
     const db = await testDatabase();
 
@@ -1276,6 +1321,23 @@ function listedGame(nativeId: string, overrides: Partial<Game> = {}): Game {
   };
 }
 
+async function listOne(game: Game) {
+  const db = await testDatabase();
+  await seedListedGames(db, [game]);
+  const lister = createGameLister({
+    games: createSqliteGameRepository(db),
+    settings: createSqliteSettingsRepository(db),
+    openingBook: fakeOpeningBook(),
+  });
+  const response = await gamesRouterWith(db, { lister }).request('/');
+  return GameListItem.array().parse(await response.json());
+}
+
+function clockedPgn(moves: string, termination?: string): string {
+  const headers = ['[White "me"]', '[Black "rival"]', '[TimeControl "600+5"]'];
+  return [...headers, ...(termination ? [`[Termination "${termination}"]`] : []), '', `${moves} *`, ''].join('\n');
+}
+
 function reviewOf(kind: 'mistake' | 'gap' | 'none', ply?: number, expectedUci?: string) {
   return GameReview.parse({ repertoireId: WHITE_REPERTOIRE, kind, ply, expectedUci });
 }
@@ -1288,6 +1350,7 @@ function listItem(nativeId: string, overrides: Partial<z.input<typeof GameListIt
     playedAt: '2026-11-10T10:00:00.000Z',
     mySide: 'white',
     opponent: 'rival',
+    myRating: 1200,
     result: 'win',
     moves: ['e2e4', 'e7e5', 'f1c4'],
     sanMoves: ['e4', 'e5', 'Bc4'],

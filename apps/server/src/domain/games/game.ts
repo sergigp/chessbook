@@ -70,7 +70,7 @@ export function opponentOf(game: Game): { readonly name: string; readonly rating
 }
 
 export function myRatingOf(game: Game): number | undefined {
-  return undefined;
+  return game.mySide === 'white' ? game.whiteRating : game.blackRating;
 }
 
 /** Whether the configured username of the game's source played it (on the side stored as mine). */

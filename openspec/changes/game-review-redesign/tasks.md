@@ -6,7 +6,7 @@
 
 ## Behaviour
 
-- [ ] The game list carries ratings, clocks and time control: `should list my rating with the opponent rating`, `should list the clock and time spent of every ply of both sides`, `should list an empty clock where a move has no reading`, `should list no clocks for a game without clock readings`.
+- [x] The game list carries ratings, clocks and time control: `should list my rating with the opponent rating`, `should list the clock and time spent of every ply of both sides`, `should list an empty clock where a move has no reading`, `should list no clocks for a game without clock readings`.
 - [ ] The game list says how the game ended: `should list how a chess.com game ended from its termination`, `should list a checkmate read from the final position`, `should list a decisive game without mate as a resignation`, `should list no ending for a draw of unknown kind`; with `game-ending.test.ts` (`should map every chess.com termination`, `should read lichess time forfeit and abandonment`, `should fall back to the final position for an unknown termination`).
 - [ ] Header and off-book box on the new layout (board column with bars, panel with header, graph, tabs, nav bar): `should show the opening, result, ending, time control, date and colour`, `should link to the game on its site`, `should go back to the list with its filters after switching tab`, `should show a mistake before it is played with both arrows and link to practise its line`, `should show a gap after the opponent move and build from there`, `should show the final position of a game that stayed in book without an off-book box`; with `game-header.test.ts`.
 - [ ] Page errors: `should say if the games cannot be loaded`, `should say the game was not found`.

@@ -68,8 +68,15 @@ export type ClockControl = z.infer<typeof ClockControl>;
 ```ts
 // packages/domain/src/games/game-ending.ts
 export const GameEnding = z.enum([
-  'checkmate', 'resignation', 'time', 'abandonment', 'stalemate',
-  'agreement', 'repetition', 'insufficient-material', 'fifty-move-rule',
+  'checkmate',
+  'resignation',
+  'time',
+  'abandonment',
+  'stalemate',
+  'agreement',
+  'repetition',
+  'insufficient-material',
+  'fifty-move-rule',
 ]);
 export type GameEnding = z.infer<typeof GameEnding>;
 ```
@@ -115,7 +122,10 @@ export interface PlayerClocks {
 }
 /** Clocks at `ply` game plies played: each side's after its latest move, else the base time. */
 export function playerClocks(
-  clocks: readonly PlyClock[] | undefined, control: ClockControl | undefined, ply: number, mySide: Side,
+  clocks: readonly PlyClock[] | undefined,
+  control: ClockControl | undefined,
+  ply: number,
+  mySide: Side,
 ): PlayerClocks;
 ```
 
@@ -188,7 +198,12 @@ export interface YourLineInput {
   readonly engineAvailable: boolean;
 }
 /** `43. Kg1 instead of 43. h5??` */
-export function yourLineTitle(moves: readonly Uci[], sans: readonly string[], analysed: readonly AnalysedMove[] | undefined, variation: GameVariation): string;
+export function yourLineTitle(
+  moves: readonly Uci[],
+  sans: readonly string[],
+  analysed: readonly AnalysedMove[] | undefined,
+  variation: GameVariation,
+): string;
 export function yourLineVerdict(input: YourLineInput): YourLineVerdict;
 ```
 
@@ -196,8 +211,11 @@ export function yourLineVerdict(input: YourLineInput): YourLineVerdict;
 // apps/web/src/lib/practice-attempt.ts
 /** The open key moment a move played on `board` attempts, unless already attempted or the move is the game's. */
 export function attemptedMoment(
-  board: GameBoardState, moves: readonly Uci[], played: readonly Uci[],
-  flagged: readonly FlaggedMove[], attempted: ReadonlySet<number>,
+  board: GameBoardState,
+  moves: readonly Uci[],
+  played: readonly Uci[],
+  flagged: readonly FlaggedMove[],
+  attempted: ReadonlySet<number>,
 ): FlaggedMove | undefined;
 ```
 
@@ -235,9 +253,16 @@ export function toggleFlag(board: GameBoardState, flag: FlaggedMove): GameBoardS
 
 ```ts
 // apps/web/src/hooks/use-autoplay.ts
-export interface Autoplay { readonly playing: boolean; toggle(): void; stop(): void }
+export interface Autoplay {
+  readonly playing: boolean;
+  toggle(): void;
+  stop(): void;
+}
 /** Steps `onNavigate(ply + 1)` every second until `maxPly`. */
-export function useAutoplay(path: { readonly ply: number; readonly maxPly: number }, onNavigate: (ply: number) => void): Autoplay;
+export function useAutoplay(
+  path: { readonly ply: number; readonly maxPly: number },
+  onNavigate: (ply: number) => void,
+): Autoplay;
 ```
 
 ```ts
@@ -248,7 +273,11 @@ export interface PracticeAttempt {
   readonly status: 'none' | 'pending' | 'saved' | { readonly error: string };
 }
 /** Grades the attempt once `yourLineVerdict` is graded and sends it with `useAnswerTrainPuzzle`. */
-export function usePracticeAttempt(game: GameListItem, flagged: readonly FlaggedMove[], verdict: YourLineVerdict | undefined): PracticeAttempt;
+export function usePracticeAttempt(
+  game: GameListItem,
+  flagged: readonly FlaggedMove[],
+  verdict: YourLineVerdict | undefined,
+): PracticeAttempt;
 ```
 
 ```ts
@@ -266,6 +295,7 @@ Removed: `apps/web/src/lib/move-verdict.ts`, `components/games/analysis-header.t
 `pgnClocks`, `moveClock` per ply), `gameEndingOf(game, plies.at(-1)?.epdAfter ?? START_EPD)` (→ `gameEnd(epd)`).
 
 **Page** — `GameScreen` → `useGames()` → `GameBoard({ game })`:
+
 - `useSearchParams()` → `gameTabOf(params.get('tab'))`; tab change → `setSearchParams({ tab }, { state })`.
 - `useGameAnalysisBoard(game.moves, view.startPly)` → `{ board, line, path, show, goTo, play }`; `flipped` local state.
 - `useStockfish(pickedEpd, { enabled: engineEnabled || board.variationPly > 0, multiPv: 3 })`.
@@ -299,18 +329,21 @@ moveTimes(game.clocks)`.
 ### 1. Through the entry point
 
 Behaviour: the game list carries ratings, clocks and time control (`apps/server/src/application/http/games.test.ts`)
+
 - `it('should list my rating with the opponent rating')` — both ratings in the item.
 - `it('should list the clock and time spent of every ply of both sides')` — the `600+5` scenario, whole `clocks`.
 - `it('should list an empty clock where a move has no reading')` — `{}` entry, next same-side ply without `spent`.
 - `it('should list no clocks for a game without clock readings')` — no `clocks`, no `clockControl`.
 
 Behaviour: the game list says how the game ended (`games.test.ts`)
+
 - `it('should list how a chess.com game ended from its termination')` — "won on time" → `time`.
 - `it('should list a checkmate read from the final position')` — Lichess "Normal" mate → `checkmate`.
 - `it('should list a decisive game without mate as a resignation')`.
 - `it('should list no ending for a draw of unknown kind')`.
 
 Behaviour: header and off-book box (`apps/web/src/screens/game-screen.test.tsx`)
+
 - `it('should show the opening, result, ending, time control, date and colour')`.
 - `it('should link to the game on its site')` — "Open on Lichess" href.
 - `it('should go back to the list with its filters after switching tab')`.
@@ -319,10 +352,12 @@ Behaviour: header and off-book box (`apps/web/src/screens/game-screen.test.tsx`)
 - `it('should show the final position of a game that stayed in book without an off-book box')`.
 
 Behaviour: page errors (`game-screen.test.tsx`)
+
 - `it('should say if the games cannot be loaded')`.
 - `it('should say the game was not found')`.
 
 Behaviour: player bars (`game-screen.test.tsx`)
+
 - `it('should show both players with their ratings')` — top opponent, bottom me; name only without rating.
 - `it('should show the clocks at the move shown and my time on it')`.
 - `it('should update the clocks when stepping through the game')`.
@@ -331,17 +366,20 @@ Behaviour: player bars (`game-screen.test.tsx`)
 - `it('should show no clock for a game without clocks')`.
 
 Behaviour: tabs (`game-screen.test.tsx`)
+
 - `it('should open on the Review tab')`.
 - `it('should keep the selected tab in the URL')` — click Moves → `tab=moves`, re-render keeps it.
 - `it('should open the Review tab for an unknown tab')`.
 - `it('should keep the eval graph on every tab')`.
 
 Behaviour: Review counts and analysis state (`game-screen.test.tsx`)
+
 - `it('should show my error counts and best moves')`.
 - `it('should ask to analyse an old game and show it once done')`.
 - `it('should say the analysis failed')`.
 
 Behaviour: coach summary in Review (`game-screen.test.tsx`)
+
 - `it('should show the coach summary with its bold moves and bullets')`.
 - `it('should show only the first paragraph of a long summary until read in full')`.
 - `it('should show a short summary whole')`.
@@ -350,6 +388,7 @@ Behaviour: coach summary in Review (`game-screen.test.tsx`)
 - `it('should say how to get the coach when the Claude CLI is missing and still list the key moments')`.
 
 Behaviour: key moments (`game-screen.test.tsx`)
+
 - `it('should list my flagged moves with the best move, evals and my clock')`.
 - `it('should show a mate in the evals of a key moment')`.
 - `it('should show the win drop if an evaluation is missing')`.
@@ -358,6 +397,7 @@ Behaviour: key moments (`game-screen.test.tsx`)
 - `it('should show the position after a flagged move when its dot is clicked')`.
 
 Behaviour: open key moment (`game-screen.test.tsx`)
+
 - `it('should show the position before the move with both arrows and its explanation')` — incl. "You played it in…".
 - `it('should show the facts and ask the coach to explain them')`.
 - `it('should collapse the summary and hide the off-book box while a moment is open')`.
@@ -366,9 +406,11 @@ Behaviour: open key moment (`game-screen.test.tsx`)
 - `it('should play the refutation as a variation')`.
 
 Behaviour: ask the coach from a moment (`game-screen.test.tsx`)
+
 - `it('should open the Coach tab at the position after the moment with the field focused')`.
 
 Behaviour: "Your line" card (`game-screen.test.tsx`)
+
 - `it('should compare my move with the game move once the engine has checked it')`.
 - `it('should say it is checking my move until the engine reaches depth 12')`.
 - `it('should run the engine for the line when it is switched off')`.
@@ -377,6 +419,7 @@ Behaviour: "Your line" card (`game-screen.test.tsx`)
 - `it('should name my move without the game move after the last move')`.
 
 Behaviour: practice attempt (`game-screen.test.tsx`)
+
 - `it('should record the best move tried at an open moment as practice')` — request body `{ puzzleId, grade: 'best' }`, "Counted as practice".
 - `it('should record a move graded by the engine once it is checked')`.
 - `it('should record only the first attempt at a moment')`.
@@ -385,17 +428,20 @@ Behaviour: practice attempt (`game-screen.test.tsx`)
 - `it('should say if the practice could not be saved')`.
 
 Behaviour: Moves tab (`game-screen.test.tsx`)
+
 - `it('should show my accuracy and the opponent on one line')`.
 - `it('should show the time spent on each move with a bar')`.
 - `it('should show no move times for a game without clocks')`.
 
 Behaviour: variation in the Moves tab's move list (`game-screen.test.tsx`) — kept, reached through the Moves tab
+
 - `it('should show the variation after the move it replaces')`.
 - `it('should show a variation move when clicked')`.
 - `it('should go back to the game and keep the variation listed')`.
 - `it('should keep the variation listed when a mistake is selected')`.
 
 Behaviour: engine lines in the Moves tab (`game-screen.test.tsx`)
+
 - `it('should show the eval bar, depth, engine name and three lines of the position shown')`.
 - `it('should analyse the new position when stepping into the variation')`.
 - `it('should keep analysing the position picked while a coach-text move is hovered')`.
@@ -404,11 +450,13 @@ Behaviour: engine lines in the Moves tab (`game-screen.test.tsx`)
 - `it('should colour the score of each line by the side ahead')`.
 
 Behaviour: engine switch (`game-screen.test.tsx`)
+
 - `it('should hide the engine when switched off and remember it on reload')`.
 - `it("should not say the engine can't run when switched off")`.
 - `it('should say when the engine cannot run')`.
 
 Behaviour: stepping through the game (`game-screen.test.tsx`) — kept, with the nav bar's buttons
+
 - `it('should step through the game with the arrow keys and the move buttons')`.
 - `it('should step out of the variation to the game')`.
 - `it("should jump to the game's start and the variation's end with Home and End")`.
@@ -416,11 +464,13 @@ Behaviour: stepping through the game (`game-screen.test.tsx`) — kept, with the
 - `it('should disable the move buttons at the ends')`.
 
 Behaviour: play and flip (`game-screen.test.tsx`)
+
 - `it('should play the game one move per second until paused')` — fake timers.
 - `it('should stop playing when navigating or at the last move')`.
 - `it('should flip the board and swap the player bars')`.
 
 Behaviour: Coach tab (`game-screen.test.tsx`)
+
 - `it('should ask about the position shown and show the answer')`.
 - `it('should name the game move asked about from a variation')`.
 - `it('should send a suggested question')`.

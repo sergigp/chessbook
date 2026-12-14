@@ -43,9 +43,9 @@ and `clocks`: one entry per ply `{clock, spent}` in seconds for both sides, abse
 #### Scenario: Clocks of both sides
 
 - **WHEN** the PGN of a `TimeControl "600+5"` game reads `1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Nf3
-  {[%clk 0:09:50]}`
+{[%clk 0:09:50]}`
 - **THEN** `clockControl` is `{baseSeconds: 600, incrementSeconds: 5}` and `clocks` is `[{clock: 600, spent: 5},
-  {clock: 598, spent: 7}, {clock: 590, spent: 15}]`
+{clock: 598, spent: 7}, {clock: 590, spent: 15}]`
 
 #### Scenario: Clock reading missing on one move
 
@@ -223,8 +223,7 @@ There is no action to write a finished summary again. While a key moment is open
 
 The Coach tab SHALL show the stored conversation, each question prefixed with the position it was asked at, suggested
 questions, a question field and a send button; a question is asked about the game ply shown on the board, or, while a
-variation position is shown, about the game ply the variation starts from; the field shows the move asked about ("at
-43. h5", "at the start"); the answer is shown as Markdown, "Thinking…" while waiting and an error message when the
+variation position is shown, about the game ply the variation starts from; the field shows the move asked about ("at 43. h5", "at the start"); the answer is shown as Markdown, "Thinking…" while waiting and an error message when the
 coach fails. With the coach unavailable the tab shows why instead.
 
 #### Scenario: Ask about the selected mistake

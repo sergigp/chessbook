@@ -16,5 +16,11 @@ export function playerClocks(
   ply: number,
   mySide: Side,
 ): PlayerClocks {
-  return {};
+  if (!clocks) return {};
+  const played = clocks.slice(0, ply);
+  const latest = (parity: number) =>
+    played.findLast((reading, index) => index % 2 === parity && reading.clock !== undefined)?.clock ??
+    control?.baseSeconds;
+  const lastIsMine = ply > 0 && (ply - 1) % 2 === (mySide === 'white' ? 0 : 1);
+  return { white: latest(0), black: latest(1), mySpent: lastIsMine ? played[ply - 1]?.spent : undefined };
 }

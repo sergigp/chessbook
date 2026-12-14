@@ -10,5 +10,7 @@ export function attemptedMoment(
   flagged: readonly FlaggedMove[],
   attempted: ReadonlySet<number>,
 ): FlaggedMove | undefined {
-  return undefined;
+  const { ply, variationPly, selected } = board;
+  if (ply !== selected || variationPly > 0 || attempted.has(ply) || played[0] === moves[ply]) return undefined;
+  return flagged.find((flag) => flag.ply === ply);
 }

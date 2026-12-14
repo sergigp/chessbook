@@ -5,5 +5,5 @@ export type GameTab = z.infer<typeof GameTab>;
 
 /** review for a missing or unknown value */
 export function gameTabOf(param: string | null): GameTab {
-  return 'review';
+  return GameTab.safeParse(param).data ?? 'review';
 }

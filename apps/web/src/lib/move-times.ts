@@ -1,4 +1,5 @@
 import type { PlyClock } from '@chessbook/domain/games/ply-clock';
+import { formatSpent } from './clock-format';
 
 export interface MoveTime {
   /** `22s` */
@@ -8,5 +9,8 @@ export interface MoveTime {
 }
 
 export function moveTimes(clocks: readonly PlyClock[] | undefined): (MoveTime | undefined)[] {
-  return [];
+  const longest = Math.max(0, ...(clocks ?? []).map(({ spent }) => spent ?? 0));
+  return (clocks ?? []).map(({ spent }) =>
+    spent === undefined ? undefined : { label: formatSpent(spent), share: longest === 0 ? 0 : spent / longest },
+  );
 }

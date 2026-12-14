@@ -1,6 +1,7 @@
 import { moveNumberLabel } from '@chessbook/domain/chess/move-number';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { GameAnalysisResult } from '@chessbook/domain/games/game-analysis-result';
+import type { MoveClassification } from '@chessbook/domain/games/move-classification';
 import type { PlyClock } from '@chessbook/domain/games/ply-clock';
 import { winDrop } from '@chessbook/domain/games/win-drop';
 import { CLASSIFICATION_GLYPHS } from './analysis-labels';
@@ -23,6 +24,15 @@ export interface KeyMoment {
   readonly played?: string | undefined;
 }
 
+export interface KeyMomentGroup {
+  /** blunder | mistake | inaccuracy */
+  readonly classification: MoveClassification;
+  /** `Blunders` */
+  readonly title: string;
+  /** game order */
+  readonly moments: readonly KeyMoment[];
+}
+
 export function keyMoments(result: GameAnalysisResult, clocks: readonly PlyClock[] | undefined): KeyMoment[] {
   return result.flagged.map((flag) => {
     const { clock, spent } = clocks?.[flag.ply] ?? {};
@@ -37,6 +47,11 @@ export function keyMoments(result: GameAnalysisResult, clocks: readonly PlyClock
       played: playedNote(spent === undefined ? undefined : formatSpent(spent), left),
     };
   });
+}
+
+/** Blunders, then mistakes, then inaccuracies; empty groups left out. */
+export function keyMomentGroups(moments: readonly KeyMoment[]): KeyMomentGroup[] {
+  return [];
 }
 
 function evalsOf(flag: FlaggedMove, { positions }: GameAnalysisResult): string {

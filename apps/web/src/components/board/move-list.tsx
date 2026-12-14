@@ -26,6 +26,8 @@ export interface MoveListProps {
   readonly times?: readonly (MoveTime | undefined)[] | undefined;
   /** moves played off the line, shown after the move they replace */
   readonly variation?: MoveListVariation | undefined;
+  /** `rows`: one move number per line, White's and Black's moves in columns; default `inline` */
+  readonly layout?: 'inline' | 'rows';
 }
 
 export interface MoveListVariation {

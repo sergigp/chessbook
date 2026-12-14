@@ -1,6 +1,6 @@
 ## Walking skeleton
 
-- [ ] Create `keyMomentGroups`/`KeyMomentGroup` in `apps/web/src/lib/key-moments.ts` and `gamePlayers`/`GamePlayer` in
+- [x] Create `keyMomentGroups`/`KeyMomentGroup` in `apps/web/src/lib/key-moments.ts` and `gamePlayers`/`GamePlayer` in
       `apps/web/src/lib/game-players.ts` with trivial bodies (`[]`; both players `{ name: '', me: false }`), and an
       optional `layout?: 'inline' | 'rows'` prop on `MoveList` (default `'inline'`, ignored for now). Nothing calls
       them yet; `pnpm check` is green.

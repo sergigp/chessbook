@@ -15,7 +15,7 @@ import styles from '../components/games/games.module.css';
 
 const PAGE = 20;
 
-/** `/games?filter=&side=`: every synced game and where it left the repertoire. */
+/** `/games?filter=&side=`: every synced game, filtered by where it left the repertoire. */
 export function GamesScreen() {
   const { settings, loaded } = useSettings();
   const games = useGames();
@@ -87,7 +87,7 @@ export function GamesScreen() {
         <p className={styles.hint}>No games match these filters.</p>
       ) : (
         <>
-          <GamesTable games={matching.slice(0, shown)} />
+          <GamesTable games={matching.slice(0, shown)} usernames={settings} />
           <div className={styles.more}>
             <span className={styles.hint}>
               Showing {Math.min(shown, matching.length)} of {matching.length}

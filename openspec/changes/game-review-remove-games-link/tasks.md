@@ -20,7 +20,7 @@
 - [x] Moves tab one move number per line: implement `MoveList`'s `layout: 'rows'` (a grid: number | White move + time
       | Black move + time; the variation row spans every column) and pass it from the game screen's Moves tab only.
       No unit test (layout); proven by the `game-review.spec.ts` step below and the Verification check.
-- [ ] Games table by colour: columns White, Black, Result, Accuracy, Opening, Date, Review via `gamePlayers` (the
+- [x] Games table by colour: columns White, Black, Result, Accuracy, Opening, Date, Review via `gamePlayers` (the
       screen passes the settings' usernames); remove the off-book column. Tests: `should list every game with both
     players, result, accuracy, opening and date`, `should name me with my username on the game's site`, `should name
     me You without a username for the game's site`, updated `should open a game page by clicking anywhere on its
@@ -31,7 +31,7 @@
 
 ## End to end
 
-- [ ] `smoke-tests/specs/games.spec.ts`: assert the villain2 row by its players instead of the off-book wording, and
+- [x] `smoke-tests/specs/games.spec.ts`: assert the villain2 row by its players instead of the off-book wording, and
       no "My games" link in the game's side panel.
 - [x] `smoke-tests/specs/game-analysis.spec.ts`: replace the "My moves" counts assertion with no "My moves" list and
       the Key moments heading.

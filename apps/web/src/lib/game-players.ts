@@ -13,5 +13,8 @@ export function gamePlayers(
   game: Pick<GameListItem, 'source' | 'mySide' | 'opponent' | 'opponentRating' | 'myRating'>,
   usernames: Pick<Settings, 'lichessUsername' | 'chesscomUsername'>,
 ): Record<Side, GamePlayer> {
-  return { white: { name: '', me: false }, black: { name: '', me: false } };
+  const username = game.source === 'lichess' ? usernames.lichessUsername : usernames.chesscomUsername;
+  const mine = { name: username ?? 'You', rating: game.myRating, me: true };
+  const theirs = { name: game.opponent, rating: game.opponentRating, me: false };
+  return game.mySide === 'white' ? { white: mine, black: theirs } : { white: theirs, black: mine };
 }

@@ -20,12 +20,15 @@ test('should sync games, filter those that left the repertoire and review one', 
   await page.getByRole('button', { name: 'Left repertoire 2' }).click();
   // wait for the filter: before it applies two games are against villain2
   await expect(page.getByRole('row').filter({ hasText: 'villain2' })).toHaveCount(1);
-  await expect(page.getByRole('row').filter({ hasText: 'villain2' })).toContainText('repertoire says e4');
+  const villain = page.getByRole('row').filter({ hasText: 'villain2' });
+  await expect(villain).toContainText(username);
+  await expect(villain).toContainText('villain2');
   // anywhere on the row opens the game: here the opponent's cell
   await page.getByRole('row').filter({ hasText: 'rival1' }).getByRole('cell').first().click();
 
   await expect(page.getByText(/You played 3\.Bb5, repertoire says Bc4/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Practice line' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'My games' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open on Lichess' })).toHaveAttribute(
     'href',
     'https://lichess.org/hero0001',

@@ -26,7 +26,7 @@
     me You without a username for the game's site`, updated `should open a game page by clicking anywhere on its
     row`; logic: `should put me on my side with my Lichess username`, `should use my Chess.com username on a
     Chess.com game`, `should name me You without a username for the site`.
-- [ ] My games page width: remove the `max-width` of the games page frame in `games.module.css` (Games and Train
+- [x] My games page width: remove the `max-width` of the games page frame in `games.module.css` (Games and Train
       tabs). No unit test (layout); proven by the Verification check.
 
 ## End to end

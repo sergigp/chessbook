@@ -10,5 +10,5 @@
 
 ## Verification
 
-- [ ] Run `scripts/run-tests.sh --all`, `pnpm build`, `scripts/run-tests.sh --lint` and `scripts/run-tests.sh --e2e`; all green.
-- [ ] Against the isolated app (CLAUDE.md "Running the real app isolated", stubs, temp database): set the Lichess username to a `hero-…` copy, `POST /api/games/sync`, wait until `GET /api/games/:gameId/analysis` is `done`; assert both accuracies equal `gameAccuracy` of the returned `positions[].winWhite` within 0.3 (stored win % is rounded), and that `GET /api/games` items show the same values. Record the plain mean of the returned move accuracies next to them for the evidence table.
+- [x] Run `scripts/run-tests.sh --all`, `pnpm build`, `scripts/run-tests.sh --lint` and `scripts/run-tests.sh --e2e`; all green.
+- [x] Against the isolated app (CLAUDE.md "Running the real app isolated", stubs, temp database): set the Lichess username to a `hero-…` copy, `POST /api/games/sync`, wait until `GET /api/games/:gameId/analysis` is `done`; assert both accuracies equal `gameAccuracy` of the returned `positions[].winWhite` within 0.3 (stored win % is rounded), and that `GET /api/games` items show the same values. Record the plain mean of the returned move accuracies next to them for the evidence table.

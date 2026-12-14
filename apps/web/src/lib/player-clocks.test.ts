@@ -24,4 +24,16 @@ describe('playerClocks', () => {
   it('should give no clocks without readings', () => {
     expect(playerClocks(undefined, CONTROL, 2, 'white')).toEqual({});
   });
+
+  it('should skip a move without a reading', () => {
+    expect(playerClocks([...CLOCKS, {}, {}], CONTROL, 5, 'black')).toEqual({ white: 590, black: 598 });
+  });
+
+  it('should give my time spent as Black after my move', () => {
+    expect(playerClocks(CLOCKS, CONTROL, 2, 'black')).toEqual({ white: 599, black: 598, mySpent: 2 });
+  });
+
+  it('should give no clock before a move without a clock control', () => {
+    expect(playerClocks([{}], undefined, 1, 'black')).toEqual({});
+  });
 });

@@ -42,6 +42,17 @@ describe('GameScreen header and off-book box', () => {
     expect(within(screen.getByRole('main')).queryByRole('link', { name: 'My games' })).toBeNull();
   });
 
+  it('should go back to the list with its filters after switching tab', async () => {
+    await openGame(aGameListItem(), routes.games({ kind: 'mistake' }));
+    await current!.user.click(await screen.findByRole('link', { name: 'Review' }));
+    await openTab('Moves');
+    await openTab('Review');
+
+    await current!.back();
+
+    expect(`${current!.location().pathname}${current!.location().search}`).toBe(routes.games({ kind: 'mistake' }));
+  });
+
   it('should show a mistake before it is played with both arrows and link to practise its line', async () => {
     await openGame(aGameListItem());
 

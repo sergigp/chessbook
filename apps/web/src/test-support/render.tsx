@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderResult } from '@testing-library/react';
+import { act, render, type RenderResult } from '@testing-library/react';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import {
@@ -66,7 +66,12 @@ export function renderScreen(element: ReactElement, options: RenderScreenOptions
  *
  * @example renderApp('/foo'); expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeDefined();
  */
-export function renderApp(route = '/'): RenderedScreen {
+export interface RenderedApp extends RenderedScreen {
+  /** the browser's back button */
+  back(): Promise<void>;
+}
+
+export function renderApp(route = '/'): RenderedApp {
   const queryClient = testQueryClient();
   const router = createMemoryRouter(appRoutes, { initialEntries: [route] });
   const view = render(
@@ -74,7 +79,13 @@ export function renderApp(route = '/'): RenderedScreen {
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { ...view, user: userEvent.setup(), queryClient, location: () => router.state.location };
+  return {
+    ...view,
+    user: userEvent.setup(),
+    queryClient,
+    location: () => router.state.location,
+    back: () => act(() => router.navigate(-1)),
+  };
 }
 
 function Providers({ client, children }: { readonly client: QueryClient; readonly children: ReactNode }) {

@@ -73,6 +73,9 @@ test('should review a Chess.com game with clocks, ratings and material and pract
   const [first, second] = [await firstMove(0), await firstMove(1)];
   expect(second.y).toBeGreaterThan(first.y);
   expect(second.x).toBe(first.x);
+  // a two-digit move number keeps its White move in the same column
+  expect(await numbered.count()).toBeGreaterThanOrEqual(10);
+  expect((await firstMove(9)).x).toBe(first.x);
   await page.getByRole('tab', { name: 'Coach' }).click();
   await expect(page.getByText(/^at \d+/)).toBeVisible();
 });

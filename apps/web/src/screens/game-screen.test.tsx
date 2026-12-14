@@ -624,7 +624,8 @@ describe('GameScreen your line', () => {
 
     await playOwn('e5', 'd4');
 
-    const text = (await yourLine()).textContent;
+    await waitFor(() => expect(lineButtons(card)).toEqual(['0.00 3.♘f3']));
+    const text = card.textContent;
     expect([
       text.includes('Mistake. Drops to −2.5; the game move dropped to −1.2.'),
       text.includes('Checking'),

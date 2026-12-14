@@ -2,8 +2,10 @@ import { moveNumberLabel } from '@chessbook/domain/chess/move-number';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { MistakeFacts } from '@chessbook/domain/games/mistake-facts';
 import type { MoveClassification } from '@chessbook/domain/games/move-classification';
+import type { PositionScore } from '@chessbook/domain/games/position-score';
 import { round1 } from '@chessbook/domain/games/round1';
 import { winDrop } from '@chessbook/domain/games/win-drop';
+import { formatPawns } from './engine-score';
 
 export const CLASSIFICATION_GLYPHS: Partial<Record<MoveClassification, string>> = {
   inaccuracy: '?!',
@@ -32,9 +34,15 @@ export function pieceOfSan(san: string): string {
   return PIECES[san[0] ?? ''] ?? 'Pawn';
 }
 
-/** `blunder −18.3` */
-export function flaggedLabel(flag: FlaggedMove): string {
-  return `${flag.classification} −${winDrop(flag).toFixed(1)}`;
+/**
+ * `blunder +0.8 → −2.3`: the evaluation (White's point of view) before and after the move, from the analysis's
+ * positions; `blunder −18.3`, the win-% drop, when either position has no score.
+ */
+export function flaggedLabel(flag: FlaggedMove, positions: readonly PositionScore[]): string {
+  const before = positions[flag.ply]?.score;
+  const after = positions[flag.ply + 1]?.score;
+  if (!before || !after) return `${flag.classification} −${winDrop(flag).toFixed(1)}`;
+  return `${flag.classification} ${formatPawns(before)} → ${formatPawns(after)}`;
 }
 
 /** `91%`, `91.5%` */

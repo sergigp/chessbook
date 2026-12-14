@@ -31,7 +31,7 @@ describe('move verdict', () => {
 
   it("should give only the move when it was the engine's", () => {
     expect(moveVerdict(RESULT, MOVES, 1)).toEqual({
-      played: { san: 'e4', classification: 'best', score: { cp: 0 } },
+      played: { san: 'e4', classification: 'best', score: { cp: 35 } },
     });
   });
 

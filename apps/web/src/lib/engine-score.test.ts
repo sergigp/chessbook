@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatEval, formatScore, recordableScore, whiteShare } from './engine-score';
+import { formatEval, formatPawns, formatScore, recordableScore, whiteShare } from './engine-score';
 
 describe('formatScore', () => {
   it('should format centipawns as signed pawns', () => {
@@ -18,6 +18,20 @@ describe('formatScore', () => {
 
   it('should show a dash if the score is unknown', () => {
     expect(formatScore({})).toEqual('–');
+  });
+});
+
+describe('formatPawns', () => {
+  it('should format centipawns as signed pawns with one decimal', () => {
+    expect([80, -230, 0, -4, 1234].map((cp) => formatPawns({ cp }))).toEqual(['+0.8', '−2.3', '0.0', '0.0', '+12.3']);
+  });
+
+  it('should format mates', () => {
+    expect([formatPawns({ mate: 3 }), formatPawns({ mate: -2 })]).toEqual(['M3', '−M2']);
+  });
+
+  it('should show a dash if the score is unknown', () => {
+    expect(formatPawns({})).toEqual('–');
   });
 });
 

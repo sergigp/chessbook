@@ -28,10 +28,29 @@ describe('analysis labels', () => {
     ]);
   });
 
-  it('should label a flagged move with its win % drop', () => {
-    const flag = { classification: 'blunder', winBefore: 52.4, winAfter: 34.1 } as Parameters<typeof flaggedLabel>[0];
+  it('should label a flagged move with the evaluation before and after it', () => {
+    const flag = { ply: 1, classification: 'blunder', winBefore: 52.4, winAfter: 34.1 } as Parameters<
+      typeof flaggedLabel
+    >[0];
+    const at = (score: { cp: number } | { mate: number }) => ({ score, winWhite: 50 });
 
-    expect(flaggedLabel(flag)).toBe('blunder −18.3');
+    expect([
+      flaggedLabel(flag, [at({ cp: 20 }), at({ cp: 80 }), at({ cp: -230 })]),
+      flaggedLabel(flag, [at({ cp: 20 }), at({ cp: 120 }), at({ mate: -2 })]),
+    ]).toEqual(['blunder +0.8 → −2.3', 'blunder +1.2 → −M2']);
+  });
+
+  it('should label a flagged move with its win % drop when a position has no score', () => {
+    const flag = { ply: 1, classification: 'blunder', winBefore: 52.4, winAfter: 34.1 } as Parameters<
+      typeof flaggedLabel
+    >[0];
+
+    expect(
+      flaggedLabel(flag, [
+        { score: { cp: 20 }, winWhite: 50 },
+        { score: { cp: 80 }, winWhite: 55 },
+      ]),
+    ).toBe('blunder −18.3');
   });
 
   it('should format accuracies and counts', () => {

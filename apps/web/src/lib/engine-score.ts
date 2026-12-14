@@ -28,6 +28,15 @@ export function recordableScore(score: EngineScore): { cp: number } | { mate: nu
   return undefined;
 }
 
+/** `+0.8`, `−2.3`, `0.0`, `M3`, `−M2` (typographic minus); `–` when unknown. */
+export function formatPawns(score: EngineScore): string {
+  if (score.mate !== undefined) return score.mate < 0 ? `−M${Math.abs(score.mate)}` : `M${score.mate}`;
+  if (score.cp === undefined) return '–';
+  const pawns = Math.round(score.cp / 10) / 10;
+  if (pawns === 0) return '0.0';
+  return `${pawns > 0 ? '+' : '−'}${Math.abs(pawns).toFixed(1)}`;
+}
+
 /** Engine score from White's point of view in pawns with one decimal: `+0.3`, `-1.2`, `0.0`, `#3`, `#-2`. */
 export function formatEval(score: EngineScore | undefined): string {
   if (!score) return '—';

@@ -2,7 +2,7 @@
 
 ## Walking skeleton
 
-- [ ] In `apps/server/src/domain/analysis/accuracy.ts` add `SideAccuracies` and `gameAccuracy(whiteWins, firstMover)` returning the plain mean per side for now (the old behaviour, 100 without moves), call it from `analyseGame` in `game-analyser.ts` with White's unrounded win % of every sweep and the first mover, remove `sideAccuracy`/`accuracyOf` and the mean test; bump `ANALYSIS_VERSION` to 2 and replace literal `version: 1` meant as "current" in tests with `ANALYSIS_VERSION`. Done when `pnpm check` is green.
+- [x] In `apps/server/src/domain/analysis/accuracy.ts` add `SideAccuracies` and `gameAccuracy(whiteWins, firstMover)` returning the plain mean per side for now (the old behaviour, 100 without moves), call it from `analyseGame` in `game-analyser.ts` with White's unrounded win % of every sweep and the first mover, remove `sideAccuracy`/`accuracyOf` and the mean test; bump `ANALYSIS_VERSION` to 2 and replace literal `version: 1` meant as "current" in tests with `ANALYSIS_VERSION`. Done when `pnpm check` is green.
 
 ## Behaviour
 

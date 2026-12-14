@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { moveAccuracy, sideAccuracy } from './accuracy';
+import { moveAccuracy } from './accuracy';
 
 describe('accuracy', () => {
   it('should be 100 for a move that keeps the win %', () => {
@@ -23,9 +23,5 @@ describe('accuracy', () => {
         },
       ),
     );
-  });
-
-  it('should average a side and default to 100', () => {
-    expect([sideAccuracy([100, 80, 91.5]), sideAccuracy([])]).toEqual([90.5, 100]);
   });
 });

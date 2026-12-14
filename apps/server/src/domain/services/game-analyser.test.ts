@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toEpd } from '@chessbook/domain/chess/position';
 import { DEFAULT_SETTINGS } from '@chessbook/domain/settings/settings';
+import { ANALYSIS_VERSION } from '../analysis/analysis-version';
 import { GameId } from '../games/game-id';
 import type { AnalysisEngine } from '../../infrastructure/repositories/uci-analysis-engine';
 import { createSqliteGameAnalysisRepository } from '../../infrastructure/repositories/sqlite-game-analysis-repository';
@@ -154,7 +155,7 @@ describe('game analyser', () => {
 
     expect(await createSqliteGameAnalysisRepository(db).find(GAME)).toEqual({
       gameId: GAME,
-      version: 1,
+      version: ANALYSIS_VERSION,
       status: 'done',
       updatedAt: NOW,
       result: {
@@ -181,7 +182,7 @@ describe('game analyser', () => {
     expect(failureOf(result)).toEqual({ _tag: 'EngineFailure', message: 'engine exited' });
     expect(await createSqliteGameAnalysisRepository(db).find(GAME)).toEqual({
       gameId: GAME,
-      version: 1,
+      version: ANALYSIS_VERSION,
       status: 'failed',
       updatedAt: NOW,
       error: 'engine exited',
@@ -263,7 +264,7 @@ describe('game analyser', () => {
     expect(failureOf(result)).toEqual({ _tag: 'EngineFailure', message: error });
     expect(await createSqliteGameAnalysisRepository(db).find(GAME)).toEqual({
       gameId: GAME,
-      version: 1,
+      version: ANALYSIS_VERSION,
       status: 'failed',
       updatedAt: NOW,
       error,
@@ -289,7 +290,7 @@ describe('game analyser', () => {
     expect(failureOf(result)).toEqual({ _tag: 'EngineFailure', message: 'engine exited' });
     expect(await createSqliteGameAnalysisRepository(db).find(GAME)).toEqual({
       gameId: GAME,
-      version: 1,
+      version: ANALYSIS_VERSION,
       status: 'failed',
       updatedAt: NOW,
       error: 'engine exited',
@@ -509,7 +510,7 @@ describe('game analyser', () => {
 
     expect(await createSqliteGameAnalysisRepository(db).find(GAME)).toEqual({
       gameId: GAME,
-      version: 1,
+      version: ANALYSIS_VERSION,
       status: 'failed',
       updatedAt: NOW,
       error: 'engine pipe closed',

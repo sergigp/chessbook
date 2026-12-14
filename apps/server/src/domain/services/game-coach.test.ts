@@ -592,7 +592,7 @@ async function seedAnalysedGame(
   });
   await createSqliteGameAnalysisRepository(db).save({
     gameId: GAME,
-    version: 1,
+    version: ANALYSIS_VERSION,
     status: 'done',
     updatedAt: NOW,
     result: anAnalysisResult({

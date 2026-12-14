@@ -1,5 +1,5 @@
 /** Bump when a formula, threshold or depth default changes: stored analyses of another version are redone. */
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;
 
 /** Games played this recently are analysed without being asked. */
 export const ANALYSIS_BACKLOG_DAYS = 60;

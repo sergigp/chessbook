@@ -13,7 +13,7 @@ import type { PositionScore } from '@chessbook/domain/games/position-score';
 import { isFlagged, type MoveClassification } from '@chessbook/domain/games/move-classification';
 import type { Evaluation } from '@chessbook/domain/explorer/evaluation';
 import type { Settings } from '@chessbook/domain/settings/settings';
-import { moveAccuracy, sideAccuracy } from '../analysis/accuracy';
+import { gameAccuracy, moveAccuracy } from '../analysis/accuracy';
 import { ANALYSIS_VERSION } from '../analysis/analysis-version';
 import { classify, thresholdsBySide, type Thresholds } from '../analysis/classification';
 import type { EngineAnalysis, EngineLine } from '../analysis/engine-analysis';
@@ -121,7 +121,7 @@ async function analyseGame(
     return Result.ok({
       depth: deps.depth,
       engine: deps.engine.kind,
-      accuracy: { white: accuracyOf(plies, verdicts, 'white'), black: accuracyOf(plies, verdicts, 'black') },
+      accuracy: gameAccuracy(sweeps.map(whiteWinOf), plies[0]?.side ?? 'white'),
       counts: { white: countsOf(plies, verdicts, 'white'), black: countsOf(plies, verdicts, 'black') },
       positions: sweeps.map(positionScore),
       moves: analysedMoves(game, plies, verdicts),
@@ -167,10 +167,6 @@ function analysedMoves(game: Game, plies: readonly PlayedMove[], verdicts: reado
 
 function sideVerdicts(plies: readonly PlayedMove[], verdicts: readonly MoveVerdict[], side: Side): MoveVerdict[] {
   return verdicts.filter((_, index) => plies[index]?.side === side);
-}
-
-function accuracyOf(plies: readonly PlayedMove[], verdicts: readonly MoveVerdict[], side: Side): number {
-  return sideAccuracy(sideVerdicts(plies, verdicts, side).map((verdict) => verdict.accuracy));
 }
 
 /** Runs `step` over `items` one at a time, stopping at the first error. */
@@ -302,9 +298,14 @@ function countsOf(plies: readonly PlayedMove[], verdicts: readonly MoveVerdict[]
   return { blunders: count('blunder'), mistakes: count('mistake'), inaccuracies: count('inaccuracy') };
 }
 
+/** White's win % at the swept position, unrounded. */
+function whiteWinOf(sweep: Sweep): number {
+  return sideToMove(sweep.epd) === 'white' ? sweep.win : 100 - sweep.win;
+}
+
 function positionScore(sweep: Sweep): PositionScore {
   const toMove = sideToMove(sweep.epd);
-  const winWhite = round1(toMove === 'white' ? sweep.win : 100 - sweep.win);
+  const winWhite = round1(whiteWinOf(sweep));
   const best = sweep.line?.pv[0];
   return {
     score: whiteScore(sweep.score, toMove),

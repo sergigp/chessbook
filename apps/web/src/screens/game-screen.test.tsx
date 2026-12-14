@@ -597,6 +597,27 @@ describe('GameScreen practice attempt', () => {
     expect([answers(api).length, screen.queryByText('Counted as practice')]).toEqual([1, null]);
   });
 
+  it('should not show the practice of an earlier moment for a move still being checked', async () => {
+    const api = await openGame(aGameListItem({ offBook: undefined }), routes.game('lichess:g1'), twoMoments());
+    await current!.user.click(await moment(/2\. Bc4/));
+    await waitFor(() => expect(squaresHeld('c4', 'f1')).toEqual(['f1']));
+    await playOwn('g1', 'f3');
+    await screen.findByText('Counted as practice');
+    await press('Back to game');
+    await current!.user.click(await moment(/1\. e4/));
+    await waitFor(() => expect(squaresHeld('e2', 'e4', 'f1')).toEqual(['e2', 'f1']));
+
+    await playOwn('g1', 'f3');
+    const card = await yourLine();
+    await waitFor(() => expect(within(card).getByRole('heading').textContent).toBe('1. Nf3 instead of 1. e4?'));
+
+    expect([
+      answers(api),
+      card.textContent.includes('Checking your move…'),
+      screen.queryByText('Counted as practice'),
+    ]).toEqual([[{ puzzleId: epdAfter('1.e4 e5'), grade: 'best' }], true, null]);
+  });
+
   it('should not record a move played without an open moment', async () => {
     const api = await openGame(aGameListItem(), routes.game('lichess:g1'), aGameAnalysis());
     await screen.findByRole('list', { name: 'Key moments' });
@@ -1537,6 +1558,34 @@ function opponentMistake() {
     result: {
       ...result!,
       moves: result!.moves.map((move, index) => (index === 1 ? { ...move, classification: 'mistake' } : move)),
+    },
+  });
+}
+
+/** `scoredAnalysis()` where 1.e4 is a key moment too (best d4). */
+function twoMoments() {
+  const { result } = scoredAnalysis();
+  const bc4 = result!.flagged[0]!;
+  const e4 = {
+    ...bc4,
+    ply: 0,
+    san: 'e4',
+    uci: 'e2e4' as Uci,
+    classification: 'mistake' as const,
+    winBefore: 60,
+    winAfter: 52,
+    bestSan: 'd4',
+    bestUci: 'd2d4' as Uci,
+    facts: { ...bc4.facts, bestLine: ['d4'], refutation: [] },
+  };
+  return aGameAnalysis({
+    result: {
+      ...result!,
+      positions: result!.positions.map((position, index) =>
+        index === 0 ? { ...position, bestUci: 'd2d4' as Uci } : position,
+      ),
+      moves: result!.moves.map((move, index) => (index === 0 ? { ...move, classification: 'mistake' } : move)),
+      flagged: [e4, bc4],
     },
   });
 }

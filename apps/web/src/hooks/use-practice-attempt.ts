@@ -36,7 +36,7 @@ export function usePracticeAttempt(
   const attempted = useRef(new Set<number>());
   const unsent = useRef<Attempt>(undefined);
   const [latest, setLatest] = useState<Attempt>();
-  const { mutate, isPending, isSuccess, error } = useAnswerTrainPuzzle();
+  const { mutate, reset, isPending, isSuccess, error } = useAnswerTrainPuzzle();
   const shown = latest !== undefined && variation?.fromPly === latest.ply && variation.moves[0] === latest.uci;
   const grade = verdict?.kind === 'graded' ? verdict.grade : undefined;
 
@@ -58,6 +58,7 @@ export function usePracticeAttempt(
     const puzzleId = epdAfterLine(game.moves.slice(0, moment.ply)) ?? START_EPD;
     const attempt = { ply: moment.ply, uci, puzzleId };
     unsent.current = attempt;
+    reset();
     setLatest(attempt);
   };
 

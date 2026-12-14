@@ -40,14 +40,14 @@
 
 ## Verification
 
-- [ ] Run `pnpm check`, `scripts/run-tests.sh --all`, `scripts/run-tests.sh --lint`, `scripts/run-tests.sh --e2e`
+- [x] Run `pnpm check`, `scripts/run-tests.sh --all`, `scripts/run-tests.sh --lint`, `scripts/run-tests.sh --e2e`
       and `pnpm build`; all green.
-- [ ] Serve the built app isolated (CLAUDE.md "Running the real app isolated"), set a Lichess username `hero-…`
+- [x] Serve the built app isolated (CLAUDE.md "Running the real app isolated"), set a Lichess username `hero-…`
       through the API, sync, and drive `/games` in a headless browser at 1920×1080: the header cells read White,
       Black, Result, Accuracy, Opening, Date; no "Where it went off-book" header; the table's width is greater than
       1120 px and spans the main area minus the page padding. Screenshot.
-- [ ] Same app: open an analysed game: the summary line and the "Open on Lichess" link share one line (same top
+- [x] Same app: open an analysed game: the summary line and the "Open on Lichess" link share one line (same top
       within a few px), the side panel has no "My games" link, the Review tab has no "My moves" chips and its key
       moments headings appear in the order Blunders, Mistakes, Inaccuracies (those present). Screenshot.
-- [ ] Same app: Moves tab: every move-number row of the Moves list has a distinct top, and all White move buttons
+- [x] Same app: Moves tab: every move-number row of the Moves list has a distinct top, and all White move buttons
       share one left edge. Screenshot. Stop the app and remove its temp dir afterwards.

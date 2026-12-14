@@ -1,8 +1,9 @@
 import type { AnalysisListSummary } from '@chessbook/domain/games/analysis-list-summary';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
 import type { GameId } from '../games/game-id';
+import { gameEndingOf } from '../games/game-ending';
 import { isMyGame, myOutcome, myRatingOf, opponentOf, type Game } from '../games/game';
-import { pliesOf } from '../games/game-plies';
+import { pliesOf, positionAfter } from '../games/game-plies';
 import { offBookOf } from '../games/game-review';
 import { plyClocksOf } from '../games/ply-clocks';
 import { pgnClockControl } from '../pgn/pgn-clocks';
@@ -49,6 +50,7 @@ function toListItem(game: Game, openingBook: OpeningBook, analysis: AnalysisList
     myRating: myRatingOf(game),
     clockControl: pgnClockControl(game.pgn),
     clocks: plyClocksOf(game.pgn, plies.length),
+    ending: gameEndingOf(game, positionAfter(plies, plies.length)),
     result: myOutcome(game),
     openingName: openingBook.nameAlong(plies.map((move) => move.epdAfter))?.name,
     moves: plies.map((move) => move.uci),

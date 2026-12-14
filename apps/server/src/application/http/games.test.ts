@@ -1056,6 +1056,32 @@ describe('games routes', () => {
     expect(item).toEqual(listItem('a'));
   });
 
+  it('should list how a chess.com game ended from its termination', async () => {
+    const [item] = await listOne(listedGame('a', { pgn: clockedPgn('1. e4', 'rival won on time') }));
+
+    expect(item?.ending).toBe('time');
+  });
+
+  it('should list a checkmate read from the final position', async () => {
+    const pgn = clockedPgn('1. f3 e5 2. g4 Qh4#', 'Normal');
+
+    const [item] = await listOne(listedGame('a', { pgn, result: '0-1' }));
+
+    expect(item?.ending).toBe('checkmate');
+  });
+
+  it('should list a decisive game without mate as a resignation', async () => {
+    const [item] = await listOne(listedGame('a', { pgn: clockedPgn('1. e4', 'Normal') }));
+
+    expect(item?.ending).toBe('resignation');
+  });
+
+  it('should list no ending for a draw of unknown kind', async () => {
+    const [item] = await listOne(listedGame('a', { pgn: clockedPgn('1. e4', 'Normal'), result: '1/2-1/2' }));
+
+    expect(item?.ending).toBeUndefined();
+  });
+
   it('should list no games if none is stored', async () => {
     const db = await testDatabase();
 

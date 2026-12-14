@@ -1,4 +1,4 @@
-import type { ClockControl } from '../pgn/pgn-clocks';
+import type { ClockControl } from '@chessbook/domain/games/clock-control';
 import { round1 } from '@chessbook/domain/games/round1';
 
 export interface MoveClock {

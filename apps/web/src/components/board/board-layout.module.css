@@ -29,6 +29,19 @@
   --eval-gap: 10px;
 }
 
+.boardColumn:has(.bar) {
+  --under: 72px;
+
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+.bar {
+  width: calc(var(--size) + var(--eval) + var(--eval-gap));
+  padding-left: calc(var(--eval) + var(--eval-gap));
+  flex: none;
+}
+
 .stage {
   display: flex;
   gap: var(--eval-gap);

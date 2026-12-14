@@ -6,6 +6,10 @@ export interface BoardLayoutProps {
   readonly board: ReactNode;
   /** usually an `<EvalBar>`; drawn to the left of the board at the board's height */
   readonly evalBar?: ReactNode;
+  /** a bar right above the board, same width */
+  readonly aboveBoard?: ReactNode;
+  /** a bar right below the board, same width */
+  readonly belowBoard?: ReactNode;
   /** under the board, same width: opening name, move list, actions */
   readonly underBoard?: ReactNode;
   /** right column, usually a `<SidePanel>` */
@@ -24,14 +28,16 @@ export interface BoardLayoutProps {
  *   panel={<SidePanel title="Choose a move" backTo={routes.home()}>…</SidePanel>}
  * />
  */
-export function BoardLayout({ board, evalBar, underBoard, panel }: BoardLayoutProps) {
+export function BoardLayout({ board, evalBar, aboveBoard, belowBoard, underBoard, panel }: BoardLayoutProps) {
   return (
     <div className={styles.layout}>
       <section className={styles.boardColumn} aria-label="Board">
+        {aboveBoard && <div className={styles.bar}>{aboveBoard}</div>}
         <div className={styles.stage} data-eval={evalBar ? '' : undefined}>
           {evalBar && <div className={styles.evalCell}>{evalBar}</div>}
           <div className={styles.boardCell}>{board}</div>
         </div>
+        {belowBoard && <div className={styles.bar}>{belowBoard}</div>}
         {underBoard && <div className={styles.under}>{underBoard}</div>}
       </section>
       <aside className={styles.panelColumn}>{panel}</aside>

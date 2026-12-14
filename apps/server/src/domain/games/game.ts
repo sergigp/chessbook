@@ -69,6 +69,10 @@ export function opponentOf(game: Game): { readonly name: string; readonly rating
     : { name: game.white, rating: game.whiteRating };
 }
 
+export function myRatingOf(game: Game): number | undefined {
+  return game.mySide === 'white' ? game.whiteRating : game.blackRating;
+}
+
 /** Whether the configured username of the game's source played it (on the side stored as mine). */
 export function isMyGame(game: Pick<Game, 'source' | 'white' | 'black' | 'mySide'>, settings: Settings): boolean {
   const username = usernameFor(settings, game.source);

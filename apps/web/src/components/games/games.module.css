@@ -418,25 +418,6 @@
   background: var(--warning);
 }
 
-.analysisHead {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.accuracies {
-  display: flex;
-  gap: var(--space-16);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.accuracies strong {
-  color: var(--text);
-  font-size: var(--text-lg);
-  font-variant-numeric: tabular-nums;
-}
-
 .badges {
   display: flex;
   flex-wrap: wrap;
@@ -471,12 +452,6 @@
 
 .mistakeRow[aria-pressed='true'] {
   background: var(--accent-soft);
-}
-
-.piece {
-  color: var(--text-faint);
-  font-size: var(--text-xs);
-  min-width: 5ch;
 }
 
 .classification {
@@ -673,21 +648,142 @@
   color: var(--white-bar);
 }
 
-.verdict {
+/* ---------- game review ---------- */
+.player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 28px;
+}
+
+.playerName {
+  font-weight: 600;
+}
+
+.captured {
+  letter-spacing: -2px;
+}
+
+.captured[data-side='white'] {
+  color: var(--white-bar);
+}
+
+.captured[data-side='black'] {
+  color: var(--text-faint);
+}
+
+.playerClock {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-left: auto;
+}
+
+.clock {
+  padding: var(--space-2) var(--space-10);
+  border-radius: var(--radius-sm);
+  background: var(--panel-raised);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.review {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  font-size: var(--text-sm);
 }
 
-.verdict .score {
-  margin-right: var(--space-8);
+.reviewHead {
+  padding: var(--space-14) var(--space-20) var(--space-10);
 }
 
-.verdictGlyph {
-  margin-right: var(--space-6);
+.reviewLinks {
+  display: flex;
+  gap: var(--space-16);
+  margin-top: var(--space-6);
 }
 
-.verdict .classification {
+.reviewGraph {
+  padding: 0 var(--space-20) var(--space-8);
+}
+
+.reviewBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-14) var(--space-20) var(--space-20);
+}
+
+.navBar {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-20);
+  border-top: 1px solid var(--border);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.counts li {
+  margin: 0;
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--radius-pill);
+  background: var(--panel-raised);
+}
+
+.sectionTitle {
+  font-size: var(--text-base);
+}
+
+.summaryLine {
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.offBook,
+.yourLine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* the glyph leads a key moment's row */
+.mistakeRow .classification {
   margin-left: 0;
+  min-width: 1.6em;
+}
+
+.reviewTabs {
+  padding: 0 var(--space-20);
+}
+
+.momentEvals {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.momentActions,
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
 }

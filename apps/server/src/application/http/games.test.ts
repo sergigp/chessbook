@@ -1011,6 +1011,149 @@ describe('games routes', () => {
     expect(await response.json()).toEqual([listItem('a')]);
   });
 
+  it('should list my rating with the opponent rating', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { whiteRating: 1209, blackRating: 1176 })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [listItem('a', { myRating: 1209, opponentRating: 1176 })],
+    });
+  });
+
+  it('should list the clock and time spent of every ply of both sides', async () => {
+    const pgn = clockedPgn('1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Bc4 {[%clk 0:09:50]}');
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          clocks: [
+            { clock: 600, spent: 5 },
+            { clock: 598, spent: 7 },
+            { clock: 590, spent: 15 },
+          ],
+        }),
+      ],
+    });
+  });
+
+  it('should list an empty clock where a move has no reading', async () => {
+    const pgn = clockedPgn(
+      '1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Bc4 2... Nc6 {[%clk 0:09:50]} 3. Qh5 {[%clk 0:09:40]}',
+    );
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5'],
+          sanMoves: ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          clocks: [{ clock: 600, spent: 5 }, { clock: 598, spent: 7 }, {}, { clock: 590, spent: 13 }, { clock: 580 }],
+        }),
+      ],
+    });
+  });
+
+  it('should list no clocks for a game without clock readings', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a')]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: [listItem('a')] });
+  });
+
+  it('should list how a chess.com game ended from its termination', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn: clockedPgn('1. e4', 'rival won on time') })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4'],
+          sanMoves: ['e4'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          ending: 'time',
+        }),
+      ],
+    });
+  });
+
+  it('should list a checkmate read from the final position', async () => {
+    const pgn = clockedPgn('1. f3 e5 2. g4 Qh4#', 'Normal');
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn, result: '0-1' })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'],
+          sanMoves: ['f3', 'e5', 'g4', 'Qh4#'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          result: 'loss',
+          ending: 'checkmate',
+        }),
+      ],
+    });
+  });
+
+  it('should list a decisive game without mate as a resignation', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn: clockedPgn('1. e4', 'Normal') })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4'],
+          sanMoves: ['e4'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          ending: 'resignation',
+        }),
+      ],
+    });
+  });
+
+  it('should list no ending for a draw of unknown kind', async () => {
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn: clockedPgn('1. e4', 'Normal'), result: '1/2-1/2' })]);
+
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4'],
+          sanMoves: ['e4'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          result: 'draw',
+        }),
+      ],
+    });
+  });
+
   it('should list no games if none is stored', async () => {
     const db = await testDatabase();
 
@@ -1276,6 +1419,11 @@ function listedGame(nativeId: string, overrides: Partial<Game> = {}): Game {
   };
 }
 
+function clockedPgn(moves: string, termination?: string): string {
+  const headers = ['[White "me"]', '[Black "rival"]', '[TimeControl "600+5"]'];
+  return [...headers, ...(termination ? [`[Termination "${termination}"]`] : []), '', `${moves} *`, ''].join('\n');
+}
+
 function reviewOf(kind: 'mistake' | 'gap' | 'none', ply?: number, expectedUci?: string) {
   return GameReview.parse({ repertoireId: WHITE_REPERTOIRE, kind, ply, expectedUci });
 }
@@ -1288,6 +1436,7 @@ function listItem(nativeId: string, overrides: Partial<z.input<typeof GameListIt
     playedAt: '2026-11-10T10:00:00.000Z',
     mySide: 'white',
     opponent: 'rival',
+    myRating: 1200,
     result: 'win',
     moves: ['e2e4', 'e7e5', 'f1c4'],
     sanMoves: ['e4', 'e5', 'Bc4'],

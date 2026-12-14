@@ -688,6 +688,7 @@ function listItem(id: string, days: number, overrides: Partial<z.input<typeof Ga
     playedAt: daysAgo(days),
     mySide: 'white',
     opponent: 'rival',
+    myRating: 1500,
     opponentRating: 1480,
     result: 'win',
     moves: ['e2e4', 'e7e5', 'g1f3'],

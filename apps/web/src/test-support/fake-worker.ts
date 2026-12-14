@@ -39,7 +39,10 @@ export class FakeWorker {
     const epd = this.sent.findLast((line) => line.startsWith('position fen '))?.slice(13, -4) ?? '';
     queueMicrotask(() => {
       const { info, bestMove } = answer(epd);
-      info.forEach((line) => this.emit(line));
+      // like the engine, no more variations than asked for
+      const asked = this.sent.findLast((line) => line.startsWith('setoption name MultiPV value '));
+      const limit = Number(asked?.split(' ').at(-1) ?? 1);
+      info.filter((line) => Number(/ multipv (\d+) /.exec(line)?.[1] ?? 1) <= limit).forEach((line) => this.emit(line));
       this.emit(`bestmove ${bestMove}`);
     });
   }

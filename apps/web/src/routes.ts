@@ -1,5 +1,6 @@
 import type { Line } from '@chessbook/domain/chess/line';
 import type { GameFilter } from './lib/game-filter';
+import type { GameTab } from './lib/game-tab';
 
 /** The route patterns of the route table; a screen reads its params by these names. */
 export const paths = {
@@ -57,7 +58,8 @@ export const routes = {
   games: ({ kind, side }: GameFilter = {}) =>
     withQuery(paths.games, [...(kind ? [`filter=${kind}`] : []), ...(side ? [`side=${side}`] : [])]),
   train: () => paths.train,
-  game: (gameId: string) => paths.game.replace(':gameId', encodeURIComponent(gameId)),
+  game: (gameId: string, { tab }: { readonly tab?: GameTab } = {}) =>
+    withQuery(paths.game.replace(':gameId', encodeURIComponent(gameId)), tab ? [`tab=${tab}`] : []),
   settings: () => paths.settings,
   boardDemo: () => paths.boardDemo,
 };

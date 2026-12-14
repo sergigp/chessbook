@@ -1,10 +1,5 @@
+import type { ClockControl } from '@chessbook/domain/games/clock-control';
 import { parseComment, parsePgn } from 'chessops/pgn';
-
-/** Starting time and increment of a sudden-death clock, in seconds. */
-export interface ClockControl {
-  readonly baseSeconds: number;
-  readonly incrementSeconds: number;
-}
 
 /** `%clk` of each main-line move in seconds (keyed by the number of plies after which it holds), absent where missing. */
 export function pgnClocks(pgn: string): ReadonlyMap<number, number> {

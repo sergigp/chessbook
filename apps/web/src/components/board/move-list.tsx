@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import type { MoveClassification } from '@chessbook/domain/games/move-classification';
 import { CLASSIFICATION_GLYPHS } from '../../lib/analysis-labels';
+import type { MoveTime } from '../../lib/move-times';
 import { toMoveRows, variationCells, variationRowIndex, type MoveCell } from '../../lib/move-rows';
 import styles from './move-list.module.css';
 
@@ -21,6 +22,8 @@ export interface MoveListProps {
   readonly startPly?: number;
   /** classification of moves by the ply after them (1 = White's first move): flagged ones get `?!`, `?`, `??` */
   readonly annotations?: ReadonlyMap<number, MoveClassification>;
+  /** time spent per move of the line, with a bar relative to the longest */
+  readonly times?: readonly (MoveTime | undefined)[] | undefined;
   /** moves played off the line, shown after the move they replace */
   readonly variation?: MoveListVariation | undefined;
 }
@@ -48,6 +51,7 @@ export function MoveList({
   eco,
   startPly,
   annotations,
+  times,
   variation,
 }: MoveListProps) {
   const rows = toMoveRows(sans, { placeholder, startPly });
@@ -73,19 +77,30 @@ export function MoveList({
     ) : (
       move.san
     );
-    return onSelectPly ? (
-      <button
-        type="button"
-        className={styles.move}
-        aria-current={current ? 'step' : undefined}
-        onClick={() => onSelectPly(move.ply)}
-      >
-        {text}
-      </button>
-    ) : (
-      <span className={styles.move} aria-current={current ? 'step' : undefined}>
-        {text}
-      </span>
+    const time = times?.[move.ply - 1];
+    return (
+      <>
+        {onSelectPly ? (
+          <button
+            type="button"
+            className={styles.move}
+            aria-current={current ? 'step' : undefined}
+            onClick={() => onSelectPly(move.ply)}
+          >
+            {text}
+          </button>
+        ) : (
+          <span className={styles.move} aria-current={current ? 'step' : undefined}>
+            {text}
+          </span>
+        )}
+        {time && (
+          <span className={styles.time} data-testid="move-time">
+            {time.label}
+            <span className={styles.timeBar} style={{ width: `${Math.round(time.share * 100)}%` }} />
+          </span>
+        )}
+      </>
     );
   };
   const variationAt = variation && variationRowIndex(rows, variation.fromPly);

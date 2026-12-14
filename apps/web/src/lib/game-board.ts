@@ -57,14 +57,20 @@ export function showVariationPly(board: GameBoardState, variationPly: number): G
   return { ply: variation.fromPly, variation, variationPly: clamped };
 }
 
-/** The game at the variation's `fromPly`. */
+/** The game at the variation's `fromPly`, the open flag kept. */
 export function backToGame(board: GameBoardState): GameBoardState {
-  return board.variation ? showGamePly(board, board.variation.fromPly) : board;
+  const { variation, selected } = board;
+  return variation ? { ...showGamePly(board, variation.fromPly), selected } : board;
 }
 
 /** Before the flagged move, selected, keeping the variation. */
 export function boardAtFlag(board: GameBoardState, flag: FlaggedMove): GameBoardState {
   return { ply: flag.ply, variation: board.variation, variationPly: 0, selected: flag.ply };
+}
+
+/** Opens `flag`, or closes it when it is the open one (the board stays). */
+export function toggleFlag(board: GameBoardState, flag: FlaggedMove): GameBoardState {
+  return board.selected === flag.ply ? { ...board, selected: undefined } : boardAtFlag(board, flag);
 }
 
 /** After the flagged move with the refutation as the variation, shown at its end; leading game moves follow the game. */
@@ -89,7 +95,8 @@ export function boardWithRefutation(moves: readonly Uci[], flag: FlaggedMove): G
  */
 export function playOnBoard(moves: readonly Uci[], board: GameBoardState, played: readonly Uci[]): GameBoardState {
   if (played.length === 0) return board;
-  return board.variationPly === 0 ? playOnGame(moves, board, played) : playInVariation(board, played);
+  const next = board.variationPly === 0 ? playOnGame(moves, board, played) : playInVariation(board, played);
+  return board.selected === undefined ? next : { ...next, selected: board.selected };
 }
 
 /** The board a coach-text move points at: the game at its ply, or its variation shown to the end. */

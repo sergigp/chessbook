@@ -16,6 +16,7 @@ import {
   boardBadge,
   moveAnnotations,
   showVariationPly,
+  toggleFlag,
 } from './game-board';
 
 const MOVES = ['e2e4', 'e7e5', 'f1c4'] as Uci[];
@@ -256,6 +257,24 @@ describe('game board', () => {
       { ply: 4, variation: { fromPly: 4, moves: ['d2d3'] }, variationPly: 1, selected: 2 },
       { ply: 5, variationPly: 0, selected: 2 },
     ]);
+  });
+});
+
+describe('the open key moment', () => {
+  it('should toggle the open flag', () => {
+    const open = toggleFlag(boardAtPly(3), FLAG);
+
+    expect([open, toggleFlag(open, FLAG)]).toEqual([
+      { ply: 2, variationPly: 0, selected: 2 },
+      { ply: 2, variationPly: 0 },
+    ]);
+  });
+
+  it('should keep the open flag through a variation and back to the game', () => {
+    const played = playOnBoard(MOVES, toggleFlag(boardAtPly(3), FLAG), ['g1f3' as Uci]);
+    const further = playOnBoard(MOVES, played, ['b8c6' as Uci]);
+
+    expect([played.selected, further.selected, backToGame(further).selected]).toEqual([2, 2, 2]);
   });
 });
 

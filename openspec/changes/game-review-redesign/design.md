@@ -11,6 +11,7 @@
 - Assumed: the page still opens at the off-book ply; an attempt is only a move off the game (replaying the game's move is not one); "Try <best>" leaves the attempt available; the attempt's grade comes from the engine at depth ≥ 12 on the position right after my move, and is lost if I move on first; the "Your line" card shows for any variation (coach-text ones included); while a key moment is open the off-book box is hidden (screenshot 04); suggested questions send at once; play steps 1 move/s; flip is not remembered; in a variation the clocks stay those of the game ply it starts from; a Lichess "Normal" draw has no ending; time-control labels: "10 min", "3+2", "30s".
 - Risks: most of `game-screen.test.tsx` (1100 lines) is rewritten; the single engine search now serves both the Moves tab and the "Your line" grade, so a fast user can skip a grade.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the prose below.
+- Decided while building: `usePracticeAttempt` also takes the variation shown (`inVariation ? variation : undefined`), so a grade is only sent for the attempted move; `BoardLayout` gains `aboveBoard`/`belowBoard` for the player bars; the test `FakeWorker` honours `MultiPV` like the engine.
 
 ## Diagrams
 
@@ -277,6 +278,7 @@ export function usePracticeAttempt(
   game: GameListItem,
   flagged: readonly FlaggedMove[],
   verdict: YourLineVerdict | undefined,
+  variation: GameVariation | undefined,
 ): PracticeAttempt;
 ```
 

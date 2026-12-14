@@ -263,7 +263,9 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
               <EvalGraph positions={result.positions} flagged={flagged} currentPly={board.ply} onSelectPly={showPly} />
             </div>
           )}
-          <Tabs items={TABS} value={tab} onChange={setTab} label="Game" />
+          <div className={styles.reviewTabs}>
+            <Tabs items={TABS} value={tab} onChange={setTab} label="Game" />
+          </div>
           <div className={styles.reviewBody} role="tabpanel">
             {tab === 'review' && (
               <ReviewTab

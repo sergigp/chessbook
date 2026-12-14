@@ -778,6 +778,7 @@
 }
 
 .counts li {
+  margin: 0;
   padding: var(--space-2) var(--space-8);
   border-radius: var(--radius-pill);
   background: var(--panel-raised);
@@ -807,6 +808,16 @@
   padding: var(--space-12);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+}
+
+/* the glyph leads a key moment's row */
+.mistakeRow .classification {
+  margin-left: 0;
+  min-width: 1.6em;
+}
+
+.reviewTabs {
+  padding: 0 var(--space-20);
 }
 
 .momentEvals {

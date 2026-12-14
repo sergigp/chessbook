@@ -2,17 +2,18 @@
 
 Playwright drives the built web app, served by the real server, through the golden flows a user goes through:
 
-| Spec                 | Flow                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `onboarding.spec.ts` | first run → rating → two moves in the guided builder → home lists them as due                               |
-| `builder.spec.ts`    | add a repertoire from Openings, build 1.e4 e5 2.Nf3 Nc6 from explorer candidates, 3.Bc4 by dragging, browse |
-| `practice.spec.ts`   | practice a due line: right moves, a wrong one (taken back, asked again at the end), summary                 |
-| `import.spec.ts`     | import pasted PGN, then a Lichess study URL, and browse the result                                          |
-| `games.spec.ts`      | set Lichess/Chess.com usernames, sync games, review an opening mistake, filter and open a game              |
-| `navigation.spec.ts` | the four sidebar sections; old URLs land on the new ones                                                    |
-| `tree.spec.ts`       | trim a branch and rebuild it; practise the line selected in the tree                                        |
-| `settings.spec.ts`   | settings survive a reload; a repertoire exports as a PGN download                                           |
-| `train.spec.ts`      | sync games, browser Stockfish analyses them, a whole session: fail one (explanation), analyse, summary      |
+| Spec                  | Flow                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `onboarding.spec.ts`  | first run → rating → two moves in the guided builder → home lists them as due                               |
+| `builder.spec.ts`     | add a repertoire from Openings, build 1.e4 e5 2.Nf3 Nc6 from explorer candidates, 3.Bc4 by dragging, browse |
+| `practice.spec.ts`    | practice a due line: right moves, a wrong one (taken back, asked again at the end), summary                 |
+| `import.spec.ts`      | import pasted PGN, then a Lichess study URL, and browse the result                                          |
+| `games.spec.ts`       | set Lichess/Chess.com usernames, sync games, review an opening mistake, filter and open a game              |
+| `game-review.spec.ts` | a Chess.com game's clocks, ratings and material; try a key moment's best move as practice; the tabs         |
+| `navigation.spec.ts`  | the four sidebar sections; old URLs land on the new ones                                                    |
+| `tree.spec.ts`        | trim a branch and rebuild it; practise the line selected in the tree                                        |
+| `settings.spec.ts`    | settings survive a reload; a repertoire exports as a PGN download                                           |
+| `train.spec.ts`       | sync games, browser Stockfish analyses them, a whole session: fail one (explanation), analyse, summary      |
 
 ## Running
 

@@ -23,6 +23,7 @@ test('should sync games, filter those that left the repertoire and review one', 
   await page.getByRole('row').filter({ hasText: 'rival1' }).getByRole('cell').first().click();
 
   await expect(page.getByText(/You played 3\.Bb5, repertoire says Bc4/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Practice line' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open on Lichess' })).toHaveAttribute(
     'href',
     'https://lichess.org/hero0001',

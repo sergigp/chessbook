@@ -3,13 +3,14 @@ import { aGame } from '../../infrastructure/testing/game-builder';
 import { GameId } from '../games/game-id';
 import { analysisQueue } from './analysis-queue';
 import type { AnalysisSummary } from './analysis-summary';
+import { ANALYSIS_VERSION } from './analysis-version';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
 const game = (id: string, days: number) => aGame({ id, playedAt: daysAgo(days) });
 const summary = (id: string, overrides: Partial<AnalysisSummary> = {}): [GameId, AnalysisSummary] => [
   GameId.parse(id),
-  { gameId: GameId.parse(id), version: 1, status: 'done', updatedAt: NOW.toISOString(), ...overrides },
+  { gameId: GameId.parse(id), version: ANALYSIS_VERSION, status: 'done', updatedAt: NOW.toISOString(), ...overrides },
 ];
 
 describe('analysis queue', () => {

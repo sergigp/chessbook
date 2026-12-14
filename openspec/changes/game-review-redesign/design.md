@@ -12,6 +12,7 @@
 - Risks: most of `game-screen.test.tsx` (1100 lines) is rewritten; the single engine search now serves both the Moves tab and the "Your line" grade, so a fast user can skip a grade.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the prose below.
 - Decided while building: `usePracticeAttempt` also takes the variation shown (`inVariation ? variation : undefined`), so a grade is only sent for the attempted move; `BoardLayout` gains `aboveBoard`/`belowBoard` for the player bars; the test `FakeWorker` honours `MultiPV` like the engine.
+- Decided in verification: the ending reads the final position through chessops, not `gameEnd`, which cannot tell stalemate from insufficient material; "Try" builds the board at the flag itself, not `play`, which plays from the shown ply; a tab change replaces the history entry, not pushes one, so Back leaves the game.
 
 ## Diagrams
 
@@ -294,11 +295,12 @@ Removed: `apps/web/src/lib/move-verdict.ts`, `components/games/analysis-header.t
 
 **Game list** — `GET /api/games` → `gamesRouter` → `GameLister.list()` → `toListItem(game, openingBook, analysis)`:
 `pliesOf(game.pgn)` → `myRatingOf(game)`, `pgnClockControl(game.pgn)`, `plyClocksOf(game.pgn, plies.length)` (→
-`pgnClocks`, `moveClock` per ply), `gameEndingOf(game, plies.at(-1)?.epdAfter ?? START_EPD)` (→ `gameEnd(epd)`).
+`pgnClocks`, `moveClock` per ply), `gameEndingOf(game, plies.at(-1)?.epdAfter ?? START_EPD)` (→ chessops position: checkmate, stalemate, insufficient
+material).
 
 **Page** — `GameScreen` → `useGames()` → `GameBoard({ game })`:
 
-- `useSearchParams()` → `gameTabOf(params.get('tab'))`; tab change → `setSearchParams({ tab }, { state })`.
+- `useSearchParams()` → `gameTabOf(params.get('tab'))`; tab change → `setSearchParams({ tab }, { state, replace: true })`.
 - `useGameAnalysisBoard(game.moves, view.startPly)` → `{ board, line, path, show, goTo, play }`; `flipped` local state.
 - `useStockfish(pickedEpd, { enabled: engineEnabled || board.variationPly > 0, multiPv: 3 })`.
 - `components/games/player-bar.tsx` ×2 ← `playerClocks(game.clocks, game.clockControl, board.ply, game.mySide)`,
@@ -311,7 +313,7 @@ Removed: `apps/web/src/lib/move-verdict.ts`, `components/games/analysis-header.t
 is set), off-book box (`offBookText`, `gameView`), `your-line-card.tsx` when `board.variationPly > 0` ←
 `yourLineTitle(...)`, `yourLineVerdict({ firstMoveScore: engine at variationPly 1 and depth ≥ 12, ... })`, engine
 lines; `key-moments.tsx` ← `keyMoments(result, game.clocks)`; row click → `show(toggleFlag(board, flag))`; "Try" →
-`play([flag.bestUci])` (no `onPlay` of the attempt); "Show refutation" → `show(boardWithRefutation(...), true)`; "Ask
+`show(playOnBoard(game.moves, boardAtFlag(board, flag), [flag.bestUci]), true)` (no `onPlay` of the attempt); "Show refutation" → `show(boardWithRefutation(...), true)`; "Ask
 the coach" → `show(boardAtPly(flag.ply + 1))`, `setTab('coach')`, focus the field.
 
 **Practice attempt** — `Chessboard.onMove(uci)` → `attempt.onPlay(board, [uci])` → `attemptedMoment(board,

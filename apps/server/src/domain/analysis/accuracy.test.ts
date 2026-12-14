@@ -53,6 +53,13 @@ describe('accuracy', () => {
     expectClose(lichessGame(losing(-485)), { white: 20, black: 20 }, 8);
   });
 
+  it('should weigh each move of a long game by the volatility around it', () => {
+    // 39 moves: windows of 3 positions; the value is lila's gameAccuracy run on the same evaluations
+    const swings = Array.from({ length: 35 }, (_, index) => [40, 40, 40, -250, 40, 250, 40][index % 7] ?? 40);
+
+    expect(lichessGame([-200, 150, -100, 100, ...swings])).toEqual({ white: 66.9, black: 63.5 });
+  });
+
   it('should rate the moves of the side that moved first when Black starts', () => {
     expectClose(lichessGame([15, 15], 'black'), { white: 100, black: 100 }, 1);
     expectClose(lichessGame([15, -900], 'black'), { white: 10, black: 100 }, 5, 1);

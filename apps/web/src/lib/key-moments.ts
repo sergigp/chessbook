@@ -33,6 +33,12 @@ export interface KeyMomentGroup {
   readonly moments: readonly KeyMoment[];
 }
 
+const SEVERITIES: readonly Pick<KeyMomentGroup, 'classification' | 'title'>[] = [
+  { classification: 'blunder', title: 'Blunders' },
+  { classification: 'mistake', title: 'Mistakes' },
+  { classification: 'inaccuracy', title: 'Inaccuracies' },
+];
+
 export function keyMoments(result: GameAnalysisResult, clocks: readonly PlyClock[] | undefined): KeyMoment[] {
   return result.flagged.map((flag) => {
     const { clock, spent } = clocks?.[flag.ply] ?? {};
@@ -51,7 +57,11 @@ export function keyMoments(result: GameAnalysisResult, clocks: readonly PlyClock
 
 /** Blunders, then mistakes, then inaccuracies; empty groups left out. */
 export function keyMomentGroups(moments: readonly KeyMoment[]): KeyMomentGroup[] {
-  return [];
+  return SEVERITIES.map(({ classification, title }) => ({
+    classification,
+    title,
+    moments: moments.filter((moment) => moment.flag.classification === classification),
+  })).filter((group) => group.moments.length > 0);
 }
 
 function evalsOf(flag: FlaggedMove, { positions }: GameAnalysisResult): string {

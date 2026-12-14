@@ -743,6 +743,13 @@
   border-radius: var(--radius-lg);
 }
 
+.groupTitle {
+  padding: var(--space-6) var(--space-8) var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 /* the glyph leads a key moment's row */
 .mistakeRow .classification {
   min-width: 1.6em;

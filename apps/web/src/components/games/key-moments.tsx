@@ -2,14 +2,14 @@ import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { CoachExplanation } from '@chessbook/domain/games/coach-explanation';
 import { alternativesLabel, criticalityNote, numberedLine } from '../../lib/analysis-labels';
 import { coachExplanationView } from '../../lib/coach-view';
-import type { KeyMoment } from '../../lib/key-moments';
+import type { KeyMoment, KeyMomentGroup } from '../../lib/key-moments';
 import { Button } from '../ui/button';
 import { CoachMarkdown } from './coach-markdown';
 import { CoachMoveText, type CoachMoves } from './coach-move-text';
 import styles from './games.module.css';
 
 export interface KeyMomentsProps {
-  readonly moments: readonly KeyMoment[];
+  readonly groups: readonly KeyMomentGroup[];
   /** ply of the open moment */
   readonly open: number | undefined;
   readonly onToggle: (flag: FlaggedMove) => void;
@@ -25,32 +25,41 @@ export interface KeyMomentsProps {
   readonly moves: CoachMoves;
 }
 
-/** My flagged moves in game order; the open one is explained under it. */
-export function KeyMoments({ moments, open, onToggle, ...actions }: KeyMomentsProps) {
+/** My flagged moves by severity, in game order within one; the open one is explained under it. */
+export function KeyMoments({ groups, open, onToggle, ...actions }: KeyMomentsProps) {
   return (
     <section>
       <h3 className={styles.sectionTitle}>Key moments</h3>
-      {moments.length === 0 ? (
+      {groups.length === 0 ? (
         <p className={styles.hint}>No inaccuracies, mistakes or blunders. Well played!</p>
       ) : (
         <ul className={styles.mistakes} aria-label="Key moments">
-          {moments.map((moment) => (
-            <li key={moment.flag.ply}>
-              <button
-                type="button"
-                className={styles.mistakeRow}
-                aria-pressed={moment.flag.ply === open}
-                onClick={() => onToggle(moment.flag)}
-              >
-                <span className={styles.classification} data-classification={moment.flag.classification}>
-                  {moment.glyph}
-                </span>
-                <strong>{moment.move}</strong>
-                <span>{moment.best}</span>
-                <span className={styles.momentEvals}>{moment.evals}</span>
-                {moment.clock && <span className={styles.hint}>{moment.clock}</span>}
-              </button>
-              {moment.flag.ply === open && <OpenMoment moment={moment} {...actions} />}
+          {groups.map((group) => (
+            <li key={group.classification}>
+              <h4 className={styles.groupTitle}>
+                {group.title} ({group.moments.length})
+              </h4>
+              <ul className={styles.mistakes} aria-label={group.title}>
+                {group.moments.map((moment) => (
+                  <li key={moment.flag.ply}>
+                    <button
+                      type="button"
+                      className={styles.mistakeRow}
+                      aria-pressed={moment.flag.ply === open}
+                      onClick={() => onToggle(moment.flag)}
+                    >
+                      <span className={styles.classification} data-classification={moment.flag.classification}>
+                        {moment.glyph}
+                      </span>
+                      <strong>{moment.move}</strong>
+                      <span>{moment.best}</span>
+                      <span className={styles.momentEvals}>{moment.evals}</span>
+                      {moment.clock && <span className={styles.hint}>{moment.clock}</span>}
+                    </button>
+                    {moment.flag.ply === open && <OpenMoment moment={moment} {...actions} />}
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>
@@ -67,7 +76,7 @@ function OpenMoment({
   onTry,
   onShowRefutation,
   moves,
-}: Omit<KeyMomentsProps, 'moments' | 'open' | 'onToggle'> & { readonly moment: KeyMoment }) {
+}: Omit<KeyMomentsProps, 'groups' | 'open' | 'onToggle'> & { readonly moment: KeyMoment }) {
   const view = coachExplanationView(explanations.get(flag.ply), onExplain !== undefined);
   return (
     <div className={styles.explanation} aria-label={`Why ${flag.san} is a ${flag.classification}`}>

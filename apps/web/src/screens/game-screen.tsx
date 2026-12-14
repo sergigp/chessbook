@@ -50,7 +50,7 @@ import {
 } from '../lib/game-board';
 import { gameTabOf, type GameTab } from '../lib/game-tab';
 import { gameView } from '../lib/game-view';
-import { keyMoments } from '../lib/key-moments';
+import { keyMomentGroups, keyMoments } from '../lib/key-moments';
 import { moveTimes } from '../lib/move-times';
 import { playerClocks } from '../lib/player-clocks';
 import { accuracyLine } from '../lib/review-counts';
@@ -311,7 +311,7 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
                 keyMoments={
                   result && (
                     <KeyMoments
-                      moments={keyMoments(result, game.clocks)}
+                      groups={keyMomentGroups(keyMoments(result, game.clocks))}
                       open={board.selected}
                       onToggle={(flag) => showStopped(toggleFlag(board, flag))}
                       onTry={tryBest}

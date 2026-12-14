@@ -411,6 +411,23 @@ describe('GameScreen key moments', () => {
     expect((await moment(/2\. Bc4/)).textContent).toBe('??2. Bc4best Nf3−25.0');
   });
 
+  it('should group my flagged moves by severity with the worst first', async () => {
+    const analysis = flaggedAs([0, 'inaccuracy'], [2, 'blunder'], [4, 'mistake'], [6, 'blunder']);
+    await openGame(longGame(), routes.game('lichess:g1'), analysis);
+
+    expect(await momentGroups()).toEqual([
+      ['Blunders (2)', ['2. Bc4', '4. d3']],
+      ['Mistakes (1)', ['3. Nc3']],
+      ['Inaccuracies (1)', ['1. e4']],
+    ]);
+  });
+
+  it('should leave out a severity without flagged moves', async () => {
+    await openGame(longGame(), routes.game('lichess:g1'), flaggedAs([0, 'blunder'], [2, 'blunder']));
+
+    expect(await momentGroups()).toEqual([['Blunders (2)', ['1. e4', '2. Bc4']]]);
+  });
+
   it('should say well played without flagged moves', async () => {
     const { result } = aGameAnalysis();
     await openGame(aGameListItem(), routes.game('lichess:g1'), aGameAnalysis({ result: { ...result!, flagged: [] } }));
@@ -1647,6 +1664,38 @@ function shownPly(): string {
 
 function bars(): HTMLElement[] {
   return screen.getAllByRole('group', { name: /^(You|Opponent)$/ });
+}
+
+/** Each severity heading with the moves listed under it. */
+async function momentGroups(): Promise<[string | null, (string | undefined)[]][]> {
+  await screen.findByRole('list', { name: 'Blunders' });
+  return screen.getAllByRole('heading', { level: 4 }).map((heading) => [
+    heading.textContent,
+    within(screen.getByRole('list', { name: heading.textContent.replace(/ \(\d+\)$/, '') }))
+      .getAllByRole('button')
+      .map((button) => button.querySelector('strong')?.textContent),
+  ]);
+}
+
+function longGame() {
+  return aGameListItem({
+    offBook: undefined,
+    moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'b1c3', 'g8f6', 'd2d3'],
+    sanMoves: ['e4', 'e5', 'Bc4', 'Nc6', 'Nc3', 'Nf6', 'd3'],
+  });
+}
+
+/** An analysis flagging my moves at the given plies. */
+function flaggedAs(...moves: [number, 'inaccuracy' | 'mistake' | 'blunder'][]) {
+  const { result } = aGameAnalysis();
+  const sans = longGame().sanMoves;
+  const flag = result!.flagged[0]!;
+  return aGameAnalysis({
+    result: {
+      ...result!,
+      flagged: moves.map(([ply, classification]) => ({ ...flag, ply, san: sans[ply]!, classification })),
+    },
+  });
 }
 
 /** White's clock 599 then 97, Black's 590; 10 minutes. */

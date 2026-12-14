@@ -14,7 +14,7 @@
 - [x] Review tab without count chips: the Review tab keeps only the analysing / failed notes; delete `reviewCounts`,
       `ReviewCount` and their tests and the now-unused chip styles. Tests: `should show no counts of my moves once
     analysed` (replacing `should show my error counts and best moves`).
-- [ ] Key moments grouped by severity: `KeyMoments` renders `keyMomentGroups(...)` as headed groups with counts.
+- [x] Key moments grouped by severity: `KeyMoments` renders `keyMomentGroups(...)` as headed groups with counts.
       Tests: `should group my flagged moves by severity with the worst first`, `should leave out a severity without
     flagged moves`; logic: `should group moments by severity in game order`, `should leave out empty groups`.
 - [ ] Moves tab one move number per line: implement `MoveList`'s `layout: 'rows'` (a grid: number | White move + time

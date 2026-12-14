@@ -455,7 +455,6 @@
 }
 
 .classification {
-  margin-left: auto;
   font-size: var(--text-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -718,22 +717,6 @@
   border-top: 1px solid var(--border);
 }
 
-.counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.counts li {
-  margin: 0;
-  padding: var(--space-2) var(--space-8);
-  border-radius: var(--radius-pill);
-  background: var(--panel-raised);
-}
-
 .sectionTitle {
   font-size: var(--text-base);
 }
@@ -762,7 +745,6 @@
 
 /* the glyph leads a key moment's row */
 .mistakeRow .classification {
-  margin-left: 0;
   min-width: 1.6em;
 }
 

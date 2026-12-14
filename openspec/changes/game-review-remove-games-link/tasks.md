@@ -11,7 +11,7 @@
       the site link inline after the result line, drop `BackState` in `game-screen.tsx` and the `state` the games
       table and `setTab` pass. Tests: `should link to the game on its site on the result line`, `should show no link
     back to my games` (replacing the two tests named in the design).
-- [ ] Review tab without count chips: the Review tab keeps only the analysing / failed notes; delete `reviewCounts`,
+- [x] Review tab without count chips: the Review tab keeps only the analysing / failed notes; delete `reviewCounts`,
       `ReviewCount` and their tests and the now-unused chip styles. Tests: `should show no counts of my moves once
     analysed` (replacing `should show my error counts and best moves`).
 - [ ] Key moments grouped by severity: `KeyMoments` renders `keyMomentGroups(...)` as headed groups with counts.

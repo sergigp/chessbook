@@ -233,10 +233,16 @@ describe('GameScreen tabs', () => {
 });
 
 describe('GameScreen analysis', () => {
-  it('should show my error counts and best moves', async () => {
+  it('should show no counts of my moves once analysed', async () => {
     await openGame(aGameListItem(), routes.game('lichess:g1'), aGameAnalysis());
 
-    expect(await counts()).toEqual(['1 blunder', '0 mistakes', '0 inaccuracies', '1 best']);
+    await moment(/2\. Bc4/);
+
+    expect([
+      screen.queryByRole('list', { name: 'My moves' }),
+      screen.queryByText('1 blunder'),
+      screen.queryByText('1 best'),
+    ]).toEqual([null, null, null]);
   });
 
   it('should mark the flagged moves of both sides in the move list', async () => {
@@ -280,15 +286,13 @@ describe('GameScreen analysis', () => {
     await waitFor(() => expect(api.requestsTo('POST', '/api/games/:gameId/analysis')).toHaveLength(1));
     await api.server.worker.runUntilIdle();
     await view.queryClient.invalidateQueries();
-    const shown = await counts();
+    const shown = (await screen.findByText('No inaccuracies, mistakes or blunders. Well played!')).textContent;
 
-    expect({ analysing, stillAnalysing: screen.queryByText('Analysing this game…'), shown: shown.slice(0, 3) }).toEqual(
-      {
-        analysing: 'Analysing this game…',
-        stillAnalysing: null,
-        shown: ['0 blunders', '0 mistakes', '0 inaccuracies'],
-      },
-    );
+    expect({ analysing, stillAnalysing: screen.queryByText('Analysing this game…'), shown }).toEqual({
+      analysing: 'Analysing this game…',
+      stillAnalysing: null,
+      shown: 'No inaccuracies, mistakes or blunders. Well played!',
+    });
   });
 
   it('should say the analysis failed', async () => {
@@ -1643,13 +1647,6 @@ function shownPly(): string {
 
 function bars(): HTMLElement[] {
   return screen.getAllByRole('group', { name: /^(You|Opponent)$/ });
-}
-
-async function counts(): Promise<(string | null)[]> {
-  const list = await screen.findByRole('list', { name: 'My moves' });
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => item.textContent);
 }
 
 /** White's clock 599 then 97, Black's 590; 10 minutes. */

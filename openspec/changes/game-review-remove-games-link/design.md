@@ -18,6 +18,8 @@
   `GameHeader`'s `backTo` prop.
 - Storage, schema and API: none. Out of scope: the off-book wording itself, the games filters, other move lists.
 - Risk: the e2e specs assert the removed column and chips; they are updated in this change.
+- Decided while building: `should ask to analyse an old game and show it once done` asserts the "Well played" note,
+  not the removed chips, and `countLabel` (used only by them) is removed too.
 - Check: the test names in ## Test Plan are the behaviour contract; review those and the verification report, not the
   prose below.
 

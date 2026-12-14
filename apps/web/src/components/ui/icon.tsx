@@ -24,6 +24,8 @@ const PATHS = {
       <path d="M3 9h18M9.5 4L8 9l4 11 4-11-1.5-5" />
     </>
   ),
+  play: <path d="M7 5l12 7-12 7z" />,
+  pause: <path d="M8 5v14M16 5v14" />,
   flip: <path d="M7 4v14m0 0l-3-3m3 3l3-3M17 20V6m0 0l-3 3m3-3l3 3" />,
   bulb: (
     <>

@@ -122,3 +122,18 @@ button.move:hover {
   border-left: 2px solid var(--border);
   font-size: var(--text-sm);
 }
+
+.time {
+  display: inline-flex;
+  flex-direction: column;
+  width: 44px;
+  margin-right: var(--space-6);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.timeBar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}

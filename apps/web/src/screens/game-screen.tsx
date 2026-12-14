@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import type { FlaggedMove } from '@chessbook/domain/games/flagged-move';
 import type { GameListItem } from '@chessbook/domain/games/game-list-item';
+import type { Uci } from '@chessbook/domain/chess/uci';
 import { START_EPD } from '@chessbook/domain/chess/epd';
 import { epdAfterLine } from '@chessbook/domain/chess/position';
 import { sanLine } from '@chessbook/domain/chess/san-line';
@@ -10,45 +11,66 @@ import { BoardLayout } from '../components/board/board-layout';
 import { EvalBar } from '../components/board/eval-bar';
 import { Chessboard } from '../components/board/chessboard';
 import { MoveList } from '../components/board/move-list';
-import { SidePanel } from '../components/board/side-panel';
-import { AnalysisHeader } from '../components/games/analysis-header';
-import { EvalGraph } from '../components/games/eval-graph';
-import { MistakesList } from '../components/games/mistakes-list';
 import { CoachSummary } from '../components/games/coach-summary';
-import { CoachChat } from '../components/games/coach-chat';
+import { CoachTab } from '../components/games/coach-tab';
 import type { CoachMoves } from '../components/games/coach-move-text';
-import { GameEnginePanel } from '../components/games/game-engine-panel';
-import { GameMoveControls } from '../components/games/game-move-controls';
+import { EvalGraph } from '../components/games/eval-graph';
+import { GameHeader } from '../components/games/game-header';
+import { GameNavBar } from '../components/games/game-nav-bar';
+import { KeyMoments } from '../components/games/key-moments';
+import { MovesTab } from '../components/games/moves-tab';
+import { PlayerBar } from '../components/games/player-bar';
+import { ReviewTab } from '../components/games/review-tab';
+import { YourLineCard } from '../components/games/your-line-card';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
-import { PanelSection } from '../components/ui/panel-section';
 import { Skeleton } from '../components/ui/skeleton';
+import { Tabs } from '../components/ui/tabs';
+import { useAutoplay } from '../hooks/use-autoplay';
 import { useGameAnalysisBoard } from '../hooks/use-game-analysis-board';
-import { formatGameDate, gameSiteName, RESULT_LABELS } from '../lib/game-labels';
+import { usePracticeAttempt } from '../hooks/use-practice-attempt';
+import { useStockfish } from '../hooks/use-stockfish';
+import { useStoredFlag } from '../hooks/use-stored-flag';
+import { capturedMaterial } from '../lib/captured-material';
+import { recordableScore } from '../lib/engine-score';
 import {
   backToGame,
   boardArrows,
-  boardBadge,
   boardAtFlag,
+  boardAtPly,
+  boardBadge,
   boardLine,
   boardWithRefutation,
   moveAnnotations,
+  playOnBoard,
   showGamePly,
   showVariationPly,
+  toggleFlag,
   type GameBoardState,
 } from '../lib/game-board';
+import { gameTabOf, type GameTab } from '../lib/game-tab';
 import { gameView } from '../lib/game-view';
-import { offBookText } from '../lib/off-book';
-import { moveVerdict } from '../lib/move-verdict';
+import { keyMoments } from '../lib/key-moments';
+import { moveTimes } from '../lib/move-times';
+import { playerClocks } from '../lib/player-clocks';
+import { accuracyLine } from '../lib/review-counts';
+import { yourLineTitle, yourLineVerdict } from '../lib/your-line';
 import { useGameAnalysis, useGames, useRequestCoach, useRequestGameAnalysis } from '../queries/games';
 import { useSettings } from '../queries/settings';
-import { useStockfish } from '../hooks/use-stockfish';
-import { useStoredFlag } from '../hooks/use-stored-flag';
 import { routes } from '../routes';
 import styles from '../components/games/games.module.css';
 
 /** Router state of a game opened from the list: where "My games" goes back to. */
 const BackState = z.object({ from: z.string().startsWith('/games') });
+
+/** The depth from which the engine's score of my move grades it. */
+const GRADING_DEPTH = 12;
+
+const TABS: readonly { readonly id: GameTab; readonly label: string }[] = [
+  { id: 'review', label: 'Review' },
+  { id: 'moves', label: 'Moves' },
+  { id: 'coach', label: 'Coach' },
+];
 
 /** `/games/:gameId`: one game on the board, at the point it left the book, with its engine analysis. */
 export function GameScreen() {
@@ -72,6 +94,8 @@ export function GameScreen() {
 
 function GameBoard({ game }: { readonly game: GameListItem }) {
   const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const tab = gameTabOf(params.get('tab'));
   const { settings } = useSettings();
   const view = gameView(game);
   const analysis = useGameAnalysis(game.gameId);
@@ -87,9 +111,12 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
     goTo,
     play,
   } = useGameAnalysisBoard(game.moves, view.startPly);
-  const showPly = (ply: number) => show(showGamePly(board, ply));
   // the board a hovered move of a coach text shows over the committed one
   const [hovered, setHovered] = useState<GameBoardState>();
+  const [flipped, setFlipped] = useState(false);
+  // the Coach tab was opened from a key moment: its field takes the focus
+  const [asking, setAsking] = useState(false);
+  const autoplay = useAutoplay(path, goTo);
 
   const status = analysis.data?.status;
   useEffect(() => {
@@ -100,9 +127,10 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
 
   const result = analysis.data?.result;
   const coach = analysis.data?.coach;
+  const coachAvailable = coach?.availability === 'available';
   const explanations = new Map(coach?.explanations.map((text) => [text.ply, text]));
   const flagged = result?.flagged ?? [];
-  // a coach-text move on the board: a game ply keeps the variation listed, and the selected mistake stays
+  // a coach-text move on the board: a game ply keeps the variation listed, and the open moment stays
   const onBoard = (next: GameBoardState): GameBoardState => ({
     ...next,
     variation: next.variation ?? board.variation,
@@ -111,15 +139,26 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   // a preview is drawn at once
   const shown = hovered ? onBoard(hovered) : board;
   const line = hovered ? boardLine(game.moves, shown) : steppedLine;
+  // every way of showing another position but autoplay's own stops it
+  const showStopped = (next: GameBoardState, steps = false) => {
+    autoplay.stop();
+    show(next, steps);
+  };
+  const playStopped = (played: readonly Uci[]) => {
+    autoplay.stop();
+    play(played);
+  };
+  const showPly = (ply: number) => showStopped(showGamePly(board, ply));
   const moves: CoachMoves = {
     game: { moves: game.moves, sans: game.sanMoves },
     onPreview: setHovered,
     onSelect: (next) => {
       setHovered(undefined);
-      show(onBoard(next));
+      showStopped(onBoard(next));
     },
   };
   const { variation } = board;
+  const inVariation = board.variationPly > 0;
   const variationSans = variation
     ? sanLine(epdAfterLine(game.moves.slice(0, variation.fromPly)) ?? START_EPD, variation.moves)
     : [];
@@ -127,145 +166,207 @@ function GameBoard({ game }: { readonly game: GameListItem }) {
   // the engine stays on the position picked: a hover preview would reflow the panel under the pointer
   const pickedEpd = epdAfterLine([...steppedLine]) ?? START_EPD;
   const [engineEnabled, setEngineEnabled] = useStoredFlag('games.engine', true);
-  const engine = useStockfish(pickedEpd, { enabled: engineEnabled, multiPv: 5 });
-  const rating = game.opponentRating === undefined ? '' : ` (${game.opponentRating})`;
+  // a line of my own is always analysed
+  const engineRuns = engineEnabled || inVariation;
+  const engine = useStockfish(pickedEpd, { enabled: engineRuns, multiPv: 3 });
+  const gradable = board.variationPly === 1 && !animating && engine.depth >= GRADING_DEPTH;
+  const verdict =
+    variation && inVariation
+      ? yourLineVerdict({
+          moves: game.moves,
+          result,
+          variation,
+          firstMoveScore: gradable ? recordableScore(engine) : undefined,
+          engineAvailable: engine.available,
+        })
+      : undefined;
+  const attempt = usePracticeAttempt(game, flagged, verdict, inVariation ? variation : undefined);
+
+  const orientation = flipped ? (game.mySide === 'white' ? 'black' : 'white') : game.mySide;
+  const opponentSide = game.mySide === 'white' ? 'black' : 'white';
+  const clocks = playerClocks(game.clocks, game.clockControl, board.ply, game.mySide);
+  const material = capturedMaterial(epd);
+  const myName = game.source === 'lichess' ? settings.lichessUsername : settings.chesscomUsername;
+  const mine = (
+    <PlayerBar
+      label="You"
+      name={myName ?? 'You'}
+      rating={game.myRating}
+      side={game.mySide}
+      material={material[game.mySide]}
+      clock={clocks[game.mySide]}
+      spent={clocks.mySpent}
+    />
+  );
+  const theirs = (
+    <PlayerBar
+      label="Opponent"
+      name={game.opponent}
+      rating={game.opponentRating}
+      side={opponentSide}
+      material={material[opponentSide]}
+      clock={clocks[opponentSide]}
+    />
+  );
+
+  const setTab = (next: GameTab) => {
+    setAsking(false);
+    setHovered(undefined);
+    setParams({ tab: next }, { state, replace: true });
+  };
+  const tryBest = (flag: FlaggedMove) =>
+    showStopped(playOnBoard(game.moves, boardAtFlag(board, flag), [flag.bestUci]), true);
+  const ask = (flag: FlaggedMove) => {
+    showStopped(boardAtPly(flag.ply + 1));
+    setTab('coach');
+    setAsking(true);
+  };
   const back = BackState.safeParse(state).data?.from ?? routes.games();
-  const { repertoireId, practiceLine, buildLine } = view;
-
-  const arrows = boardArrows(shown, flagged, view);
-  const annotations = moveAnnotations(result?.moves ?? []);
-
-  const select = (flag: FlaggedMove) => show(boardAtFlag(board, flag));
-  const showRefutation = (flag: FlaggedMove) => show(boardWithRefutation(game.moves, flag), true);
 
   return (
     <BoardLayout
       board={
         <Chessboard
           epd={epd}
-          orientation={game.mySide}
+          orientation={orientation}
           movableColor={animating ? 'none' : undefined}
-          onMove={(uci) => play([uci])}
+          onMove={(uci) => {
+            attempt.onPlay(board, [uci]);
+            playStopped([uci]);
+          }}
           lastMove={line.at(-1)}
-          arrows={arrows}
+          arrows={boardArrows(shown, flagged, view)}
           badge={result && !animating ? boardBadge(shown, game.moves, result.moves) : undefined}
           animation={settings.animation}
           sound={false}
         />
       }
       evalBar={
-        engineEnabled &&
+        engineRuns &&
         engine.available && (
           <EvalBar
             cp={engine.cp}
             mate={engine.mate}
             depth={engine.depth}
             thinking={engine.thinking}
-            orientation={game.mySide}
+            orientation={orientation}
           />
         )
       }
-      underBoard={
-        <>
-          <GameMoveControls
-            {...path}
-            onNavigate={goTo}
-            onBackToGame={board.variationPly > 0 ? () => show(backToGame(board)) : undefined}
-          />
-          {result && (
-            <EvalGraph positions={result.positions} flagged={flagged} currentPly={board.ply} onSelectPly={showPly} />
-          )}
-          <MoveList
-            sans={game.sanMoves}
-            currentPly={shown.variationPly === 0 ? shown.ply : -1}
-            onSelectPly={showPly}
-            openingName={game.openingName ?? ''}
-            annotations={annotations}
-            variation={
-              variation && {
-                fromPly: variation.fromPly,
-                sans: variationSans,
-                currentPly: hovered ? 0 : board.variationPly,
-                onSelectPly: (variationPly) => show(showVariationPly(board, variationPly)),
-              }
-            }
-          />
-        </>
-      }
+      aboveBoard={flipped ? mine : theirs}
+      belowBoard={flipped ? theirs : mine}
       panel={
-        <SidePanel
-          title={`vs ${game.opponent}${rating}`}
-          subtitle={`${RESULT_LABELS[game.result]} · ${formatGameDate(game.playedAt, new Date())}`}
-          actions={
-            <Link className={styles.link} to={back}>
-              My games
-            </Link>
-          }
-        >
-          <GameEnginePanel
-            enabled={engineEnabled}
-            onToggle={setEngineEnabled}
-            engine={engine}
-            verdict={result && board.variationPly === 0 ? moveVerdict(result, game.moves, board.ply) : undefined}
-            epd={pickedEpd}
-            startPly={steppedLine.length}
-            onPlay={play}
-          />
-          <div className={styles.details}>
-            <AnalysisHeader analysis={analysis.data} mySide={game.mySide} />
-            <p>{offBookText(game)}</p>
-            {repertoireId && practiceLine && (
-              <Link className={styles.fixes} to={routes.practice(repertoireId, { all: true, line: practiceLine })}>
-                Practice this line
-              </Link>
-            )}
-            {repertoireId && buildLine && (
-              <Link className={styles.fixes} to={routes.build(repertoireId, buildLine)}>
-                Build from here
-              </Link>
-            )}
-            <a className={styles.link} href={game.url} target="_blank" rel="noreferrer">
-              Open on {gameSiteName(game.source)}
-            </a>
-          </div>
-          {coach && (
-            <PanelSection title="AI coach">
-              <CoachSummary
-                coach={coach}
-                retrying={requestCoach.isPending}
-                onRetry={() => requestCoach.mutate({ force: true })}
-                moves={moves}
-              />
-            </PanelSection>
-          )}
+        <div className={styles.review}>
+          <GameHeader game={game} backTo={back} />
           {result && (
-            <PanelSection title="Mistakes">
-              <MistakesList
-                flagged={flagged}
-                positions={result.positions}
-                selected={board.selected}
-                onSelect={select}
-                onShowRefutation={showRefutation}
-                explanations={explanations}
-                moves={moves}
-                onExplain={
-                  coach?.availability === 'available' ? (flag) => requestCoach.mutate({ ply: flag.ply }) : undefined
+            <div className={styles.reviewGraph}>
+              <EvalGraph positions={result.positions} flagged={flagged} currentPly={board.ply} onSelectPly={showPly} />
+            </div>
+          )}
+          <Tabs items={TABS} value={tab} onChange={setTab} label="Game" />
+          <div className={styles.reviewBody} role="tabpanel">
+            {tab === 'review' && (
+              <ReviewTab
+                game={game}
+                view={view}
+                analysis={analysis.data}
+                momentOpen={board.selected !== undefined}
+                summary={
+                  coach && (
+                    <CoachSummary
+                      coach={coach}
+                      retrying={requestCoach.isPending}
+                      onRetry={() => requestCoach.mutate({ force: true })}
+                      moves={moves}
+                      compact={board.selected !== undefined}
+                    />
+                  )
+                }
+                yourLine={
+                  variation &&
+                  verdict && (
+                    <YourLineCard
+                      title={yourLineTitle(game.moves, game.sanMoves, result?.moves, variation)}
+                      verdict={verdict}
+                      engineAvailable={engine.available}
+                      engineDepth={engineEnabled ? undefined : engine.depth}
+                      lines={engine.lines}
+                      epd={pickedEpd}
+                      startPly={steppedLine.length}
+                      onPlay={playStopped}
+                      practice={attempt.status}
+                      onBack={() => showStopped(backToGame(board))}
+                    />
+                  )
+                }
+                keyMoments={
+                  result && (
+                    <KeyMoments
+                      moments={keyMoments(result, game.clocks)}
+                      open={board.selected}
+                      onToggle={(flag) => showStopped(toggleFlag(board, flag))}
+                      onTry={tryBest}
+                      onShowRefutation={(flag) => showStopped(boardWithRefutation(game.moves, flag), true)}
+                      explanations={explanations}
+                      onExplain={coachAvailable ? (flag) => requestCoach.mutate({ ply: flag.ply }) : undefined}
+                      onAsk={coachAvailable ? ask : undefined}
+                      moves={moves}
+                    />
+                  )
                 }
               />
-            </PanelSection>
-          )}
-          {coach?.availability === 'available' && (
-            <PanelSection title="Ask your coach">
-              <CoachChat
+            )}
+            {tab === 'moves' && (
+              <MovesTab
+                accuracy={result && accuracyLine(result, game.mySide, game.opponent)}
+                engineEnabled={engineEnabled}
+                onToggleEngine={setEngineEnabled}
+                engine={engine}
+                epd={pickedEpd}
+                startPly={steppedLine.length}
+                onPlay={playStopped}
+                onBackToGame={inVariation ? () => showStopped(backToGame(board)) : undefined}
+                moveList={
+                  <MoveList
+                    sans={game.sanMoves}
+                    currentPly={shown.variationPly === 0 ? shown.ply : -1}
+                    onSelectPly={showPly}
+                    annotations={moveAnnotations(result?.moves ?? [])}
+                    times={moveTimes(game.clocks)}
+                    variation={
+                      variation && {
+                        fromPly: variation.fromPly,
+                        sans: variationSans,
+                        currentPly: hovered ? 0 : board.variationPly,
+                        onSelectPly: (variationPly) => showStopped(showVariationPly(board, variationPly)),
+                      }
+                    }
+                  />
+                }
+              />
+            )}
+            {tab === 'coach' && coach && (
+              <CoachTab
                 gameId={game.gameId}
+                availability={coach.availability}
                 ply={board.ply}
-                inVariation={board.variationPly > 0}
+                onMyFlag={!inVariation && flagged.some((flag) => flag.ply === board.ply - 1)}
                 sans={game.sanMoves}
                 moves={moves}
+                focused={asking}
               />
-            </PanelSection>
-          )}
-        </SidePanel>
+            )}
+          </div>
+          <GameNavBar
+            {...path}
+            onNavigate={(ply) => {
+              autoplay.stop();
+              goTo(ply);
+            }}
+            autoplay={autoplay}
+            onFlip={() => setFlipped(!flipped)}
+          />
+        </div>
       }
     />
   );

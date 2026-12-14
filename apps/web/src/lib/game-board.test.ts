@@ -260,27 +260,24 @@ describe('game board', () => {
   });
 });
 
-function uci(...moves: string[]): Uci[] {
-  return moves as Uci[];
-}
-
 describe('the open key moment', () => {
-  const moves = ['e2e4', 'e7e5', 'f1c4'] as Uci[];
-  const flag = aGameAnalysis().result!.flagged[0]!;
-
   it('should toggle the open flag', () => {
-    const open = toggleFlag(boardAtPly(3), flag);
+    const open = toggleFlag(boardAtPly(3), FLAG);
 
-    expect([open, toggleFlag(open, flag)]).toEqual([
+    expect([open, toggleFlag(open, FLAG)]).toEqual([
       { ply: 2, variationPly: 0, selected: 2 },
       { ply: 2, variationPly: 0 },
     ]);
   });
 
   it('should keep the open flag through a variation and back to the game', () => {
-    const played = playOnBoard(moves, toggleFlag(boardAtPly(3), flag), ['g1f3' as Uci]);
-    const further = playOnBoard(moves, played, ['b8c6' as Uci]);
+    const played = playOnBoard(MOVES, toggleFlag(boardAtPly(3), FLAG), ['g1f3' as Uci]);
+    const further = playOnBoard(MOVES, played, ['b8c6' as Uci]);
 
     expect([played.selected, further.selected, backToGame(further).selected]).toEqual([2, 2, 2]);
   });
 });
+
+function uci(...moves: string[]): Uci[] {
+  return moves as Uci[];
+}

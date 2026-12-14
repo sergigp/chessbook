@@ -8,7 +8,7 @@ describe('capturedMaterial', () => {
   it('should list captured pieces pawns first', () => {
     const epd = 'r1bqkbnr/1ppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -' as Epd;
 
-    expect(capturedMaterial(epd).white.captured).toEqual(['pawn', 'knight']);
+    expect(capturedMaterial(epd)).toEqual({ white: { captured: ['pawn', 'knight'], lead: 4 }, black: NONE });
   });
 
   it('should give the lead to the side ahead only', () => {

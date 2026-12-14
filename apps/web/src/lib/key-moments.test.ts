@@ -23,7 +23,9 @@ describe('keyMoments', () => {
   it('should fall back to the win drop', () => {
     const positions = RESULT.positions.slice(0, 3);
 
-    expect(keyMoments({ ...RESULT, positions }, undefined)[0]?.evals).toBe('−25.0');
+    expect(keyMoments({ ...RESULT, positions }, undefined)).toEqual([
+      { flag: FLAG, glyph: '??', move: '2. Bc4', best: 'best Nf3', evals: '−25.0' },
+    ]);
   });
 
   it('should leave out unknown clock parts', () => {

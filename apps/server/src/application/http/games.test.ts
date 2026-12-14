@@ -1012,74 +1012,146 @@ describe('games routes', () => {
   });
 
   it('should list my rating with the opponent rating', async () => {
-    const [item] = await listOne(listedGame('a', { whiteRating: 1209, blackRating: 1176 }));
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { whiteRating: 1209, blackRating: 1176 })]);
 
-    expect(item).toEqual(listItem('a', { myRating: 1209, opponentRating: 1176 }));
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [listItem('a', { myRating: 1209, opponentRating: 1176 })],
+    });
   });
 
   it('should list the clock and time spent of every ply of both sides', async () => {
     const pgn = clockedPgn('1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Bc4 {[%clk 0:09:50]}');
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn })]);
 
-    const [item] = await listOne(listedGame('a', { pgn }));
+    const response = await gamesRouterWith(db, {}).request('/');
 
-    expect(item).toEqual(
-      listItem('a', {
-        clockControl: { baseSeconds: 600, incrementSeconds: 5 },
-        clocks: [
-          { clock: 600, spent: 5 },
-          { clock: 598, spent: 7 },
-          { clock: 590, spent: 15 },
-        ],
-      }),
-    );
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          clocks: [
+            { clock: 600, spent: 5 },
+            { clock: 598, spent: 7 },
+            { clock: 590, spent: 15 },
+          ],
+        }),
+      ],
+    });
   });
 
   it('should list an empty clock where a move has no reading', async () => {
     const pgn = clockedPgn(
       '1. e4 {[%clk 0:10:00]} 1... e5 {[%clk 0:09:58]} 2. Bc4 2... Nc6 {[%clk 0:09:50]} 3. Qh5 {[%clk 0:09:40]}',
     );
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn })]);
 
-    const [item] = await listOne(listedGame('a', { pgn }));
+    const response = await gamesRouterWith(db, {}).request('/');
 
-    expect(item?.clocks).toEqual([
-      { clock: 600, spent: 5 },
-      { clock: 598, spent: 7 },
-      {},
-      { clock: 590, spent: 13 },
-      { clock: 580 },
-    ]);
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5'],
+          sanMoves: ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          clocks: [{ clock: 600, spent: 5 }, { clock: 598, spent: 7 }, {}, { clock: 590, spent: 13 }, { clock: 580 }],
+        }),
+      ],
+    });
   });
 
   it('should list no clocks for a game without clock readings', async () => {
-    const [item] = await listOne(listedGame('a'));
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a')]);
 
-    expect(item).toEqual(listItem('a'));
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: [listItem('a')] });
   });
 
   it('should list how a chess.com game ended from its termination', async () => {
-    const [item] = await listOne(listedGame('a', { pgn: clockedPgn('1. e4', 'rival won on time') }));
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn: clockedPgn('1. e4', 'rival won on time') })]);
 
-    expect(item?.ending).toBe('time');
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4'],
+          sanMoves: ['e4'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          ending: 'time',
+        }),
+      ],
+    });
   });
 
   it('should list a checkmate read from the final position', async () => {
     const pgn = clockedPgn('1. f3 e5 2. g4 Qh4#', 'Normal');
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn, result: '0-1' })]);
 
-    const [item] = await listOne(listedGame('a', { pgn, result: '0-1' }));
+    const response = await gamesRouterWith(db, {}).request('/');
 
-    expect(item?.ending).toBe('checkmate');
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'],
+          sanMoves: ['f3', 'e5', 'g4', 'Qh4#'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          result: 'loss',
+          ending: 'checkmate',
+        }),
+      ],
+    });
   });
 
   it('should list a decisive game without mate as a resignation', async () => {
-    const [item] = await listOne(listedGame('a', { pgn: clockedPgn('1. e4', 'Normal') }));
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn: clockedPgn('1. e4', 'Normal') })]);
 
-    expect(item?.ending).toBe('resignation');
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4'],
+          sanMoves: ['e4'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          ending: 'resignation',
+        }),
+      ],
+    });
   });
 
   it('should list no ending for a draw of unknown kind', async () => {
-    const [item] = await listOne(listedGame('a', { pgn: clockedPgn('1. e4', 'Normal'), result: '1/2-1/2' }));
+    const db = await testDatabase();
+    await seedListedGames(db, [listedGame('a', { pgn: clockedPgn('1. e4', 'Normal'), result: '1/2-1/2' })]);
 
-    expect(item?.ending).toBeUndefined();
+    const response = await gamesRouterWith(db, {}).request('/');
+
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 200,
+      body: [
+        listItem('a', {
+          moves: ['e2e4'],
+          sanMoves: ['e4'],
+          clockControl: { baseSeconds: 600, incrementSeconds: 5 },
+          result: 'draw',
+        }),
+      ],
+    });
   });
 
   it('should list no games if none is stored', async () => {
@@ -1345,18 +1417,6 @@ function listedGame(nativeId: string, overrides: Partial<Game> = {}): Game {
     ...storedGame(importedGame('lichess', nativeId, { sans: ['e4', 'e5', 'Bc4'] }), 'white'),
     ...overrides,
   };
-}
-
-async function listOne(game: Game) {
-  const db = await testDatabase();
-  await seedListedGames(db, [game]);
-  const lister = createGameLister({
-    games: createSqliteGameRepository(db),
-    settings: createSqliteSettingsRepository(db),
-    openingBook: fakeOpeningBook(),
-  });
-  const response = await gamesRouterWith(db, { lister }).request('/');
-  return GameListItem.array().parse(await response.json());
 }
 
 function clockedPgn(moves: string, termination?: string): string {

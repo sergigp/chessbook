@@ -1312,7 +1312,7 @@ describe('GameScreen coach tab', () => {
 
     const note = await screen.findByText(/coach is turned off/i);
 
-    expect([note !== null, screen.queryByRole('textbox')]).toEqual([true, null]);
+    expect([note.textContent, screen.queryByRole('textbox')]).toEqual(['The AI coach is turned off in Settings', null]);
   });
 
   it('should say when the coach fails to answer', async () => {

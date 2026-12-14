@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   alternativesLabel,
   classificationPhrase,
-  countLabel,
   criticalityNote,
   flaggedLabel,
   formatAccuracy,
@@ -53,13 +52,8 @@ describe('analysis labels', () => {
     ).toBe('blunder −18.3');
   });
 
-  it('should format accuracies and counts', () => {
-    expect([
-      formatAccuracy(91),
-      formatAccuracy(85.46),
-      countLabel(1, 'Blunder', 'Blunders'),
-      countLabel(2, 'Blunder', 'Blunders'),
-    ]).toEqual(['91%', '85.5%', '1 Blunder', '2 Blunders']);
+  it('should format accuracies', () => {
+    expect([formatAccuracy(91), formatAccuracy(85.46)]).toEqual(['91%', '85.5%']);
   });
 
   it('should note how critical the best move was', () => {

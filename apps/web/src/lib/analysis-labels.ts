@@ -50,10 +50,6 @@ export function formatAccuracy(accuracy: number): string {
   return `${round1(accuracy)}%`;
 }
 
-export function countLabel(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
 /** ` (the only good move)`, ` (clearly best)` after the best move, or nothing. */
 export function criticalityNote(criticality: MistakeFacts['criticality']): string {
   switch (criticality) {

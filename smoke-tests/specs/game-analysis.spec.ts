@@ -13,9 +13,9 @@ test('should analyse synced games with the engine and show the analysis of one',
   await expect(row).toContainText(/\d+(\.\d)?%/, { timeout: 30_000 });
   await row.getByRole('link', { name: 'Review' }).click();
 
-  await expect(page.getByRole('list', { name: 'My moves' })).toContainText(/\d+ blunders?/);
   await expect(page.getByRole('img', { name: 'Winning chances over the game' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Key moments' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'My moves' })).toHaveCount(0);
   await expect(page.getByText('a solid game')).toBeVisible({ timeout: 30_000 });
 
   // a move of the summary previews its position on hover and keeps it on click

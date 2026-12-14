@@ -20,18 +20,38 @@ const ENDPOINTS = [
 describe('GamesScreen', () => {
   afterEach(() => FakeWorker.reset());
 
-  it('should list every game with where it went off-book', async () => {
+  it('should list every game with both players, result, accuracy, opening and date', async () => {
     await withGames([
-      aGameListItem(),
-      aGameListItem({ gameId: 'g2', opponent: 'bob', result: 'win', offBook: undefined }),
+      aGameListItem({ myRating: 1500 }),
+      aGameListItem({ gameId: 'g2', opponent: 'bob', result: 'win', myRating: 1500, offBook: undefined }),
     ]);
 
     renderApp(routes.games());
 
     expect((await rows()).map((row) => row.textContent)).toEqual([
-      "magnus 1620LostKing's Pawn GameYou played 2.Bc4, repertoire says Nf3Nov 28Review",
-      "bob 1620WonKing's Pawn GameNo White repertoireNov 28Review",
+      "me 1500magnus 1620LostKing's Pawn GameNov 28Review",
+      "me 1500bob 1620WonKing's Pawn GameNov 28Review",
     ]);
+    expect(columns()).toEqual(['White', 'Black', 'Result', 'Accuracy', 'Opening', 'Date', 'Actions']);
+  });
+
+  it('should name me with my username on the game’s site', async () => {
+    const api = await withGames([
+      aGameListItem({ source: 'chesscom', mySide: 'black', myRating: 1480, opponent: 'bob', opponentRating: 1510 }),
+    ]);
+    await api.seed.settings({ chesscomUsername: 'herocc' });
+
+    renderApp(routes.games());
+
+    await waitFor(async () => expect(await players()).toEqual(['bob 1510', 'herocc 1480']));
+  });
+
+  it('should name me You without a username for the game’s site', async () => {
+    await withGames([aGameListItem({ source: 'chesscom', myRating: 1480 })]);
+
+    renderApp(routes.games());
+
+    expect(await players()).toEqual(['You 1480', 'magnus 1620']);
   });
 
   it('should filter games by kind and side from the URL', async () => {
@@ -105,11 +125,7 @@ describe('GamesScreen', () => {
 
     await view.user.click(within(row!).getByText('magnus'));
 
-    const back = await within(await screen.findByRole('main')).findByRole('link', { name: 'My games' });
-    expect([view.location().pathname, back.getAttribute('href')]).toEqual([
-      routes.game('lichess:g1'),
-      routes.games({ kind: 'gap' }),
-    ]);
+    expect(view.location().pathname).toBe(routes.game('lichess:g1'));
   });
 
   it('should say if the games cannot be loaded', async () => {
@@ -303,6 +319,19 @@ function mixed() {
 async function rows(): Promise<HTMLElement[]> {
   const table = await screen.findByRole('table');
   return within(table).getAllByRole('row').slice(1);
+}
+
+function columns(): (string | null)[] {
+  return screen.getAllByRole('columnheader').map((header) => header.getAttribute('aria-label') ?? header.textContent);
+}
+
+/** The White and Black cells of the first row. */
+async function players(): Promise<(string | undefined)[]> {
+  const [row] = await rows();
+  return within(row!)
+    .getAllByRole('cell')
+    .slice(0, 2)
+    .map((cell) => cell.textContent);
 }
 
 function pressed(): (string | null)[] {

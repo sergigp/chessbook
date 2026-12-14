@@ -398,16 +398,32 @@ and `clocks`: one entry per ply `{clock, spent}` in seconds for both sides, abse
 
 The system SHALL show at `/games`, under a "My games" header with the connected accounts, the number of games, a "Sync
 now" button and tabs Games and Train (with the positions ready when above 0), a table of the games with columns
-Opponent, Result, Opening, Where it went off-book and Date, each row with a "Review" link to its game page; clicking
-anywhere on a row opens its game page like the link; 20 rows show at first, "Show more" adds 20, and "Showing X of Y"
-counts them.
+White, Black, Result, Accuracy, Opening and Date, each row with a "Review" link to its game page; clicking anywhere on
+a row opens its game page like the link; 20 rows show at first, "Show more" adds 20, and "Showing X of Y" counts them.
+The White and Black cells show each player's name and rating: the opponent's name, and for me my username on the
+game's site ("You" when none is set). The page has no fixed maximum width: it fills the space beside the app sidebar.
+
+#### Scenario: Players by colour
+
+- **WHEN** I played White as `hero` (1500) on Lichess against `magnus` (1620), and Black on Chess.com as `herocc`
+  (1480) against `bob` (1510)
+- **THEN** the first row shows `hero 1500` under White and `magnus 1620` under Black, the second `bob 1510` under White
+  and `herocc 1480` under Black
+
+#### Scenario: No username for the game's site
+
+- **WHEN** a Lichess game is listed and no Lichess username is set
+- **THEN** my cell shows "You" with my rating
 
 #### Scenario: Off-book wording
 
-- **WHEN** rows are a mistake (2…e6 played, g6 saved), a gap (opponent's 2…Bf5), a game left at 3.Nf3, one that
-  stayed in book and one with no repertoire of my side
-- **THEN** they read "You played 2…e6, repertoire says g6", "Opponent played 2…Bf5, no answer saved", "Left book at
-  3.Nf3", "Stayed in book" and "No White repertoire"
+- **WHEN** a listed game left the repertoire at 2…e6
+- **THEN** its row does not show where it went off-book
+
+#### Scenario: Wide screen
+
+- **WHEN** the My games page is shown in a window 1920 px wide
+- **THEN** the games table spans the width beside the app sidebar, minus the page padding
 
 #### Scenario: More rows
 
@@ -422,7 +438,7 @@ counts them.
 #### Scenario: Click a row
 
 - **WHEN** I click the opponent's name in the row of the game `lichess:abc` on `/games?filter=gap`
-- **THEN** `/games/lichess%3Aabc` opens and its "My games" link goes back to `/games?filter=gap`
+- **THEN** `/games/lichess%3Aabc` opens
 
 ### Requirement: Game filters
 
@@ -453,16 +469,22 @@ repertoire with a mistake (their expected moves are already due).
 ### Requirement: Game page
 
 The system SHALL show at `/games/:gameId` the board oriented to my side with a player bar above and below it, and a
-side panel whose header shows the opening name (else "vs <opponent>"), "<result> · <how it ended> · <time control> ·
-<date> · <my colour>" (unknown parts left out), a link "Open on Lichess" or "Open on Chess.com" (reading "Lichess ↗" /
-"Chess.com ↗") and a "My games" back link to the list with the filters it came from. When the game left its
+side panel whose header shows the opening name (else "vs <opponent>") and one line "<result> · <how it ended> · <time
+control> · <date> · <my colour>" (unknown parts left out) followed inline by a link "Open on Lichess" or "Open on
+Chess.com" (reading "Lichess ↗" / "Chess.com ↗"). The panel has no link back to My games. When the game left its
 repertoire, the Review tab shows the off-book wording in a box with its action.
 
 #### Scenario: Header
 
 - **WHEN** the game page of a Chess.com game I won as White by resignation, `TimeControl "600"`, on Dec 13 of this
   year, in the Rapport-Jobava System, opens
-- **THEN** the header shows "Rapport-Jobava System" and "Won · resignation · 10 min · Dec 13 · White"
+- **THEN** the header shows "Rapport-Jobava System" and, on one line, "Won · resignation · 10 min · Dec 13 · White"
+  then the "Chess.com ↗" link to the game
+
+#### Scenario: Back keeps the filter
+
+- **WHEN** the user opened the game from `/games?filter=gap` and switched to the Moves tab
+- **THEN** the side panel shows no "My games" link, and going back in the browser opens `/games?filter=gap`
 
 #### Scenario: Time control with increment
 
@@ -479,18 +501,18 @@ repertoire, the Review tab shows the off-book wording in a box with its action.
 #### Scenario: Gap
 
 - **WHEN** the game page of a gap at the opponent's `2…Bf5` opens
-- **THEN** the board shows the position after `2…Bf5` and "Build" opens the builder of that repertoire at the line
-  including `2…Bf5`
+- **THEN** the board shows the position after `2…Bf5`, the box reads "Opponent played 2…Bf5, no answer saved" and
+  "Build" opens the builder of that repertoire at the line including `2…Bf5`
+
+#### Scenario: Left book
+
+- **WHEN** the game page of a game that left the book at `3.Nf3` opens
+- **THEN** the box reads "Left book at 3.Nf3"
 
 #### Scenario: In book
 
 - **WHEN** the game stayed in book, or no repertoire reviewed it
 - **THEN** the board shows the final position and no off-book box is shown
-
-#### Scenario: Back keeps the filter
-
-- **WHEN** the user opened the game from `/games?filter=gap`, switched to the Moves tab and clicks "My games"
-- **THEN** `/games?filter=gap` opens
 
 #### Scenario: Unknown game
 
@@ -515,17 +537,17 @@ analysis; it SHALL refresh while any listed game is queued or analysing.
 
 ### Requirement: Game page analysis header
 
-The game page SHALL request the game's analysis when it has none. Once done, the Review tab shows chips with my
-counts "N blunders", "N mistakes", "N inaccuracies" and "N best" (singular for 1), and the Moves tab one line
-"Accuracy <mine>% you <opponent's>% <opponent>"; while pending the Review tab shows "Analysing this game…", and after
-a failure "The analysis of this game failed; it is retried later.".
+The game page SHALL request the game's analysis when it has none. Once done, the Review tab shows no count of my
+blunders, mistakes, inaccuracies or best moves (the key moments carry them), and the Moves tab one line "Accuracy
+<mine>% you <opponent's>% <opponent>"; while pending the Review tab shows "Analysing this game…", and after a failure
+"The analysis of this game failed; it is retried later.".
 
 #### Scenario: Counts and accuracy
 
 - **WHEN** an analysed game where I made 2 blunders, 1 mistake, 5 inaccuracies and 22 best moves with 90.8% accuracy
   against A_R_S_H_O's 89.0% is opened
-- **THEN** Review shows "2 blunders", "1 mistake", "5 inaccuracies" and "22 best", and Moves shows "Accuracy 90.8% you
-  89.0% A_R_S_H_O"
+- **THEN** Review shows no "2 blunders", "1 mistake", "5 inaccuracies" or "22 best" chips, and Moves shows "Accuracy
+  90.8% you 89.0% A_R_S_H_O"
 
 #### Scenario: Old game opened
 
@@ -944,10 +966,22 @@ clocks shows no clock.
 
 ### Requirement: Key moments
 
-The Review tab SHALL list under "Key moments" my flagged moves in game order, each with its glyph (`?!`, `?`, `??`,
-coloured), the numbered move, "best <move>", the engine evaluation before and after the move (pawns from White's point
-of view with one decimal, mates as "M3" / "−M2", or the win-% drop when either evaluation is missing) and my clock
-after the move when known.
+The Review tab SHALL list under "Key moments" my flagged moves grouped by severity: Blunders, then Mistakes, then
+Inaccuracies, each group headed with its name and how many moves it holds, empty groups left out, and game order
+inside a group. Each row shows its glyph (`?!`, `?`, `??`, coloured), the numbered move, "best <move>", the engine
+evaluation before and after the move (pawns from White's point of view with one decimal, mates as "M3" / "−M2", or
+the win-% drop when either evaluation is missing) and my clock after the move when known.
+
+#### Scenario: Grouped by severity
+
+- **WHEN** my flagged moves are 8.a3 (inaccuracy), 12.Nd5 (blunder), 20.Qe2 (mistake) and 31.h4 (blunder)
+- **THEN** the key moments show a Blunders group of 2 with 12. Nd5 then 31. h4, a Mistakes group of 1 with 20. Qe2,
+  and an Inaccuracies group of 1 with 8. a3, in that order
+
+#### Scenario: Empty group left out
+
+- **WHEN** my only flagged moves are two inaccuracies
+- **THEN** only the Inaccuracies group is shown
 
 #### Scenario: Row content
 
@@ -1090,8 +1124,15 @@ then says "Counted as practice". One attempt per key moment per page visit.
 
 ### Requirement: Move times in the move list
 
-The Moves tab's move list SHALL show, for each game move whose time spent is known, the time spent ("4s", "1m 05s")
-and a bar whose length is that time relative to the longest move of the game.
+The Moves tab's move list SHALL show one move number per line, with White's move and Black's move of that number in
+aligned columns, and for each game move whose time spent is known, the time spent ("4s", "1m 05s") and a bar whose
+length is that time relative to the longest move of the game. A variation stays on a line of its own after the move
+it replaces. Move lists elsewhere in the app keep their inline layout.
+
+#### Scenario: One move number per line
+
+- **WHEN** the Moves tab of a 30-move game is shown in a panel wide enough for several move numbers side by side
+- **THEN** each move number starts a new line, and the White moves of every line start at the same horizontal position
 
 #### Scenario: Time bars
 

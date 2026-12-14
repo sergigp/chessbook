@@ -25,20 +25,30 @@ describe('GameScreen header and off-book box', () => {
     expect(screen.getByText(/^Won · resignation · 10 min · Nov 28.* · White$/)).toBeDefined();
   });
 
-  it('should link to the game on its site', async () => {
-    await openGame(aGameListItem());
+  it('should link to the game on its site on the result line', async () => {
+    await openGame(aGameListItem({ result: 'win' }));
 
-    const link = await screen.findByRole('link', { name: 'Open on Lichess' });
+    const line = await screen.findByText(/^Won · .*White/);
+    const link = within(line.closest('p')!).getByRole('link', { name: 'Open on Lichess' });
 
     expect([link.getAttribute('href'), link.textContent]).toEqual(['https://lichess.org/g1', 'Lichess ↗']);
+  });
+
+  it('should show no link back to my games', async () => {
+    await openGame(aGameListItem(), routes.games({ kind: 'mistake' }));
+    await current!.user.click(await screen.findByRole('link', { name: 'Review' }));
+    await screen.findByRole('link', { name: 'Open on Lichess' });
+
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'My games' })).toBeNull();
   });
 
   it('should go back to the list with its filters after switching tab', async () => {
     await openGame(aGameListItem(), routes.games({ kind: 'mistake' }));
     await current!.user.click(await screen.findByRole('link', { name: 'Review' }));
     await openTab('Moves');
+    await openTab('Review');
 
-    await current!.user.click(within(screen.getByRole('main')).getByRole('link', { name: 'My games' }));
+    await current!.back();
 
     expect(`${current!.location().pathname}${current!.location().search}`).toBe(routes.games({ kind: 'mistake' }));
   });
@@ -234,10 +244,16 @@ describe('GameScreen tabs', () => {
 });
 
 describe('GameScreen analysis', () => {
-  it('should show my error counts and best moves', async () => {
+  it('should show no counts of my moves once analysed', async () => {
     await openGame(aGameListItem(), routes.game('lichess:g1'), aGameAnalysis());
 
-    expect(await counts()).toEqual(['1 blunder', '0 mistakes', '0 inaccuracies', '1 best']);
+    await moment(/2\. Bc4/);
+
+    expect([
+      screen.queryByRole('list', { name: 'My moves' }),
+      screen.queryByText('1 blunder'),
+      screen.queryByText('1 best'),
+    ]).toEqual([null, null, null]);
   });
 
   it('should mark the flagged moves of both sides in the move list', async () => {
@@ -281,15 +297,13 @@ describe('GameScreen analysis', () => {
     await waitFor(() => expect(api.requestsTo('POST', '/api/games/:gameId/analysis')).toHaveLength(1));
     await api.server.worker.runUntilIdle();
     await view.queryClient.invalidateQueries();
-    const shown = await counts();
+    const shown = (await screen.findByText('No inaccuracies, mistakes or blunders. Well played!')).textContent;
 
-    expect({ analysing, stillAnalysing: screen.queryByText('Analysing this game…'), shown: shown.slice(0, 3) }).toEqual(
-      {
-        analysing: 'Analysing this game…',
-        stillAnalysing: null,
-        shown: ['0 blunders', '0 mistakes', '0 inaccuracies'],
-      },
-    );
+    expect({ analysing, stillAnalysing: screen.queryByText('Analysing this game…'), shown }).toEqual({
+      analysing: 'Analysing this game…',
+      stillAnalysing: null,
+      shown: 'No inaccuracies, mistakes or blunders. Well played!',
+    });
   });
 
   it('should say the analysis failed', async () => {
@@ -406,6 +420,23 @@ describe('GameScreen key moments', () => {
     await openGame(aGameListItem(), routes.game('lichess:g1'), aGameAnalysis({ result: { ...result!, positions } }));
 
     expect((await moment(/2\. Bc4/)).textContent).toBe('??2. Bc4best Nf3−25.0');
+  });
+
+  it('should group my flagged moves by severity with the worst first', async () => {
+    const analysis = flaggedAs([0, 'inaccuracy'], [2, 'blunder'], [4, 'mistake'], [6, 'blunder']);
+    await openGame(longGame(), routes.game('lichess:g1'), analysis);
+
+    expect(await momentGroups()).toEqual([
+      ['Blunders (2)', ['2. Bc4', '4. d3']],
+      ['Mistakes (1)', ['3. Nc3']],
+      ['Inaccuracies (1)', ['1. e4']],
+    ]);
+  });
+
+  it('should leave out a severity without flagged moves', async () => {
+    await openGame(longGame(), routes.game('lichess:g1'), flaggedAs([0, 'blunder'], [2, 'blunder']));
+
+    expect(await momentGroups()).toEqual([['Blunders (2)', ['1. e4', '2. Bc4']]]);
   });
 
   it('should say well played without flagged moves', async () => {
@@ -1646,11 +1677,36 @@ function bars(): HTMLElement[] {
   return screen.getAllByRole('group', { name: /^(You|Opponent)$/ });
 }
 
-async function counts(): Promise<(string | null)[]> {
-  const list = await screen.findByRole('list', { name: 'My moves' });
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => item.textContent);
+/** Each severity heading with the moves listed under it. */
+async function momentGroups(): Promise<[string | null, (string | undefined)[]][]> {
+  await screen.findByRole('list', { name: 'Blunders' });
+  return screen.getAllByRole('heading', { level: 4 }).map((heading) => [
+    heading.textContent,
+    within(screen.getByRole('list', { name: heading.textContent.replace(/ \(\d+\)$/, '') }))
+      .getAllByRole('button')
+      .map((button) => button.querySelector('strong')?.textContent),
+  ]);
+}
+
+function longGame() {
+  return aGameListItem({
+    offBook: undefined,
+    moves: ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'b1c3', 'g8f6', 'd2d3'],
+    sanMoves: ['e4', 'e5', 'Bc4', 'Nc6', 'Nc3', 'Nf6', 'd3'],
+  });
+}
+
+/** An analysis flagging my moves at the given plies. */
+function flaggedAs(...moves: [number, 'inaccuracy' | 'mistake' | 'blunder'][]) {
+  const { result } = aGameAnalysis();
+  const sans = longGame().sanMoves;
+  const flag = result!.flagged[0]!;
+  return aGameAnalysis({
+    result: {
+      ...result!,
+      flagged: moves.map(([ply, classification]) => ({ ...flag, ply, san: sans[ply]!, classification })),
+    },
+  });
 }
 
 /** White's clock 599 then 97, Black's 590; 10 minutes. */

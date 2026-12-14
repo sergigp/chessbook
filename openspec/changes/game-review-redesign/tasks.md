@@ -2,7 +2,7 @@
 
 ## Walking skeleton
 
-- [ ] Create every type and signature of design.md `## Types & Signatures` in the files it names, bodies returning trivial fixed values: the shared `PlyClock`, `ClockControl`, `GameEnding` schemas and the four optional `GameListItem` fields; server `plyClocksOf`, `gameEndingOf`, `myRatingOf` (returning `undefined`) and `pgn-clocks.ts` on the shared `ClockControl` type; web `lib/` functions (player-clocks, clock-format, captured-material, game-header, review-counts, key-moments, your-line, practice-attempt, move-times, coach-questions, game-tab, `toggleFlag` in game-board), hooks `use-autoplay` and `use-practice-attempt`, and `routes.game(gameId, { tab })`; give `aGameListItem()` and the server test builders defaults for the new fields (absent). Done when `pnpm check` passes with every existing test green and no new behaviour.
+- [x] Create every type and signature of design.md `## Types & Signatures` in the files it names, bodies returning trivial fixed values: the shared `PlyClock`, `ClockControl`, `GameEnding` schemas and the four optional `GameListItem` fields; server `plyClocksOf`, `gameEndingOf`, `myRatingOf` (returning `undefined`) and `pgn-clocks.ts` on the shared `ClockControl` type; web `lib/` functions (player-clocks, clock-format, captured-material, game-header, review-counts, key-moments, your-line, practice-attempt, move-times, coach-questions, game-tab, `toggleFlag` in game-board), hooks `use-autoplay` and `use-practice-attempt`, and `routes.game(gameId, { tab })`; give `aGameListItem()` and the server test builders defaults for the new fields (absent). Done when `pnpm check` passes with every existing test green and no new behaviour.
 
 ## Behaviour
 

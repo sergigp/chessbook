@@ -67,6 +67,11 @@ export function boardAtFlag(board: GameBoardState, flag: FlaggedMove): GameBoard
   return { ply: flag.ply, variation: board.variation, variationPly: 0, selected: flag.ply };
 }
 
+/** Opens `flag`, or closes it when it is the open one (the board stays). */
+export function toggleFlag(board: GameBoardState, flag: FlaggedMove): GameBoardState {
+  return board;
+}
+
 /** After the flagged move with the refutation as the variation, shown at its end; leading game moves follow the game. */
 export function boardWithRefutation(moves: readonly Uci[], flag: FlaggedMove): GameBoardState {
   const refutation = refutationLine(moves, flag);
